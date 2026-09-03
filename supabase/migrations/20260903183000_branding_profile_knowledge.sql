@@ -1,0 +1,1 @@
+-- Applied live 2026-09-03: server icon/banner urls, profile pronouns/location, knowledge markdown fields, public-assets bucket.

@@ -20,6 +20,7 @@ import type { AchievementIcon, ID } from '../../types/domain';
 import { REPUTATION_REASON_LABELS } from '../../types/domain';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
 import { Avatar } from '../ui/Avatar';
+import { EditProfile } from './EditProfile';
 import { Chip, Modal, ReputationBadge, RoleBadge } from '../ui/primitives';
 import './profile.css';
 
@@ -61,6 +62,7 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
   return (
     <Modal title={member.displayName} onClose={onClose} width={760}>
       <CosmeticBanner cosmetic={banner} height={96} />
+      {isSelf && <EditProfile member={member} />}
 
       <div className="profile__head">
         <Avatar member={member} size={84} frameId={frameId} />

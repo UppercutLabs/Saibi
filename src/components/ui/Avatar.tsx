@@ -61,7 +61,7 @@ export function Avatar({ member, size = 40, frameId, presence, className }: Avat
         style={{ background: member.avatarColor, color: readableOn(member.avatarColor) }}
         aria-hidden="true"
       >
-        {member.initials}
+        {member.avatarUrl ? <img src={member.avatarUrl} alt="" /> : member.initials}
       </span>
       {cosmetic?.style.accent && cosmetic.style.accent !== 'none' && size >= 32 && (
         <span className="avatar__accent" aria-hidden="true">

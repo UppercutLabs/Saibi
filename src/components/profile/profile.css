@@ -293,3 +293,7 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
+
+.profile__edit { display: flex; flex-direction: column; gap: var(--space-4); margin: var(--space-6) 0; padding: var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.profile__edithint { font-size: var(--text-sm); color: var(--text-muted); }
+.profile__editactions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }

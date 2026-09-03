@@ -16,6 +16,8 @@ export interface ProfileRow {
   display_name: string;
   avatar_url: string | null;
   bio: string | null;
+  pronouns?: string | null;
+  location?: string | null;
   created_at: string;
 }
 
@@ -25,6 +27,10 @@ export interface ServerRow {
   tag: string;
   description: string;
   icon_color: string;
+  icon_url?: string | null;
+  banner_url?: string | null;
+  banner_from?: string | null;
+  banner_to?: string | null;
   owner_id: string;
   active_theme_id: string;
   terminology: Server['terminology'];
@@ -91,8 +97,11 @@ export function mapMember(row: ProfileRow, serverIds: ID[]): Member {
     handle,
     displayName: row.display_name,
     avatarColor: '#ef143e',
+    avatarUrl: row.avatar_url ?? undefined,
     initials: initialsFrom(row.display_name),
     bio: row.bio ?? '',
+    pronouns: row.pronouns ?? undefined,
+    location: row.location ?? undefined,
     presence: 'online',
     joinedSaibi: row.created_at.slice(0, 10),
     githubHandle: handle,
@@ -138,7 +147,9 @@ export function mapServer(
     tag: row.tag,
     description: row.description,
     iconColor: row.icon_color,
-    bannerGradient: ['#3a1620', '#12070c'],
+    iconUrl: row.icon_url ?? undefined,
+    bannerGradient: [row.banner_from || '#3a1620', row.banner_to || '#12070c'],
+    bannerUrl: row.banner_url ?? undefined,
     activeThemeId: row.active_theme_id || 'theme-ember',
     themeIds: ['theme-ember', 'theme-midnight', 'theme-fieldnote'],
     ownerId: row.owner_id,
@@ -213,4 +224,5 @@ export interface CommunitySnapshot {
   activeThemeByServer: Record<ID, ID>;
   unread: Record<ID, UnreadState>;
   reputation: Record<ID, Record<ID, number>>;
+  articles?: import('../types/domain').KnowledgeArticle[];
 }

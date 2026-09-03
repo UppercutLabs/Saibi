@@ -185,7 +185,9 @@ export type Action =
   | { type: 'set-view-as'; roleId: ID | null }
   | { type: 'begin-hydrate' }
   | { type: 'hydrate-community'; snapshot: CommunitySnapshot }
-  | { type: 'hydrate-failed'; error: string };
+  | { type: 'hydrate-failed'; error: string }
+  | { type: 'revise' }
+  | { type: 'add-article'; article: KnowledgeArticle };
 
 /* ------------------------------------------------------------------ reducer */
 
@@ -563,11 +565,18 @@ export function reducer(state: AppState, action: Action): AppState {
         messages: snapshot.messages,
         unread: { ...state.unread, ...snapshot.unread },
         reputation: snapshot.reputation,
+        articles: snapshot.articles ?? state.articles,
       };
     }
 
     case 'hydrate-failed':
       return { ...state, communityHydrated: false, communityError: action.error };
+
+    case 'revise':
+      return { ...state };
+
+    case 'add-article':
+      return { ...state, articles: [action.article, ...state.articles] };
 
     default:
       return state;

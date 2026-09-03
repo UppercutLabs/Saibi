@@ -100,3 +100,5 @@
   background: var(--surface-content);
   border: 2px solid var(--presence-offline);
 }
+
+.avatar__disc img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }

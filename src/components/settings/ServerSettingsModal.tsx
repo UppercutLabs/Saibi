@@ -10,6 +10,7 @@ import { rolesForServer } from '../../state/selectors';
 import { PERMISSION_LABELS, type PermissionKey } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, Modal, RoleBadge, Tabs } from '../ui/primitives';
+import { BrandEditor } from './BrandEditor';
 import './settings.css';
 
 type Tab = 'overview' | 'themes' | 'roles' | 'cosmetics';
@@ -42,29 +43,7 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
       <div style={{ paddingTop: 'var(--space-7)' }}>
         {active === 'overview' && (
           <div className="settings__grid">
-            <section>
-              <h3>Identity</h3>
-              <div className="settings__identity">
-                <span
-                  className="settings__logo"
-                  style={{ background: server.iconColor }}
-                  aria-hidden="true"
-                >
-                  {server.tag}
-                </span>
-                <div
-                  className="settings__bannerpreview"
-                  style={{
-                    backgroundImage: `linear-gradient(150deg, ${server.bannerGradient[0]}, ${server.bannerGradient[1]})`,
-                  }}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="settings__hint">
-                The logo appears in the server rail, the banner behind the server name. Both are
-                owner-controlled.
-              </p>
-            </section>
+            <BrandEditor server={server} />
 
             <section>
               <h3>Primary action</h3>

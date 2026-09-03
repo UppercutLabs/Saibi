@@ -1065,3 +1065,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.rail__image { width: 44px; height: 44px; object-fit: cover; border-radius: inherit; }
+.sidebar__me-identity { cursor: pointer; }

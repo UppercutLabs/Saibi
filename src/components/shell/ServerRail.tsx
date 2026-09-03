@@ -100,7 +100,11 @@ export function ServerRail() {
                   ],
                 }))}
               >
-                <span className="rail__tag">{server.tag}</span>
+                {server.iconUrl ? (
+                  <img className="rail__image" src={server.iconUrl} alt="" />
+                ) : (
+                  <span className="rail__tag">{server.tag}</span>
+                )}
                 <span className="rail__tooltip" role="tooltip">
                   {server.name}
                 </span>

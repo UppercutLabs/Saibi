@@ -44,6 +44,8 @@ function emptySnapshot(user: User): CommunitySnapshot {
           display_name: displayName,
           avatar_url: (user.user_metadata?.avatar_url as string | undefined) ?? null,
           bio: null,
+          pronouns: null,
+          location: null,
           created_at: user.created_at,
         },
         [],
@@ -98,6 +100,9 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     : { data: [] as MessageRow[], error: null };
   if (messagesRes.error) throw messagesRes.error;
 
+  const articlesRes = await supabase.from('knowledge_articles').select('*').in('server_id', serverIds).order('created_at', { ascending: false });
+  if (articlesRes.error) throw articlesRes.error;
+
   const spaces = spaceRows.map(mapSpace);
   const memberships = membershipRows.map(mapMembership);
   const members = ((profiles ?? []) as ProfileRow[]).map((row) =>
@@ -142,6 +147,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     activeThemeByServer,
     unread: unreadFromSpaces(spaces),
     reputation,
+    articles: ((articlesRes.data ?? []) as ArticleRow[]).map(mapArticle),
   };
 }
 
@@ -179,5 +185,82 @@ export function subscribeMessages(onMessage: (message: Message) => void): () => 
 
   return () => {
     void supabase.removeChannel(channel);
+  };
+}
+
+
+export async function updateServerBrand(
+  serverId: ID,
+  patch: {
+    icon_color?: string;
+    icon_url?: string | null;
+    banner_from?: string;
+    banner_to?: string;
+    banner_url?: string | null;
+  },
+) {
+  const { data, error } = await supabase.from('servers').update(patch).eq('id', serverId).select('*').single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateProfile(
+  userId: ID,
+  patch: {
+    display_name?: string;
+    bio?: string | null;
+    pronouns?: string | null;
+    location?: string | null;
+    avatar_url?: string | null;
+  },
+) {
+  const { data, error } = await supabase.from('profiles').update(patch).eq('id', userId).select('*').single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createKnowledgeArticle(input: {
+  serverId: ID;
+  title: string;
+  body: string;
+  summary: string;
+  promotedBy: ID;
+}): Promise<import('../types/domain').KnowledgeArticle> {
+  const { data, error } = await supabase
+    .from('knowledge_articles')
+    .insert({
+      server_id: input.serverId,
+      title: input.title,
+      body: input.body,
+      summary: input.summary,
+      format: 'markdown',
+      promoted_by: input.promotedBy,
+    })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapArticle(data as ArticleRow);
+}
+
+interface ArticleRow {
+  id: string;
+  server_id: string;
+  title: string;
+  body: string;
+  summary: string | null;
+  promoted_by: string | null;
+  created_at: string;
+}
+
+export function mapArticle(row: ArticleRow): import('../types/domain').KnowledgeArticle {
+  return {
+    id: row.id,
+    serverId: row.server_id,
+    title: row.title,
+    summary: row.summary || row.body.split('\n')[0].slice(0, 160),
+    body: row.body,
+    tags: [],
+    promotedById: row.promoted_by || row.server_id,
+    promotedAt: row.created_at,
   };
 }

@@ -35,6 +35,8 @@ export interface Member {
   displayName: string;
   pronouns?: string;
   avatarColor: string;
+  /** uploaded or GitHub avatar; initials remain the fallback */
+  avatarUrl?: string;
   /** two-letter monogram rendered inside the circular avatar */
   initials: string;
   bio: string;
@@ -159,7 +161,11 @@ export interface Server {
   tag: string;
   description: string;
   iconColor: string;
+  /** optional uploaded rail image; tag + colour remain the fallback */
+  iconUrl?: string;
   bannerGradient: [string, string];
+  /** optional uploaded sidebar header image */
+  bannerUrl?: string;
   /** owner-chosen theme id, applied across the entire application */
   activeThemeId: ID;
   /** themes this server has installed and can switch between */

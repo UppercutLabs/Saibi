@@ -47,13 +47,9 @@ export function SpaceSidebar() {
   const currentSpaceId = activeSpaceId(state);
   const spaces = spacesForServer(server.id);
   const me = memberById(state.currentMemberId);
-  const accountName =
-    user?.user_metadata.full_name ??
-    user?.user_metadata.name ??
-    user?.user_metadata.user_name ??
-    me.displayName;
-  const githubHandle = user?.user_metadata.user_name as string | undefined;
-  const avatarUrl = user?.user_metadata.avatar_url as string | undefined;
+  const accountName = me.displayName;
+  const githubHandle = (user?.user_metadata.user_name as string | undefined) ?? me.githubHandle;
+  const avatarUrl = me.avatarUrl ?? (user?.user_metadata.avatar_url as string | undefined);
 
   const joinedRoom = state.joinedRoomSpaceId ? state.rooms[state.joinedRoomSpaceId] : null;
   const joinedSpace = spaces.find((s) => s.id === state.joinedRoomSpaceId);
@@ -81,6 +77,11 @@ export function SpaceSidebar() {
           {
             '--banner-from': server.bannerGradient[0],
             '--banner-to': server.bannerGradient[1],
+            backgroundImage: server.bannerUrl
+              ? `linear-gradient(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.5)), url(${server.bannerUrl})`
+              : undefined,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
           } as React.CSSProperties
         }
       >
@@ -192,9 +193,19 @@ export function SpaceSidebar() {
       <footer className="sidebar__me">
         <div
           className="sidebar__me-identity"
+          role="button"
           tabIndex={0}
-          aria-label={`${accountName}, signed in with GitHub`}
-          title="Signed in with GitHub"
+          aria-label={`Edit profile, ${accountName}`}
+          title="Edit your profile"
+          onClick={() =>
+            dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: state.currentMemberId } })
+          }
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: state.currentMemberId } });
+            }
+          }}
           onContextMenu={handler(() => ({
             title: accountName,
             items: [

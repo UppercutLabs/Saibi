@@ -433,6 +433,12 @@ export function replaceMembers(next: Member[], currentId: string) {
   CURRENT_MEMBER_ID = currentId;
 }
 
+export function patchMember(id: string, patch: Partial<Member>) {
+  const index = members.findIndex((member) => member.id === id);
+  if (index === -1) return;
+  members[index] = { ...members[index], ...patch };
+}
+
 function unknownMember(id: string): Member {
   return {
     id,
