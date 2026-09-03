@@ -164,6 +164,7 @@ export type Action =
   | { type: 'set-draft'; spaceId: ID; value: string }
   | { type: 'append-draft'; spaceId: ID; value: string }
   | { type: 'toggle-reaction'; messageId: ID; emoji: string; customEmojiId?: ID }
+  | { type: 'toggle-message-rep'; messageId: ID; authorId: ID; given: boolean }
   | { type: 'add-answer'; questionId: ID; answer: SupportAnswer }
   | { type: 'toggle-helpful'; questionId: ID; answerId: ID }
   | { type: 'accept-solutions'; questionId: ID; answerIds: ID[]; awards: Award[] }
@@ -303,6 +304,25 @@ export function reducer(state: AppState, action: Action): AppState {
               .map((r) => (r === existing ? { ...r, memberIds } : r))
               .filter((r) => r.memberIds.length > 0),
           };
+        }),
+      };
+    }
+
+    case 'toggle-message-rep': {
+      const me = state.currentMemberId;
+      const serverId = state.activeServerId;
+      const scores = { ...(state.reputation[serverId] ?? {}) };
+      const delta = action.given ? 1 : -1;
+      scores[action.authorId] = Math.max(0, (scores[action.authorId] ?? 0) + delta);
+      return {
+        ...state,
+        reputation: { ...state.reputation, [serverId]: scores },
+        messages: state.messages.map((message) => {
+          if (message.id !== action.messageId) return message;
+          const held = new Set(message.repFromIds ?? []);
+          if (action.given) held.add(me);
+          else held.delete(me);
+          return { ...message, repFromIds: [...held] };
         }),
       };
     }

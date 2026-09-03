@@ -497,6 +497,8 @@ export interface Message {
   replyToId?: ID;
   code?: CodeAttachment;
   reactions: MessageReaction[];
+  /** members who gave this message +rep */
+  repFromIds?: ID[];
   pinned?: boolean;
   /** set when a message is authored by an agent rather than a member */
   agent?: AgentAuthor;

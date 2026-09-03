@@ -165,13 +165,28 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     reputation[membership.serverId][membership.memberId] = membership.reputation;
   }
 
+  let messages = ((messagesRes.data ?? []) as MessageRow[]).map(mapMessage);
+  const messageIds = messages.map((message) => message.id);
+  if (messageIds.length) {
+    const repsRes = await supabase.from('message_reps').select('message_id, from_user_id').in('message_id', messageIds);
+    if (repsRes.error && !isMissingTable(repsRes.error)) throw repsRes.error;
+    const byMessage = new Map<string, ID[]>();
+    for (const row of (repsRes.data ?? []) as { message_id: string; from_user_id: string }[]) {
+      byMessage.set(row.message_id, [...(byMessage.get(row.message_id) ?? []), row.from_user_id]);
+    }
+    messages = messages.map((message) => ({
+      ...message,
+      repFromIds: byMessage.get(message.id) ?? [],
+    }));
+  }
+
   return {
     currentMemberId: user.id,
     members,
     servers,
     spaces,
     memberships,
-    messages: ((messagesRes.data ?? []) as MessageRow[]).map(mapMessage),
+    messages,
     activeServerId: servers[0]?.id ?? '',
     activeSpaceIdByServer,
     activeThemeByServer,
@@ -394,5 +409,30 @@ export async function updateServerTheme(serverId: ID, themeId: ID): Promise<void
     .from('servers')
     .update({ active_theme_id: themeId })
     .eq('id', serverId);
+  if (error) throw error;
+}
+
+export async function setMessageRep(input: {
+  messageId: ID;
+  fromUserId: ID;
+  toUserId: ID;
+  serverId: ID;
+  given: boolean;
+}): Promise<void> {
+  if (input.given) {
+    const { error } = await supabase.from('message_reps').insert({
+      message_id: input.messageId,
+      from_user_id: input.fromUserId,
+      to_user_id: input.toUserId,
+      server_id: input.serverId,
+    });
+    if (error && error.code !== '23505') throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from('message_reps')
+    .delete()
+    .eq('message_id', input.messageId)
+    .eq('from_user_id', input.fromUserId);
   if (error) throw error;
 }

@@ -247,6 +247,7 @@ export function mapMessage(row: MessageRow): Message {
     editedAt: row.edited_at ?? undefined,
     replyToId: row.reply_to_id ?? undefined,
     reactions: [],
+    repFromIds: [],
   };
 }
 

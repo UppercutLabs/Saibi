@@ -258,6 +258,7 @@
   top: -14px;
   right: var(--space-8);
   display: flex;
+  align-items: center;
   gap: 1px;
   padding: 2px;
   background: var(--surface-raised);
@@ -266,13 +267,51 @@
   box-shadow: var(--shadow-sm);
   opacity: 0;
   pointer-events: none;
+  overflow: visible;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .msg:hover .msg__tools,
-.msg:focus-within .msg__tools {
+.msg:focus-within .msg__tools,
+.msg[data-repping] .msg__tools {
   opacity: 1;
   pointer-events: auto;
+}
+
+.msg__rep {
+  position: relative;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.msg__rep:hover,
+.msg__rep:focus-visible {
+  background: var(--surface-hover);
+}
+
+.msg__rep[data-given] {
+  color: var(--positive);
+  background: color-mix(in srgb, var(--positive) 16%, transparent);
+}
+
+.msg__repanim {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .msg__tool {

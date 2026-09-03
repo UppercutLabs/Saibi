@@ -95,7 +95,7 @@ export function messageMenu(
       },
       {
         id: 'award',
-        label: 'Award reputation',
+        label: '+rep',
         icon: <MedalIcon />,
         disabled: helpers.isOwn,
         disabledReason: 'You cannot award reputation to yourself.',

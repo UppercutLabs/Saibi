@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   ArrowBendUpLeftIcon,
   DotsThreeIcon,
-  MedalIcon,
   PushPinIcon,
   SmileyIcon,
   SparkleIcon,
@@ -12,6 +11,7 @@ import { cosmeticById, serverEmoji } from '../../data/cosmetics';
 import { memberById } from '../../data/members';
 import { repositoryById } from '../../data/repositories';
 import { events } from '../../data/events';
+import { isLiveCommunity, setMessageRep } from '../../adapters/community';
 import { useMemberStanding, usePermissions } from '../../hooks/usePermissions';
 import { renderRichText } from '../../lib/richText';
 import { formatTime } from '../../lib/time';
@@ -44,26 +44,52 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
   const permissions = usePermissions();
   const standing = useMemberStanding(author.id);
   const [popover, setPopover] = useState<DOMRect | null>(null);
+  const [playingRep, setPlayingRep] = useState(false);
+  const [repBusy, setRepBusy] = useState(false);
 
   const isOwn = author.id === state.currentMemberId;
+  const givenRep = (message.repFromIds ?? []).includes(state.currentMemberId);
   const repliedTo = message.replyToId
     ? state.messages.find((m) => m.id === message.replyToId)
     : undefined;
   const repository = message.repositoryId ? repositoryById(message.repositoryId) : undefined;
   const event = message.eventId ? events.find((e) => e.id === message.eventId) : undefined;
 
-  const award = () =>
+  const toggleRep = () => {
+    if (isOwn || message.agent || repBusy) return;
+    const next = !givenRep;
     dispatch({
-      type: 'push-toast',
-      toast: {
-        title: `Reputation awarded to ${author.displayName}`,
-        detail: 'Awards outside the support forum are proposed, then confirmed by a moderator.',
-        tone: 'success',
-      },
+      type: 'toggle-message-rep',
+      messageId: message.id,
+      authorId: author.id,
+      given: next,
     });
+    if (next) {
+      setPlayingRep(true);
+      window.setTimeout(() => setPlayingRep(false), 1600);
+    }
+    if (!isLiveCommunity) return;
+    setRepBusy(true);
+    void setMessageRep({
+      messageId: message.id,
+      fromUserId: state.currentMemberId,
+      toUserId: author.id,
+      serverId: state.activeServerId,
+      given: next,
+    })
+      .catch(() => {
+        dispatch({
+          type: 'toggle-message-rep',
+          messageId: message.id,
+          authorId: author.id,
+          given: givenRep,
+        });
+      })
+      .finally(() => setRepBusy(false));
+  };
 
   const openMessageMenu = handler(() =>
-    messageMenu(message, author, dispatch, permissions, { onReply, onQuote, onAward: award, isOwn }),
+    messageMenu(message, author, dispatch, permissions, { onReply, onQuote, onAward: toggleRep, isOwn }),
   );
 
   return (
@@ -71,6 +97,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
       className="msg"
       data-grouped={grouped || undefined}
       data-pinned={message.pinned || undefined}
+      data-repping={playingRep || undefined}
       onContextMenu={openMessageMenu}
       tabIndex={0}
       aria-label={`Message from ${author.displayName} at ${formatTime(message.sentAt)}`}
@@ -229,10 +256,22 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
         <IconButton label="Reply" className="msg__tool" onClick={onReply}>
           <ArrowBendUpLeftIcon size={16} />
         </IconButton>
-        {!isOwn && (
-          <IconButton label="Award reputation" className="msg__tool" onClick={award}>
-            <MedalIcon size={16} />
-          </IconButton>
+        {!isOwn && !message.agent && (
+          <button
+            type="button"
+            className="msg__rep"
+            data-given={givenRep || undefined}
+            aria-pressed={givenRep}
+            aria-label={givenRep ? 'Remove reputation' : 'Give reputation'}
+            title={givenRep ? 'Remove reputation' : 'Give reputation'}
+            disabled={repBusy}
+            onClick={toggleRep}
+          >
+            {playingRep && (
+              <img src="/rep-animation.gif" alt="" className="msg__repanim" />
+            )}
+            <span>+rep</span>
+          </button>
         )}
         <IconButton
           label="More actions"
@@ -242,7 +281,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
             const spec = messageMenu(message, author, dispatch, permissions, {
               onReply,
               onQuote,
-              onAward: award,
+              onAward: toggleRep,
               isOwn,
             });
             open(spec, { x: rect.left - 180, y: rect.bottom + 4 }, event.currentTarget);
