@@ -268,7 +268,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
             onClick={toggleRep}
           >
             {playingRep && (
-              <img src="/rep-animation.gif" alt="" className="msg__repanim" />
+              <img src="/rep-animation.gif?v=2" alt="" className="msg__repanim" />
             )}
             <span>+rep</span>
           </button>

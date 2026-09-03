@@ -302,12 +302,16 @@
   background: color-mix(in srgb, var(--positive) 16%, transparent);
 }
 
+.msg__rep:has(.msg__repanim) span {
+  visibility: hidden;
+}
+
 .msg__repanim {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 52px;
-  height: 40px;
+  width: 28px;
+  height: 22px;
   transform: translate(-50%, -50%);
   object-fit: contain;
   pointer-events: none;
