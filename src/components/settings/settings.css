@@ -16,27 +16,99 @@
 
 .settings__identity {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-5);
+}
+
+.settings__shot {
+  position: relative;
+  flex: none;
+}
+
+.settings__shot--wide {
+  flex: 1;
+  min-width: 0;
 }
 
 .settings__logo {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
-  font-size: var(--text-md);
+  width: 88px;
+  height: 88px;
+  font-size: var(--text-lg);
   font-weight: 650;
   color: #fff;
   border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
 }
 
 .settings__bannerpreview {
-  flex: 1;
-  height: 46px;
+  height: 88px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
+}
+
+.settings__pencil {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.settings__pencil:hover,
+.settings__pencil:focus-visible {
+  background: rgb(0 0 0 / 0.78);
+}
+
+.settings__pencil:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.settings__chip,
+.settings__chips {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+}
+
+.settings__chips {
+  display: flex;
+  gap: 6px;
+}
+
+.settings__chip {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.settings__chips .settings__chip {
+  position: static;
+}
+
+.settings__chip::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.settings__chip::-webkit-color-swatch {
+  border: none;
+  border-radius: 999px;
 }
 
 .settings__hint {
@@ -328,13 +400,6 @@
   color: var(--text-muted);
 }
 
-.settings__fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-}
-.settings__fields label,
 .profile__edit label {
   display: flex;
   flex-direction: column;
@@ -345,7 +410,6 @@
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.settings__fields input,
 .profile__edit input,
 .profile__edit textarea,
 .knowledge__titleinput,
@@ -359,13 +423,4 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
-}
-.settings__uploads {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-.settings__file {
-  cursor: pointer;
 }
