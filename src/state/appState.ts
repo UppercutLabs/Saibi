@@ -1,0 +1,542 @@
+import { nextId } from '../adapters';
+import { cosmetics as cosmeticCatalogue } from '../data/cosmetics';
+import { events as eventFixtures } from '../data/events';
+import { CURRENT_MEMBER_ID, members } from '../data/members';
+import { messages as messageFixtures } from '../data/messages';
+import { memberships, reputationLedger } from '../data/roles';
+import { servers, spaces as spaceFixtures } from '../data/servers';
+import { knowledgeArticles, supportQuestions } from '../data/support';
+import type {
+  Cosmetic,
+  EventProposalStatus,
+  ID,
+  KnowledgeArticle,
+  LiveRoom,
+  Message,
+  ReputationEvent,
+  RsvpState,
+  SupportAnswer,
+  SupportQuestion,
+  UnreadState,
+} from '../types/domain';
+import type { Award } from './reputation';
+
+/* ------------------------------------------------------------------ overlay */
+
+export type Overlay =
+  | { kind: 'profile'; memberId: ID }
+  | { kind: 'server-settings'; tab: 'overview' | 'themes' | 'roles' | 'cosmetics' }
+  | { kind: 'inventory' }
+  | { kind: 'boundaries' }
+  | { kind: 'shortcuts' }
+  | { kind: 'search' }
+  | { kind: 'space-permissions'; spaceId: ID };
+
+export interface Toast {
+  id: string;
+  title: string;
+  detail?: string;
+  tone: 'info' | 'success' | 'warning';
+}
+
+/* -------------------------------------------------------------------- state */
+
+export interface AppState {
+  currentMemberId: ID;
+  /** the server the member was last in; the app opens straight into it */
+  activeServerId: ID;
+  activeSpaceIdByServer: Record<ID, ID>;
+  collapsedCategories: Record<ID, boolean>;
+  rightPanelOpen: boolean;
+  /** owner-selected theme, keyed by server, applied across the whole app */
+  activeThemeByServer: Record<ID, ID>;
+
+  messages: Message[];
+  unread: Record<ID, UnreadState>;
+  /** unsent composer text, kept per space so switching away does not lose it */
+  drafts: Record<ID, string>;
+
+  questions: SupportQuestion[];
+  articles: KnowledgeArticle[];
+  reputation: Record<ID, Record<ID, number>>;
+  ledger: ReputationEvent[];
+
+  rsvps: Record<ID, RsvpState>;
+  eventStatus: Record<ID, EventProposalStatus>;
+
+  rooms: Record<ID, LiveRoom>;
+  /** the space whose room the member is currently in, if any */
+  joinedRoomSpaceId: ID | null;
+
+  cosmetics: Cosmetic[];
+  equipped: { frameId: ID | null; bannerId: ID | null; badgeIds: ID[] };
+
+  overlay: Overlay | null;
+  toasts: Toast[];
+  /**
+   * Permission preview. When set, the interface renders as if the member held
+   * only this role, which is how the prototype demonstrates that controls are
+   * permission-gated rather than always-on.
+   */
+  viewAsRoleId: ID | null;
+}
+
+const initialUnread = (): Record<ID, UnreadState> =>
+  Object.fromEntries(spaceFixtures.map((s) => [s.id, s.unread]));
+
+const initialRooms = (): Record<ID, LiveRoom> =>
+  Object.fromEntries(
+    spaceFixtures.filter((s) => s.room).map((s) => [s.id, s.room as LiveRoom]),
+  );
+
+const initialReputation = (): Record<ID, Record<ID, number>> => {
+  const byServer: Record<ID, Record<ID, number>> = {};
+  for (const m of memberships) {
+    byServer[m.serverId] ??= {};
+    byServer[m.serverId][m.memberId] = m.reputation;
+  }
+  return byServer;
+};
+
+export const initialState: AppState = {
+  currentMemberId: CURRENT_MEMBER_ID,
+  // "Opens to the member's most recently visited server." In the prototype the
+  // last session is a constant; a real client would read it from the profile.
+  activeServerId: 'srv-hermes',
+  activeSpaceIdByServer: {
+    'srv-hermes': 'sp-general',
+    'srv-halyard': 'sp-hal-general',
+    'srv-tessel': 'sp-tes-general',
+    'srv-bramble': 'sp-bra-general',
+  },
+  collapsedCategories: { 'cat-start': true },
+  rightPanelOpen: true,
+  activeThemeByServer: Object.fromEntries(servers.map((s) => [s.id, s.activeThemeId])),
+
+  messages: messageFixtures,
+  unread: initialUnread(),
+  drafts: {},
+
+  questions: supportQuestions,
+  articles: knowledgeArticles,
+  reputation: initialReputation(),
+  ledger: reputationLedger,
+
+  rsvps: {
+    'evt-release-talk': 'going',
+    'evt-builder-night': 'not-going',
+    'evt-run-club': 'not-going',
+    'evt-breakfast': 'not-going',
+    'evt-coworking': 'not-going',
+  },
+  eventStatus: Object.fromEntries(eventFixtures.map((e) => [e.id, e.proposalStatus])),
+
+  rooms: initialRooms(),
+  joinedRoomSpaceId: null,
+
+  cosmetics: cosmeticCatalogue,
+  equipped: members.find((m) => m.id === CURRENT_MEMBER_ID)?.cosmetics ?? {
+    frameId: null,
+    bannerId: null,
+    badgeIds: [],
+  },
+
+  overlay: null,
+  toasts: [],
+  viewAsRoleId: null,
+};
+
+/* ------------------------------------------------------------------ actions */
+
+export type Action =
+  | { type: 'select-server'; serverId: ID }
+  | { type: 'select-space'; spaceId: ID }
+  | { type: 'toggle-category'; categoryId: ID }
+  | { type: 'toggle-panel' }
+  | { type: 'set-theme'; serverId: ID; themeId: ID }
+  | { type: 'send-message'; message: Message }
+  | { type: 'set-draft'; spaceId: ID; value: string }
+  | { type: 'append-draft'; spaceId: ID; value: string }
+  | { type: 'toggle-reaction'; messageId: ID; emoji: string; customEmojiId?: ID }
+  | { type: 'add-answer'; questionId: ID; answer: SupportAnswer }
+  | { type: 'toggle-helpful'; questionId: ID; answerId: ID }
+  | { type: 'accept-solutions'; questionId: ID; answerIds: ID[]; awards: Award[] }
+  | { type: 'promote-article'; questionId: ID; answerId: ID }
+  | { type: 'set-rsvp'; eventId: ID; state: RsvpState }
+  | { type: 'set-event-status'; eventId: ID; status: EventProposalStatus }
+  | { type: 'set-room-state'; spaceId: ID; state: 'open' | 'closed'; byMemberId: ID }
+  | { type: 'join-room'; spaceId: ID }
+  | { type: 'leave-room' }
+  | { type: 'toggle-self-mute' }
+  | { type: 'toggle-self-video' }
+  | { type: 'equip-cosmetic'; kind: 'frame' | 'banner'; cosmeticId: ID | null }
+  | { type: 'toggle-badge'; cosmeticId: ID }
+  | { type: 'acquire-cosmetic'; cosmeticId: ID }
+  | { type: 'create-cosmetic'; cosmetic: Cosmetic }
+  | { type: 'set-overlay'; overlay: Overlay | null }
+  | { type: 'push-toast'; toast: Omit<Toast, 'id'> }
+  | { type: 'dismiss-toast'; id: string }
+  | { type: 'set-view-as'; roleId: ID | null };
+
+/* ------------------------------------------------------------------ reducer */
+
+const cleared: UnreadState = { hasUnread: false, mentions: 0, count: 0 };
+
+function applyAwards(state: AppState, serverId: ID, awards: Award[]): AppState {
+  if (awards.length === 0) return state;
+  const scores = { ...(state.reputation[serverId] ?? {}) };
+  const entries: ReputationEvent[] = [];
+
+  for (const award of awards) {
+    scores[award.memberId] = (scores[award.memberId] ?? 0) + award.amount;
+    entries.push({
+      id: nextId('rep'),
+      serverId,
+      memberId: award.memberId,
+      amount: award.amount,
+      reason: award.reason,
+      detail: award.detail,
+      at: new Date().toISOString(),
+    });
+  }
+
+  return {
+    ...state,
+    reputation: { ...state.reputation, [serverId]: scores },
+    ledger: [...entries, ...state.ledger],
+  };
+}
+
+export function reducer(state: AppState, action: Action): AppState {
+  switch (action.type) {
+    case 'select-server': {
+      const spaceId = state.activeSpaceIdByServer[action.serverId];
+      return {
+        ...state,
+        activeServerId: action.serverId,
+        unread: spaceId ? { ...state.unread, [spaceId]: cleared } : state.unread,
+      };
+    }
+
+    case 'select-space':
+      return {
+        ...state,
+        activeSpaceIdByServer: {
+          ...state.activeSpaceIdByServer,
+          [state.activeServerId]: action.spaceId,
+        },
+        unread: { ...state.unread, [action.spaceId]: cleared },
+      };
+
+    case 'toggle-category':
+      return {
+        ...state,
+        collapsedCategories: {
+          ...state.collapsedCategories,
+          [action.categoryId]: !state.collapsedCategories[action.categoryId],
+        },
+      };
+
+    case 'toggle-panel':
+      return { ...state, rightPanelOpen: !state.rightPanelOpen };
+
+    case 'set-theme':
+      return {
+        ...state,
+        activeThemeByServer: { ...state.activeThemeByServer, [action.serverId]: action.themeId },
+      };
+
+    case 'send-message':
+      return {
+        ...state,
+        messages: [...state.messages, action.message],
+        drafts: { ...state.drafts, [action.message.spaceId]: '' },
+      };
+
+    case 'set-draft':
+      return { ...state, drafts: { ...state.drafts, [action.spaceId]: action.value } };
+
+    case 'append-draft': {
+      const current = state.drafts[action.spaceId] ?? '';
+      const joined = current && !current.endsWith(' ') ? `${current} ${action.value}` : `${current}${action.value}`;
+      return { ...state, drafts: { ...state.drafts, [action.spaceId]: joined } };
+    }
+
+    case 'toggle-reaction': {
+      const me = state.currentMemberId;
+      return {
+        ...state,
+        messages: state.messages.map((message) => {
+          if (message.id !== action.messageId) return message;
+          const existing = message.reactions.find(
+            (r) => r.emoji === action.emoji && r.customEmojiId === action.customEmojiId,
+          );
+          if (!existing) {
+            return {
+              ...message,
+              reactions: [
+                ...message.reactions,
+                { emoji: action.emoji, customEmojiId: action.customEmojiId, memberIds: [me] },
+              ],
+            };
+          }
+          const has = existing.memberIds.includes(me);
+          const memberIds = has
+            ? existing.memberIds.filter((id) => id !== me)
+            : [...existing.memberIds, me];
+          return {
+            ...message,
+            reactions: message.reactions
+              .map((r) => (r === existing ? { ...r, memberIds } : r))
+              .filter((r) => r.memberIds.length > 0),
+          };
+        }),
+      };
+    }
+
+    case 'add-answer':
+      return {
+        ...state,
+        questions: state.questions.map((q) =>
+          q.id === action.questionId
+            ? {
+                ...q,
+                answers: [...q.answers, { ...action.answer, questionId: q.id }],
+                status: q.status === 'open' ? 'answered' : q.status,
+              }
+            : q,
+        ),
+      };
+
+    case 'toggle-helpful': {
+      const me = state.currentMemberId;
+      return {
+        ...state,
+        questions: state.questions.map((q) =>
+          q.id !== action.questionId
+            ? q
+            : {
+                ...q,
+                answers: q.answers.map((a) =>
+                  a.id !== action.answerId
+                    ? a
+                    : {
+                        ...a,
+                        helpfulMemberIds: a.helpfulMemberIds.includes(me)
+                          ? a.helpfulMemberIds.filter((id) => id !== me)
+                          : [...a.helpfulMemberIds, me],
+                      },
+                ),
+              },
+        ),
+      };
+    }
+
+    case 'accept-solutions': {
+      const question = state.questions.find((q) => q.id === action.questionId);
+      if (!question) return state;
+      const serverId =
+        spaceFixtures.find((s) => s.id === question.spaceId)?.serverId ?? state.activeServerId;
+
+      const awardByMember = new Map<ID, number>();
+      for (const award of action.awards) {
+        awardByMember.set(award.memberId, (awardByMember.get(award.memberId) ?? 0) + award.amount);
+      }
+
+      const next: AppState = {
+        ...state,
+        questions: state.questions.map((q) =>
+          q.id !== action.questionId
+            ? q
+            : {
+                ...q,
+                status: 'solved',
+                answers: q.answers.map((a) => ({
+                  ...a,
+                  markedAsSolution: action.answerIds.includes(a.id),
+                  awardedReputation: a.authorId ? (awardByMember.get(a.authorId) ?? 0) : 0,
+                })),
+              },
+        ),
+      };
+
+      return applyAwards(next, serverId, action.awards);
+    }
+
+    case 'promote-article': {
+      const question = state.questions.find((q) => q.id === action.questionId);
+      const answer = question?.answers.find((a) => a.id === action.answerId);
+      if (!question || !answer) return state;
+      const serverId =
+        spaceFixtures.find((s) => s.id === question.spaceId)?.serverId ?? state.activeServerId;
+
+      const article: KnowledgeArticle = {
+        id: nextId('kb'),
+        serverId,
+        title: question.title,
+        summary: answer.body.split('\n')[0].slice(0, 160),
+        body: answer.body,
+        tags: question.tags,
+        sourceQuestionId: question.id,
+        promotedById: state.currentMemberId,
+        promotedAt: new Date().toISOString(),
+        code: answer.code,
+      };
+
+      const withArticle: AppState = {
+        ...state,
+        articles: [article, ...state.articles],
+        questions: state.questions.map((q) =>
+          q.id === question.id ? { ...q, promotedArticleId: article.id } : q,
+        ),
+      };
+
+      return answer.authorId
+        ? applyAwards(withArticle, serverId, [
+            {
+              memberId: answer.authorId,
+              amount: 40,
+              reason: 'knowledge-promoted',
+              detail: `Answer promoted to "${question.title}"`,
+            },
+          ])
+        : withArticle;
+    }
+
+    case 'set-rsvp':
+      return { ...state, rsvps: { ...state.rsvps, [action.eventId]: action.state } };
+
+    case 'set-event-status':
+      return { ...state, eventStatus: { ...state.eventStatus, [action.eventId]: action.status } };
+
+    case 'set-room-state': {
+      const room = state.rooms[action.spaceId];
+      if (!room) return state;
+      const closing = action.state === 'closed';
+      return {
+        ...state,
+        joinedRoomSpaceId:
+          closing && state.joinedRoomSpaceId === action.spaceId ? null : state.joinedRoomSpaceId,
+        rooms: {
+          ...state.rooms,
+          [action.spaceId]: {
+            ...room,
+            state: action.state,
+            openedById: closing ? null : action.byMemberId,
+            openedAt: closing ? undefined : new Date().toISOString(),
+            participants: closing ? [] : room.participants,
+          },
+        },
+      };
+    }
+
+    case 'join-room': {
+      const room = state.rooms[action.spaceId];
+      if (!room || room.state === 'closed') return state;
+      if (room.participants.some((p) => p.memberId === state.currentMemberId)) {
+        return { ...state, joinedRoomSpaceId: action.spaceId };
+      }
+      return {
+        ...state,
+        joinedRoomSpaceId: action.spaceId,
+        rooms: {
+          ...state.rooms,
+          [action.spaceId]: {
+            ...room,
+            participants: [
+              ...room.participants,
+              {
+                memberId: state.currentMemberId,
+                muted: true,
+                videoOn: false,
+                speaking: false,
+                screenSharing: false,
+                joinedAt: new Date().toISOString(),
+              },
+            ],
+          },
+        },
+      };
+    }
+
+    case 'leave-room': {
+      const spaceId = state.joinedRoomSpaceId;
+      const room = spaceId ? state.rooms[spaceId] : undefined;
+      if (!spaceId || !room) return state;
+      return {
+        ...state,
+        joinedRoomSpaceId: null,
+        rooms: {
+          ...state.rooms,
+          [spaceId]: {
+            ...room,
+            participants: room.participants.filter((p) => p.memberId !== state.currentMemberId),
+          },
+        },
+      };
+    }
+
+    case 'toggle-self-mute':
+    case 'toggle-self-video': {
+      const spaceId = state.joinedRoomSpaceId;
+      const room = spaceId ? state.rooms[spaceId] : undefined;
+      if (!spaceId || !room) return state;
+      const field = action.type === 'toggle-self-mute' ? 'muted' : 'videoOn';
+      return {
+        ...state,
+        rooms: {
+          ...state.rooms,
+          [spaceId]: {
+            ...room,
+            participants: room.participants.map((p) =>
+              p.memberId === state.currentMemberId ? { ...p, [field]: !p[field] } : p,
+            ),
+          },
+        },
+      };
+    }
+
+    case 'equip-cosmetic':
+      return {
+        ...state,
+        equipped: {
+          ...state.equipped,
+          [action.kind === 'frame' ? 'frameId' : 'bannerId']: action.cosmeticId,
+        },
+      };
+
+    case 'toggle-badge': {
+      const has = state.equipped.badgeIds.includes(action.cosmeticId);
+      const badgeIds = has
+        ? state.equipped.badgeIds.filter((id) => id !== action.cosmeticId)
+        : [...state.equipped.badgeIds, action.cosmeticId].slice(-3);
+      return { ...state, equipped: { ...state.equipped, badgeIds } };
+    }
+
+    case 'acquire-cosmetic':
+      return {
+        ...state,
+        cosmetics: state.cosmetics.map((c) =>
+          c.id === action.cosmeticId ? { ...c, owned: true } : c,
+        ),
+      };
+
+    case 'create-cosmetic':
+      return { ...state, cosmetics: [action.cosmetic, ...state.cosmetics] };
+
+    case 'set-overlay':
+      return { ...state, overlay: action.overlay };
+
+    case 'push-toast':
+      return { ...state, toasts: [...state.toasts, { ...action.toast, id: nextId('toast') }] };
+
+    case 'dismiss-toast':
+      return { ...state, toasts: state.toasts.filter((t) => t.id !== action.id) };
+
+    case 'set-view-as':
+      return { ...state, viewAsRoleId: action.roleId };
+
+    default:
+      return state;
+  }
+}

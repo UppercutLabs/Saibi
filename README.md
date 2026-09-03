@@ -1,0 +1,263 @@
+# Saibi
+
+A desktop-first frontend prototype of Saibi, a community platform built around belonging rather
+than around conversations.
+
+Discord is organised around channels of talk. Saibi is organised around the reasons people stay:
+the questions they answered, the code they shipped, the local group they run, the role they were
+trusted with. This build is the first working shape of that idea. It is frontend only. There is no
+backend, and every network boundary is a typed adapter with an in-memory implementation behind it.
+
+The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
+agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
+kinds of space, four repositories, five events across two local chapters, six support threads and a
+reputation ledger, so the interface can be judged as an inhabited product rather than a layout.
+
+![The main shell](docs/screenshots/01-chat.png)
+
+## Running it
+
+Requires Node 20 or newer.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Other scripts:
+
+```bash
+npm run build        # type-check with tsc -b, then bundle with Vite
+npm run lint         # oxlint
+npm run test         # vitest
+npm run check        # lint, test and build together
+npm run preview      # serve the production build
+npm run screenshots  # regenerate docs/screenshots against a running preview
+npm run a11y         # run the browser accessibility checks against a running preview
+```
+
+Everything is client-side and there is nothing to configure. State lives in memory, so a reload
+returns the prototype to its starting position.
+
+## Deployment
+
+The production site is intended for Cloudflare Pages with GitHub integration. Use these build
+settings when connecting the repository:
+
+```text
+Production branch: main
+Build command: npm run build
+Build output directory: dist
+Root directory: /
+```
+
+Cloudflare Pages rebuilds the production site whenever `main` is updated and creates preview
+deployments for other branches and pull requests. The Node.js version is pinned in `.node-version`
+so local and Cloudflare builds use a compatible runtime.
+
+## What to try
+
+The prototype is meant to be driven, not read. The paths worth walking:
+
+**The support and reputation loop.** Open `#help-forum` and then *Streaming responses stall after
+roughly forty chunks*. The support agent has answered first, clearly labelled and at medium
+confidence. Hana Kobayashi has corrected it: the first half of the agent's answer was right, the
+second half invented an option that does not exist. Press **Mark what fixed it**, tick both Hana's
+correction and Rafael's proxy answer, and adjust the split with the steppers. Confirming divides the
+sixty-point pool, pays Hana a separate bonus for correcting the agent, and pushes Rafael across the
+750 threshold, which grants him the Trusted Helper role in front of you. Then promote the accepted
+answer into the knowledge base: it is a separate, explicit moderator action and never automatic.
+
+**Permission inheritance.** Use **View as** in the header to render the interface as any role.
+Almost every space inherits its permissions from the server; `#welcome` denies posting to everyone
+and re-allows it for maintainers, and the Pairing Room lets Contributors open it when the server
+default does not. Right-click a space and choose *Manage permissions* to see which rows are
+inherited and which are overridden.
+
+**Typed spaces.** `#general` is a continuous chat. `help-forum` is a question list. `hermes` opens
+on the repository, its files, issues and reviews. `events` opens on the next thing happening, with
+a proposal from Kwame waiting for approval. `london` opens on the chapter itself. `Main Stage` is an
+open video room; `Pairing Room` is closed until somebody with permission opens it.
+
+**Themes and cosmetics.** Server settings → Themes switches the whole application, including code
+syntax colours, between four themes. Server settings → Cosmetics, or the sparkle in the identity
+bar, opens the inventory and the studio.
+
+**The right-click menu.** It is overridden on messages, members, spaces, code lines and repository
+cards, with different actions in each. It leaves the browser's own menu alone in text inputs, on
+links and on images, and holding <kbd>Shift</kbd> falls back to the native menu anywhere.
+
+Press <kbd>⌘K</kbd> to search, <kbd>⌘/</kbd> for the keyboard reference, <kbd>⌘\\</kbd> to toggle the
+contextual panel.
+
+## Component structure
+
+```
+src/
+  types/domain.ts        The whole domain model in one file: members, roles, permissions, spaces,
+                         messages, support threads, repositories, events, live rooms, cosmetics,
+                         themes and the reputation ledger.
+
+  data/                  Typed fixtures. One file per concern. This is the only place inventing
+                         content; nothing below it knows the data is fake.
+
+  adapters/              Every boundary that would be a network call. Each is an interface plus an
+                         in-memory implementation, and MOCK_BOUNDARIES is the machine-readable
+                         list the in-app dialog and the section below both read.
+
+  state/
+    appState.ts          AppState, Action, initialState and the reducer. Pure, no React.
+    selectors.ts         Derived reads over state.
+    permissions.ts       Role resolution and the two-pass server-then-space permission model.
+    reputation.ts        Pool splitting, agent-correction bonuses, who may accept a solution.
+    store.tsx            The provider and the useStore hook, and nothing else.
+
+  hooks/
+    usePermissions.ts    Permissions for the signed-in member, honouring the View-as preview.
+    useTheme.ts          Writes the active theme's tokens to the document, filtered.
+
+  lib/
+    highlight.ts         Prism wrapper that returns one highlighted string per line.
+    richText.tsx         Message formatting as React nodes; message text never becomes markup.
+    time.ts              Date and time formatting against a fixed "now".
+
+  components/
+    shell/               ServerRail, SpaceSidebar, SpaceHeader, RightPanel, CommandSearch, Toasts.
+    menu/                The context-menu provider, its item types, and one builder per surface.
+    chat/                ChatSpace, MessageRow, Composer, MemberList.
+    forum/               ForumSpace, QuestionThread, KnowledgeSpace.
+    repo/                CodeBlock, RepoCard, RepositorySpace.
+    events/              EventCard, EventSpace, ChapterSpace, ProjectSpace.
+    live/                LiveSpace.
+    profile/             MemberPopover (the compact card), ProfileModal (the full profile).
+    cosmetics/           CosmeticBanner, InventoryModal and the studio.
+    settings/            ServerSettingsModal, plus the boundaries, shortcuts and permission dialogs.
+    ui/                  Avatar, Button, IconButton, RoleBadge, ReputationBadge, Chip, Modal, Tabs,
+                         EmptyState, Skeleton.
+
+  styles/
+    tokens.css           Structure (radii, spacing, type, motion) plus the fallback colour layer.
+    global.css           Reset, focus treatment, scrollbars, reduced-motion.
+```
+
+Three conventions hold the thing together:
+
+*One switch decides the space.* `SpaceBody` in `App.tsx` maps a space type to a component. Adding a
+space type is adding a case and a component, never a flag inside an existing view.
+
+*Colour is only ever a token.* No component hard-codes a colour except the fixed brand values.
+That is what lets a server theme recolour the entire application, code blocks included.
+
+*Repositories are objects, not spaces.* `RepoCard` renders a repository identically inside a
+message, on a profile, in a project, in an event and at the head of a repository space. The canvas
+leaves "space or attachable object" undecided; this keeps the answer a data change.
+
+## Mocked boundaries
+
+Everything below is local state or a fixture behind a typed adapter. The same list is available in
+the app: right-click your own name in the identity bar and choose "What is mocked in this prototype". Both are generated from `MOCK_BOUNDARIES` in `src/adapters/index.ts`.
+
+| Boundary | Today | Needs |
+| --- | --- | --- |
+| Authentication and identity | A single hard-coded session; the signed-in member is a constant. | An identity provider issuing a session, plus a profile service for the global member record. |
+| Servers, spaces and membership | Static typed fixtures loaded at module scope. | A community service with per-server reads and a membership table carrying roles and reputation. |
+| Message delivery and presence | Messages are appended to local state; presence is a fixed field. | A websocket gateway for send, edit, delete, typing, read state and presence fanout. |
+| Support agent | A canned suggested answer after a simulated delay, always labelled, never self-accepting. | A retrieval and inference service reading the approved knowledge base only. |
+| Repository data | Fixture repositories, issues, pull requests and file contents. | The GitHub API behind a server-side cache, so tokens never reach the browser. |
+| Audio and video rooms | Room state, participants and mute flags are local. No media is captured. | A WebRTC SFU plus signalling; open and close stays a permissioned server call. |
+| Reputation and role grants | Awards mutate local state and append to an in-memory ledger. | A server-authoritative ledger. Award and threshold evaluation must not be client-trusted. |
+| Knowledge base promotion | Promotion appends an article locally, always as an explicit moderator action. | A content service with revisions and an audit trail of who promoted what. |
+| Events, chapters and approval | RSVP and approval mutate local state. | An events service with capacity, waitlist promotion and an approval queue. |
+| Cosmetic purchase and inventory | Acquiring a cosmetic flips an `owned` flag. No money moves. | A payment provider plus an entitlement service; entitlements are global to the member. |
+| File and image upload | No file leaves the page; attachment affordances render but do not transfer. | Signed direct-to-storage uploads with server-side scanning before an attachment is visible. |
+| Search | Substring matching over the loaded fixtures. | A search service indexing messages, questions, articles, repositories, events and people. |
+
+Two of these carry a design constraint rather than only an implementation gap. Reputation awards and
+role thresholds are computed in the client here purely so the prototype can demonstrate them; they
+must move server-side before anything real depends on them. And knowledge base promotion must stay
+an explicit human action on the server too, not only in the interface.
+
+## Decisions taken from the canvas
+
+Confirmed items were treated as requirements. Where the canvas records an open question, the
+prototype takes the cheapest reversible option and says so in the code.
+
+| Open question | What the prototype does |
+| --- | --- |
+| Is a repository a space, or an object attachable to many things? | Both stay possible. A repository is its own object; spaces hold a `repositoryId`, and `RepositoryLink` attaches one to a server, space, profile, project or event. |
+| Support agent response timing | The agent answers immediately, labels itself, states a confidence level and never self-accepts. Timing is one adapter away from any other policy. |
+| Web or desktop first | Desktop-first layout, web implementation, no architectural choice that blocks a wrapper later. |
+| Product account integration | Not represented. Nothing in the model prevents it. |
+
+Confirmed decisions that shaped the build: identity is global while reputation is per-server;
+reputation can be split across several answers; there are no public downvotes; promotion into the
+knowledge base is never automatic; members do not follow spaces separately; unread state is shown
+with ordinary indicators rather than a summary; permissions inherit from the server with a
+space-level override; rooms are opened and closed by permitted roles; only the highest role shows
+beside a name; roles and reputation stay visually separate; themes and cosmetics are constrained
+templates rather than free CSS; and there are no message effects.
+
+## Accessibility
+
+- Every interactive element is a real control with an accessible name, and focus is visible
+  everywhere (`:focus-visible`, 2px accent ring).
+- The context menu is reachable from the keyboard two ways: the `contextmenu` event that the Menu
+  key and <kbd>Shift</kbd>+<kbd>F10</kbd> produce opens it on the focused element, and every message
+  also carries a **More actions** button in the tab order that opens the same menu. Arrow keys,
+  <kbd>Home</kbd> and <kbd>End</kbd> move within it; disabled items explain why they are disabled
+  rather than vanishing. Code-line actions hang off a real button in the gutter.
+- Native menus survive in text inputs, links and images, so copy, paste, spelling and
+  assistive-technology actions are never removed.
+- Dialogs trap focus, close on <kbd>Esc</kbd>, and return focus to their opener.
+- Unread is carried by a dot as well as by weight; presence is carried by shape as well as colour.
+- Colour contrast is enforced by a test, not by review: `src/__tests__/theme.test.ts` fails the
+  build if any theme drops body text, muted text, accent text, a button label or a code token below
+  WCAG AA on its own surface.
+- All motion is CSS-only and collapses under `prefers-reduced-motion: reduce`.
+
+## Tests
+
+```
+npm run test
+```
+
+54 tests across five files. They cover the parts where a mistake would be invisible in a
+screenshot: permission inheritance and space overrides, reputation splitting and rounding, who may
+accept a solution, the reducer's award and promotion behaviour, live-room lifecycle, the theme
+sandbox rejecting anything that is not a colour, per-theme contrast ratios, and the syntax
+highlighter's line splitting.
+
+`npm run check` runs lint, tests and the build together.
+
+There is also a browser check for the accessibility claims above, run against the production build:
+
+```bash
+npm run build && npm run preview &
+npm run a11y
+```
+
+It asserts that the context menu opens from a keyboard-produced `contextmenu` event and from the
+tab-order button, that arrow keys move within it, that <kbd>Esc</kbd> closes it, that right-clicking
+a text input keeps the browser's own menu, that every button has an accessible name, that the focus
+ring is drawn, that dialogs are labelled and modal, and that transitions collapse under
+`prefers-reduced-motion`.
+
+## Screenshots
+
+Regenerate with the production build served locally:
+
+```bash
+npm run build && npm run preview &
+npm run screenshots
+```
+
+`docs/screenshots/` holds the principal states: the shell, the forum, a support thread, the
+reputation split, an awarded thread, the knowledge base, a repository, issues, events, a chapter, an
+open and a closed room, a project, the context menu, the theme library, the light theme, the
+cosmetic studio, a compact profile card, and the layout at a narrow desktop width.
+
+## What is deliberately not here
+
+Direct messages, onboarding and server discovery, message editing and deletion, notification
+settings, the connector, host and insights agents, and any mobile navigation. The canvas describes
+all of them; none is needed to judge whether this shape works.

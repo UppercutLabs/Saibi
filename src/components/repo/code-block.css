@@ -1,0 +1,223 @@
+.code {
+  margin: var(--space-4) 0 0;
+  overflow: hidden;
+  background: var(--code-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.code[data-density='full'] {
+  margin: 0;
+}
+
+.code__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.code__file {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code__meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.code__actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+  opacity: 0.55;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.code:hover .code__actions,
+.code:focus-within .code__actions {
+  opacity: 1;
+}
+
+.code__scroll {
+  overflow-x: auto;
+}
+
+.code__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+
+.code__row[data-active] {
+  background: color-mix(in srgb, var(--accent-text) 7%, transparent);
+}
+
+.code__gutter {
+  width: 1%;
+  padding: 0;
+  vertical-align: top;
+  user-select: none;
+}
+
+/* The line number is the affordance: it is a real button, so line-level actions
+ * are reachable by keyboard as well as by right-click. */
+.code__linebtn {
+  display: block;
+  width: 100%;
+  min-width: 46px;
+  padding: 0 var(--space-5) 0 var(--space-4);
+  font: inherit;
+  color: var(--code-gutter);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.code__linebtn:hover,
+.code__row[data-active] .code__linebtn {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent-text) 12%, transparent);
+}
+
+.code__line {
+  padding: 0 var(--space-6) 0 0;
+  white-space: pre;
+  color: var(--text-primary);
+  tab-size: 2;
+}
+
+.code__more {
+  display: block;
+  width: 100%;
+  padding: var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  color: var(--accent-text);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--border-subtle);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.code__more:hover {
+  background: var(--surface-active);
+}
+
+.code__agent {
+  display: flex;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface-raised);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.code__agent-text {
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  color: var(--text-secondary);
+}
+
+.code__agent-text + .code__agent-text {
+  margin-top: var(--space-4);
+}
+
+.code__agent-text--pending::after {
+  content: '';
+  display: inline-block;
+  width: 1ch;
+  animation: ellipsis 1.2s steps(4, end) infinite;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+@keyframes ellipsis {
+  from {
+    width: 0;
+  }
+  to {
+    width: 3ch;
+  }
+}
+
+.code__agent-note {
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* Prism token colours resolve from theme tokens, so a theme change recolours
+ * code along with the rest of the application. */
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.token.punctuation,
+.token.operator {
+  color: var(--code-punctuation);
+}
+
+.token.keyword,
+.token.control-flow,
+.token.module,
+.token.important {
+  color: var(--code-keyword);
+}
+
+.token.string,
+.token.char,
+.token.template-string,
+.token.attr-value,
+.token.regex {
+  color: var(--code-string);
+}
+
+.token.function,
+.token.method,
+.token.function-variable {
+  color: var(--code-function);
+}
+
+.token.number,
+.token.boolean,
+.token.constant,
+.token.symbol {
+  color: var(--code-number);
+}
+
+.token.class-name,
+.token.builtin,
+.token.type,
+.token.decorator,
+.token.attr-name,
+.token.tag {
+  color: var(--code-type);
+}
+
+.token.property,
+.token.parameter,
+.token.variable {
+  color: var(--text-primary);
+}
+
+.token.bold {
+  font-weight: 600;
+}
+
+.token.italic {
+  font-style: italic;
+}

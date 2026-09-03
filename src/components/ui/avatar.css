@@ -1,0 +1,102 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: var(--av-size);
+  height: var(--av-size);
+}
+
+.avatar__disc {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  font-size: calc(var(--av-size) * 0.36);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+/* Cosmetic frames. Each template is a fixed drawing recipe; the cosmetic only
+ * supplies which template and up to two palette colours. */
+.avatar__frame {
+  position: absolute;
+  inset: calc(var(--av-size) * -0.09);
+  border-radius: var(--radius-full);
+}
+
+.avatar__frame[data-frame='ring'] {
+  border: 1.5px solid var(--av-f1);
+}
+
+.avatar__frame[data-frame='dual-ring'] {
+  border: 1.5px solid var(--av-f1);
+  box-shadow: 0 0 0 1.5px var(--av-f2);
+}
+
+.avatar__frame[data-frame='notch'] {
+  background: conic-gradient(
+    from 200deg,
+    var(--av-f1) 0deg 128deg,
+    transparent 128deg 156deg,
+    var(--av-f2) 156deg 360deg
+  );
+  mask: radial-gradient(circle, transparent 0 calc(50% - 1.5px), #000 calc(50% - 1.5px) 50%);
+}
+
+.avatar__frame[data-frame='orbit'] {
+  background: conic-gradient(from 0deg, var(--av-f1), var(--av-f2), var(--av-f1));
+  mask: radial-gradient(circle, transparent 0 calc(50% - 1.5px), #000 calc(50% - 1.5px) 50%);
+}
+
+.avatar__frame[data-frame='crest'] {
+  background: linear-gradient(140deg, var(--av-f1), var(--av-f2));
+  mask: radial-gradient(circle, transparent 0 calc(50% - 2px), #000 calc(50% - 2px) 50%);
+}
+
+.avatar__accent {
+  position: absolute;
+  right: calc(var(--av-size) * -0.06);
+  bottom: calc(var(--av-size) * -0.06);
+  z-index: 2;
+  font-size: calc(var(--av-size) * 0.3);
+  line-height: 1;
+  color: var(--av-f2);
+  text-shadow: 0 0 3px var(--surface-content);
+  pointer-events: none;
+}
+
+.avatar__presence {
+  position: absolute;
+  right: calc(var(--av-size) * -0.04);
+  bottom: calc(var(--av-size) * -0.04);
+  z-index: 3;
+  width: calc(var(--av-size) * 0.32);
+  height: calc(var(--av-size) * 0.32);
+  min-width: 9px;
+  min-height: 9px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2.5px var(--surface-content);
+}
+
+.avatar__presence[data-presence='online'] {
+  background: var(--presence-online);
+}
+
+.avatar__presence[data-presence='idle'] {
+  background: var(--presence-idle);
+}
+
+.avatar__presence[data-presence='busy'] {
+  background: var(--presence-busy);
+}
+
+/* Offline reads as a hollow ring rather than a grey dot, so the difference
+ * survives a monochrome or high-contrast setting. */
+.avatar__presence[data-presence='offline'] {
+  background: var(--surface-content);
+  border: 2px solid var(--presence-offline);
+}

@@ -1,0 +1,270 @@
+.live {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: var(--space-7) var(--space-8) var(--space-6);
+}
+
+.live--closed {
+  display: grid;
+  place-items: center;
+}
+
+.live__closedcard {
+  max-width: 460px;
+  padding: var(--space-9) var(--space-8);
+  text-align: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.live__closedicon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto var(--space-6);
+  color: var(--text-muted);
+  background: var(--surface-content);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.live__closedcard h2 {
+  font-size: var(--text-lg);
+  font-weight: 620;
+}
+
+.live__closedcard p {
+  margin-top: var(--space-4);
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  color: var(--text-muted);
+}
+
+.live__closedactions {
+  margin-top: var(--space-7);
+}
+
+.live__permissionnote {
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.live__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  flex: none;
+}
+
+.live__headline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.live__headline h2 {
+  font-size: var(--text-lg);
+  font-weight: 620;
+  letter-spacing: -0.012em;
+}
+
+.live__opened {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+/* ----------------------------------------------------------- video tiles */
+
+.live__tiles {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-5);
+  align-content: start;
+  margin-top: var(--space-6);
+  overflow-y: auto;
+}
+
+ /* An explicit height rather than an aspect ratio: a tile that spans two
+  * columns for screen sharing must not also double in height, and aspect-ratio
+  * on a stretched grid item resolves circularly against the row it sizes. */
+.live__tile {
+  position: relative;
+  overflow: hidden;
+  height: 186px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--dur-base) var(--ease-out);
+}
+
+.live__tile[data-speaking] {
+  box-shadow: 0 0 0 2px var(--positive);
+}
+
+.live__tile[data-sharing] {
+  grid-column: span 2;
+}
+
+ /* No camera is opened, so the tile stands in for a stream: the member's own
+  * colour lit from one side, rather than a flat block of saturated fill. */
+.live__stream {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background-image: radial-gradient(
+    120% 130% at 30% 15%,
+    rgb(255 255 255 / 0.34) 0%,
+    rgb(0 0 0 / 0.28) 62%,
+    rgb(0 0 0 / 0.55) 100%
+  );
+}
+
+.live__stream span {
+  font-size: 40px;
+  font-weight: 640;
+  color: rgb(255 255 255 / 0.82);
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+}
+
+.live__streamoff {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-content);
+}
+
+.live__tilebar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+  color: #fff;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
+}
+
+/* --------------------------------------------------------- audio speakers */
+
+.live__speakers {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: var(--space-6);
+  margin-top: var(--space-7);
+  overflow-y: auto;
+}
+
+.live__speakers li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 132px;
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--dur-base) var(--ease-out);
+}
+
+.live__speakers li[data-speaking] {
+  box-shadow: 0 0 0 2px var(--positive);
+}
+
+.live__speakername {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.live__speakerstate {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- controls */
+
+.live__controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.live__control {
+  width: 40px;
+  height: 40px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+}
+
+.live__control[data-active] {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 34%, transparent);
+}
+
+/* ------------------------------------------------------- participant panel */
+
+.livepanel__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.livepanel__row:hover {
+  background: var(--surface-hover);
+}
+
+.livepanel__name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.livepanel__icons {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--text-muted);
+}
+
+.livepanel__icons [data-on] {
+  color: var(--positive);
+}
+
+.livepanel__icons [data-off] {
+  color: var(--danger);
+}

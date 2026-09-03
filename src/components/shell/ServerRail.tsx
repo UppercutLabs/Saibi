@@ -1,0 +1,134 @@
+import { CompassIcon, PlusIcon } from '@phosphor-icons/react';
+
+import { servers, spaces } from '../../data/servers';
+import { useTheme } from '../../hooks/useTheme';
+import { useStore } from '../../state/store';
+import { useContextMenu } from '../menu/ContextMenu';
+
+/**
+ * The server rail.
+ *
+ * Unread state is shown the ordinary way: a pill on the left edge for anything
+ * unread, a counted badge for direct mentions. No summary stands in for it.
+ */
+export function ServerRail() {
+  const { state, dispatch } = useStore();
+  const { handler } = useContextMenu();
+  // The mark has a light and a dark cut; pick the one the active theme needs.
+  const theme = useTheme();
+  const mark = theme.appearance === 'light' ? '/saibi-icon-light.png' : '/saibi-icon-dark.png';
+
+  const unreadFor = (serverId: string) => {
+    const own = spaces.filter((s) => s.serverId === serverId);
+    let hasUnread = false;
+    let mentions = 0;
+    for (const space of own) {
+      const unread = state.unread[space.id];
+      if (!unread) continue;
+      if (unread.hasUnread) hasUnread = true;
+      mentions += unread.mentions;
+    }
+    return { hasUnread, mentions };
+  };
+
+  return (
+    <nav className="rail" aria-label="Servers">
+      <a className="rail__brand" href="#main" title="Saibi">
+        <img src={mark} alt="Saibi" width={28} height={19} />
+      </a>
+
+      <div className="rail__rule" role="presentation" />
+
+      <ul className="rail__list">
+        {servers.map((server) => {
+          const active = server.id === state.activeServerId;
+          const { hasUnread, mentions } = unreadFor(server.id);
+          return (
+            <li key={server.id} className="rail__item">
+              <span
+                className="rail__pip"
+                data-state={active ? 'active' : hasUnread ? 'unread' : 'idle'}
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                className="rail__server"
+                data-active={active || undefined}
+                style={{ '--server-color': server.iconColor } as React.CSSProperties}
+                aria-current={active ? 'true' : undefined}
+                aria-label={`${server.name}${mentions > 0 ? `, ${mentions} mentions` : hasUnread ? ', unread' : ''}`}
+                onClick={() => dispatch({ type: 'select-server', serverId: server.id })}
+                onContextMenu={handler(() => ({
+                  title: server.name,
+                  items: [
+                    {
+                      id: 'open',
+                      label: 'Open server',
+                      onSelect: () => dispatch({ type: 'select-server', serverId: server.id }),
+                    },
+                    {
+                      id: 'settings',
+                      label: 'Server settings',
+                      onSelect: () => {
+                        dispatch({ type: 'select-server', serverId: server.id });
+                        dispatch({
+                          type: 'set-overlay',
+                          overlay: { kind: 'server-settings', tab: 'overview' },
+                        });
+                      },
+                    },
+                    { kind: 'separator', id: 'sep' },
+                    {
+                      id: 'copy',
+                      label: 'Copy invite link',
+                      onSelect: () =>
+                        dispatch({
+                          type: 'push-toast',
+                          toast: { title: 'Invite link copied', detail: `saibi.app/${server.tag.toLowerCase()}`, tone: 'success' },
+                        }),
+                    },
+                    {
+                      id: 'leave',
+                      label: 'Leave server',
+                      danger: true,
+                      onSelect: () =>
+                        dispatch({
+                          type: 'push-toast',
+                          toast: { title: 'Leaving is disabled in the prototype', tone: 'info' },
+                        }),
+                    },
+                  ],
+                }))}
+              >
+                <span className="rail__tag">{server.tag}</span>
+                <span className="rail__tooltip" role="tooltip">
+                  {server.name}
+                </span>
+              </button>
+              {mentions > 0 && (
+                <span className="rail__mentions" aria-hidden="true">
+                  {mentions}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="rail__rule" role="presentation" />
+
+      <button type="button" className="rail__utility" aria-label="Add a server">
+        <PlusIcon size={18} />
+        <span className="rail__tooltip" role="tooltip">
+          Add a server
+        </span>
+      </button>
+      <button type="button" className="rail__utility" aria-label="Discover communities">
+        <CompassIcon size={18} />
+        <span className="rail__tooltip" role="tooltip">
+          Discover communities
+        </span>
+      </button>
+    </nav>
+  );
+}

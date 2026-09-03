@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowBendUpLeftIcon, XIcon } from '@phosphor-icons/react';
+
+import { messagingAdapter } from '../../adapters';
+import { memberById } from '../../data/members';
+import { usePermissions } from '../../hooks/usePermissions';
+import { formatDayDivider, minutesBetween, sameDay } from '../../lib/time';
+import { useStore } from '../../state/store';
+import type { Message, Space } from '../../types/domain';
+import { EmptyState } from '../ui/primitives';
+import { Composer } from './Composer';
+import { MessageRow } from './MessageRow';
+import './chat.css';
+
+/** Messages from one person within this many minutes render as one block. */
+const GROUP_WINDOW_MINUTES = 7;
+
+/**
+ * `embedded` is set when the chat runs underneath another view, as it does in a
+ * chapter space. The intro block is the space's title card, and a second title
+ * under the chapter's own heading reads as a mistake.
+ */
+export function ChatSpace({ space, embedded = false }: { space: Space; embedded?: boolean }) {
+  const { state, dispatch } = useStore();
+  const permissions = usePermissions(space.id);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const draft = state.drafts[space.id] ?? '';
+  const setDraft = (value: string) => dispatch({ type: 'set-draft', spaceId: space.id, value });
+
+  const messages = state.messages
+    .filter((m) => m.spaceId === space.id)
+    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [space.id, messages.length]);
+
+  const readOnly = !permissions.can('message.send');
+
+  const send = async (body: string) => {
+    const message = await messagingAdapter.send({
+      spaceId: space.id,
+      authorId: state.currentMemberId,
+      body,
+      replyToId: replyTo?.id,
+    });
+    dispatch({ type: 'send-message', message });
+    setReplyTo(null);
+  };
+
+  return (
+    <div className="chat">
+      <div className="chat__scroll">
+        {!embedded && (
+          <div className="chat__intro">
+            <h2>
+              <span aria-hidden="true">#</span>
+              {space.name}
+            </h2>
+            <p>
+              This is the beginning of {space.name}. {space.topic}
+            </p>
+          </div>
+        )}
+
+        {messages.length === 0 && (
+          <EmptyState
+            title="Nothing here yet"
+            body="Be the first to say something. Messages in this space are visible to everyone in the server."
+          />
+        )}
+
+        <ol className="chat__list">
+          {messages.map((message, index) => {
+            const previous = messages[index - 1];
+            const author = memberById(message.authorId);
+            const showDivider = !previous || !sameDay(previous.sentAt, message.sentAt);
+
+            const grouped =
+              !showDivider &&
+              previous !== undefined &&
+              previous.authorId === message.authorId &&
+              !previous.agent === !message.agent &&
+              !message.replyToId &&
+              minutesBetween(previous.sentAt, message.sentAt) < GROUP_WINDOW_MINUTES;
+
+            return (
+              <li key={message.id}>
+                {showDivider && (
+                  <div className="chat__divider">
+                    <span>{formatDayDivider(message.sentAt)}</span>
+                  </div>
+                )}
+                <MessageRow
+                  message={message}
+                  author={author}
+                  grouped={grouped}
+                  onReply={() => setReplyTo(message)}
+                  onQuote={() =>
+                    setDraft(`${draft}${draft ? '\n' : ''}> ${message.body.split('\n')[0]}\n`)
+                  }
+                  onMention={(member) =>
+                    dispatch({ type: 'append-draft', spaceId: space.id, value: `@${member.handle} ` })
+                  }
+                />
+              </li>
+            );
+          })}
+        </ol>
+        <div ref={bottomRef} />
+      </div>
+
+      {replyTo && (
+        <div className="chat__replying">
+          <ArrowBendUpLeftIcon size={14} />
+          <span>
+            Replying to <strong>{memberById(replyTo.authorId).displayName}</strong>
+          </span>
+          <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">
+            <XIcon size={13} />
+          </button>
+        </div>
+      )}
+
+      <Composer
+        space={space}
+        value={draft}
+        onChange={setDraft}
+        onSend={send}
+        readOnly={readOnly}
+        readOnlyReason={
+          permissions.overridden.includes('message.send')
+            ? `Only the server team can post in ${space.name}. This space overrides the server default.`
+            : 'You do not have permission to post here.'
+        }
+      />
+    </div>
+  );
+}

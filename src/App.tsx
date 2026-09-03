@@ -1,0 +1,145 @@
+import { useCallback, useEffect } from 'react';
+
+import { spaceById } from './data/servers';
+import { useTheme } from './hooks/useTheme';
+import { useStore } from './state/store';
+import { activeSpaceId } from './state/selectors';
+import type { Member } from './types/domain';
+import { ChatSpace } from './components/chat/ChatSpace';
+import { InventoryModal } from './components/cosmetics/InventoryModal';
+import { ChapterSpace } from './components/events/ChapterSpace';
+import { EventSpace } from './components/events/EventSpace';
+import { ProjectSpace } from './components/events/ProjectSpace';
+import { ForumSpace } from './components/forum/ForumSpace';
+import { KnowledgeSpace } from './components/forum/KnowledgeSpace';
+import { LiveSpace } from './components/live/LiveSpace';
+import { ContextMenuProvider } from './components/menu/ContextMenu';
+import { ProfileModal } from './components/profile/ProfileModal';
+import { RepositorySpace } from './components/repo/RepositorySpace';
+import { BoundariesModal, ShortcutsModal, SpacePermissionsModal } from './components/settings/Dialogs';
+import { ServerSettingsModal } from './components/settings/ServerSettingsModal';
+import { CommandSearch } from './components/shell/CommandSearch';
+import { RightPanel } from './components/shell/RightPanel';
+import { ServerRail } from './components/shell/ServerRail';
+import { SpaceHeader } from './components/shell/SpaceHeader';
+import { SpaceSidebar } from './components/shell/SpaceSidebar';
+import { Toasts } from './components/shell/Toasts';
+import { EmptyState } from './components/ui/primitives';
+import './components/shell/shell.css';
+
+export function App() {
+  return (
+    <ContextMenuProvider>
+      <Shell />
+    </ContextMenuProvider>
+  );
+}
+
+function Shell() {
+  const { state, dispatch } = useStore();
+  useTheme();
+
+  const spaceId = activeSpaceId(state);
+  const space = spaceById(spaceId);
+
+  const onMention = useCallback(
+    (member: Member) => dispatch({ type: 'append-draft', spaceId, value: `@${member.handle} ` }),
+    [dispatch, spaceId],
+  );
+
+  // Global shortcuts. Everything here has a visible control as well; these are
+  // the fast path, never the only path.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        dispatch({ type: 'set-overlay', overlay: { kind: 'search' } });
+      } else if (meta && event.key === '\\') {
+        event.preventDefault();
+        dispatch({ type: 'toggle-panel' });
+      } else if (meta && event.key === '/') {
+        event.preventDefault();
+        dispatch({ type: 'set-overlay', overlay: { kind: 'shortcuts' } });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dispatch]);
+
+  const closeOverlay = useCallback(
+    () => dispatch({ type: 'set-overlay', overlay: null }),
+    [dispatch],
+  );
+
+  return (
+    <div className="shell">
+      <ServerRail />
+      <SpaceSidebar />
+
+      <main className="shell__main" id="main">
+        {space ? (
+          <>
+            <SpaceHeader space={space} />
+            <div className="shell__body">
+              <div className="shell__content">
+                <SpaceBody spaceId={space.id} />
+              </div>
+              {state.rightPanelOpen && <RightPanel space={space} onMention={onMention} />}
+            </div>
+          </>
+        ) : (
+          <EmptyState
+            title="Nothing selected"
+            body="Pick a space from the sidebar to get started."
+          />
+        )}
+      </main>
+
+      {state.overlay?.kind === 'profile' && (
+        <ProfileModal memberId={state.overlay.memberId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'server-settings' && (
+        <ServerSettingsModal tab={state.overlay.tab} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'inventory' && <InventoryModal onClose={closeOverlay} />}
+      {state.overlay?.kind === 'boundaries' && <BoundariesModal onClose={closeOverlay} />}
+      {state.overlay?.kind === 'shortcuts' && <ShortcutsModal onClose={closeOverlay} />}
+      {state.overlay?.kind === 'search' && <CommandSearch onClose={closeOverlay} />}
+      {state.overlay?.kind === 'space-permissions' && (
+        <SpacePermissionsModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
+      )}
+
+      <Toasts />
+    </div>
+  );
+}
+
+/**
+ * Space types get genuinely different interfaces rather than a different
+ * heading over the same list. This switch is the whole routing layer.
+ */
+function SpaceBody({ spaceId }: { spaceId: string }) {
+  const space = spaceById(spaceId);
+  if (!space) return null;
+
+  switch (space.type) {
+    case 'chat':
+      return <ChatSpace space={space} />;
+    case 'forum':
+      return <ForumSpace space={space} />;
+    case 'knowledge':
+      return <KnowledgeSpace />;
+    case 'repository':
+      return <RepositorySpace space={space} />;
+    case 'project':
+      return <ProjectSpace space={space} />;
+    case 'event':
+      return <EventSpace space={space} />;
+    case 'chapter':
+      return <ChapterSpace space={space} />;
+    case 'audio':
+    case 'video':
+      return <LiveSpace space={space} />;
+  }
+}

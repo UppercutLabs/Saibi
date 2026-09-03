@@ -1,0 +1,64 @@
+import { Fragment, type ReactNode } from 'react';
+
+import { members } from '../data/members';
+
+/**
+ * A deliberately small message formatter: bold, inline code, mentions and
+ * issue references. Everything is produced as React nodes rather than HTML, so
+ * message text can never introduce markup.
+ */
+const PATTERN = /(\*\*[^*]+\*\*|`[^`]+`|@[a-z0-9_-]+|#\d{2,5})/gi;
+
+export function renderRichText(body: string, currentMemberId?: string): ReactNode[] {
+  return body.split('\n').flatMap((line, lineIndex, lines) => {
+    const nodes: ReactNode[] = [];
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    PATTERN.lastIndex = 0;
+
+    while ((match = PATTERN.exec(line)) !== null) {
+      if (match.index > lastIndex) nodes.push(line.slice(lastIndex, match.index));
+      const token = match[0];
+      const key = `${lineIndex}-${match.index}`;
+
+      if (token.startsWith('**')) {
+        nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+      } else if (token.startsWith('`')) {
+        nodes.push(
+          <code key={key} className="msg__inlinecode">
+            {token.slice(1, -1)}
+          </code>,
+        );
+      } else if (token.startsWith('@')) {
+        const handle = token.slice(1).toLowerCase();
+        const member = members.find((m) => m.handle.toLowerCase() === handle);
+        nodes.push(
+          <span
+            key={key}
+            className="msg__mention"
+            data-self={member?.id === currentMemberId || undefined}
+          >
+            @{member?.displayName ?? handle}
+          </span>,
+        );
+      } else {
+        nodes.push(
+          <span key={key} className="msg__ref">
+            {token}
+          </span>,
+        );
+      }
+
+      lastIndex = match.index + token.length;
+    }
+
+    if (lastIndex < line.length) nodes.push(line.slice(lastIndex));
+    if (lineIndex < lines.length - 1) nodes.push(<br key={`br-${lineIndex}`} />);
+    return nodes.map((node, i) => <Fragment key={`${lineIndex}-n-${i}`}>{node}</Fragment>);
+  });
+}
+
+/** True when the message addresses the given member by handle. */
+export function mentions(body: string, handle: string): boolean {
+  return new RegExp(`@${handle}\\b`, 'i').test(body);
+}
