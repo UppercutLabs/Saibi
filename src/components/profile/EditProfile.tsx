@@ -1,14 +1,24 @@
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { PencilSimpleIcon } from '@phosphor-icons/react';
 
 import { assetPath, uploadPublicFile } from '../../adapters/assets';
 import { updateProfile } from '../../adapters/community';
-import { patchMember } from '../../data/members';
 import { initialsFrom } from '../../adapters/communityMap';
+import { patchMember } from '../../data/members';
 import { useStore } from '../../state/store';
 import type { Member } from '../../types/domain';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/primitives';
 
-export function EditProfile({ member }: { member: Member }) {
+export function EditProfile({
+  member,
+  frameId,
+  children,
+}: {
+  member: Member;
+  frameId?: string | null;
+  children?: ReactNode;
+}) {
   const { dispatch } = useStore();
   const [displayName, setDisplayName] = useState(member.displayName);
   const [bio, setBio] = useState(member.bio);
@@ -17,23 +27,32 @@ export function EditProfile({ member }: { member: Member }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const photo = useRef<HTMLInputElement>(null);
+
+  const dirty =
+    displayName.trim() !== member.displayName ||
+    bio.trim() !== member.bio ||
+    pronouns.trim() !== (member.pronouns ?? '') ||
+    location.trim() !== (member.location ?? '');
 
   const save = async () => {
+    const nextName = displayName.trim() || member.displayName;
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       await updateProfile(member.id, {
-        display_name: displayName.trim() || member.displayName,
+        display_name: nextName,
         bio: bio.trim() || null,
         pronouns: pronouns.trim() || null,
         location: location.trim() || null,
       });
       patchMember(member.id, {
-        displayName: displayName.trim() || member.displayName,
+        displayName: nextName,
         bio: bio.trim(),
         pronouns: pronouns.trim() || undefined,
         location: location.trim() || undefined,
-        initials: initialsFrom(displayName.trim() || member.displayName),
+        initials: initialsFrom(nextName),
       });
       dispatch({ type: 'revise' });
       setSaved(true);
@@ -60,7 +79,7 @@ export function EditProfile({ member }: { member: Member }) {
       patchMember(member.id, { avatarUrl: url });
       dispatch({ type: 'revise' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Avatar upload failed.');
+      setError(err instanceof Error ? err.message : 'Photo upload failed.');
     } finally {
       setBusy(false);
     }
@@ -68,42 +87,97 @@ export function EditProfile({ member }: { member: Member }) {
 
   return (
     <form
-      className="profile__edit"
+      className="profile__self"
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        if (dirty) void save();
       }}
     >
-      <p className="profile__edithint">This identity is the same in every server.</p>
-      <label>
-        Display name
-        <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} disabled={busy} />
-      </label>
-      <label>
-        Pronouns
-        <input value={pronouns} onChange={(event) => setPronouns(event.target.value)} disabled={busy} />
-      </label>
-      <label>
-        Location
-        <input value={location} onChange={(event) => setLocation(event.target.value)} disabled={busy} />
-      </label>
-      <label>
-        Bio
-        <textarea value={bio} onChange={(event) => setBio(event.target.value)} rows={3} disabled={busy} />
-      </label>
-      <div className="profile__editactions">
-        <Button variant="secondary" size="sm" disabled={busy}>
-          <label className="settings__file">
-            Change photo
-            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => void onAvatar(event)} />
-          </label>
-        </Button>
-        <Button variant="primary" size="sm" type="submit" disabled={busy || !displayName.trim()}>
-          Save profile
-        </Button>
-        {saved && <span>Saved</span>}
+      <div className="profile__head">
+        <div className="profile__shot">
+          <Avatar member={member} size={84} frameId={frameId} presence={false} />
+          <button
+            type="button"
+            className="profile__pencil"
+            aria-label="Change photo"
+            disabled={busy}
+            onClick={() => photo.current?.click()}
+          >
+            <PencilSimpleIcon size={14} weight="bold" />
+          </button>
+          <input
+            ref={photo}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            hidden
+            onChange={(event) => void onAvatar(event)}
+          />
+        </div>
+        <div className="profile__identity">
+          <input
+            className="profile__nameinput"
+            value={displayName}
+            aria-label="Display name"
+            disabled={busy}
+            onChange={(event) => {
+              setDisplayName(event.target.value);
+              setSaved(false);
+            }}
+          />
+          <p className="profile__handle">
+            @{member.handle}
+            <span aria-hidden="true"> · </span>
+            <input
+              className="profile__metaInput"
+              value={pronouns}
+              placeholder="pronouns"
+              aria-label="Pronouns"
+              disabled={busy}
+              onChange={(event) => {
+                setPronouns(event.target.value);
+                setSaved(false);
+              }}
+            />
+            <span aria-hidden="true"> · </span>
+            <input
+              className="profile__metaInput"
+              value={location}
+              placeholder="location"
+              aria-label="Location"
+              disabled={busy}
+              onChange={(event) => {
+                setLocation(event.target.value);
+                setSaved(false);
+              }}
+            />
+          </p>
+        </div>
+        {children}
       </div>
-      {error && <p role="alert">{error}</p>}
+      <textarea
+        className="profile__bioinput"
+        value={bio}
+        placeholder="A short bio"
+        aria-label="Bio"
+        rows={3}
+        disabled={busy}
+        onChange={(event) => {
+          setBio(event.target.value);
+          setSaved(false);
+        }}
+      />
+      <div className="profile__selfactions">
+        <p className="profile__edithint">This identity is the same in every server.</p>
+        <Button variant="primary" size="sm" type="submit" disabled={busy || !displayName.trim() || !dirty}>
+          Save
+        </Button>
+        {saved && !dirty && <span className="profile__saved">Saved</span>}
+      </div>
+      {error && (
+        <p className="profile__edithint" role="alert">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

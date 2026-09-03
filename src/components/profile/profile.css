@@ -294,6 +294,112 @@
   white-space: nowrap;
 }
 
-.profile__edit { display: flex; flex-direction: column; gap: var(--space-4); margin: var(--space-6) 0; padding: var(--space-5); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-raised); }
-.profile__edithint { font-size: var(--text-sm); color: var(--text-muted); }
-.profile__editactions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+
+.profile__badges {
+  display: flex;
+  gap: var(--space-3);
+  margin-left: auto;
+  padding-bottom: var(--space-3);
+}
+
+.profile__shot {
+  position: relative;
+  flex: none;
+}
+
+.profile__pencil {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #fff;
+  background: rgb(0 0 0 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.profile__pencil:hover,
+.profile__pencil:focus-visible {
+  background: rgb(0 0 0 / 0.78);
+}
+
+.profile__pencil:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.profile__nameinput,
+.profile__bioinput,
+.profile__metaInput {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  outline: none;
+}
+
+.profile__nameinput {
+  width: 100%;
+  font-size: var(--text-xl);
+  font-weight: 620;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  border-bottom: 1px solid transparent;
+}
+
+.profile__nameinput:hover,
+.profile__nameinput:focus-visible {
+  border-bottom-color: var(--border-subtle);
+}
+
+.profile__metaInput {
+  width: 9ch;
+  min-width: 6ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: var(--text-muted);
+  border-bottom: 1px solid transparent;
+}
+
+.profile__metaInput:hover,
+.profile__metaInput:focus-visible {
+  border-bottom-color: var(--border-subtle);
+}
+
+.profile__bioinput {
+  display: block;
+  width: 100%;
+  max-width: 66ch;
+  margin-top: var(--space-6);
+  resize: vertical;
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  color: var(--text-secondary);
+}
+
+.profile__selfactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.profile__edithint {
+  margin-right: auto;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.profile__saved {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}

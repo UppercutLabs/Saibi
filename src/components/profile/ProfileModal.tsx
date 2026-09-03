@@ -59,39 +59,49 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
     .filter((entry) => entry.memberId === memberId && entry.serverId === state.activeServerId)
     .slice(0, 6);
 
+  const badges = (
+    <div className="profile__badges">
+      {badgeIds.map((id) => {
+        const badge = cosmeticById(id);
+        return badge ? (
+          <span
+            key={id}
+            className="profilecard__badge"
+            title={`${badge.name}${badge.serverId ? `, from ${serverById(badge.serverId).name}` : ''}`}
+            style={{ '--badge-color': badge.style.colors[0] } as React.CSSProperties}
+          >
+            {badge.glyph}
+          </span>
+        ) : null;
+      })}
+    </div>
+  );
+
   return (
     <Modal title={member.displayName} onClose={onClose} width={760}>
       <CosmeticBanner cosmetic={banner} height={96} />
-      {isSelf && <EditProfile member={member} />}
 
-      <div className="profile__head">
-        <Avatar member={member} size={84} frameId={frameId} />
-        <div className="profile__identity">
-          <p className="profile__name">{member.displayName}</p>
-          <p className="profile__handle">
-            @{member.handle}
-            {member.pronouns && ` · ${member.pronouns}`}
-            {member.location && ` · ${member.location}`}
-          </p>
-        </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 'var(--space-3)', paddingBottom: 'var(--space-3)' }}>
-          {badgeIds.map((id) => {
-            const badge = cosmeticById(id);
-            return badge ? (
-              <span
-                key={id}
-                className="profilecard__badge"
-                title={`${badge.name}${badge.serverId ? `, from ${serverById(badge.serverId).name}` : ''}`}
-                style={{ '--badge-color': badge.style.colors[0] } as React.CSSProperties}
-              >
-                {badge.glyph}
-              </span>
-            ) : null;
-          })}
-        </div>
-      </div>
-
-      <p className="profile__bio">{member.bio}</p>
+      {isSelf ? (
+        <EditProfile member={member} frameId={frameId}>
+          {badges}
+        </EditProfile>
+      ) : (
+        <>
+          <div className="profile__head">
+            <Avatar member={member} size={84} frameId={frameId} />
+            <div className="profile__identity">
+              <p className="profile__name">{member.displayName}</p>
+              <p className="profile__handle">
+                @{member.handle}
+                {member.pronouns && ` · ${member.pronouns}`}
+                {member.location && ` · ${member.location}`}
+              </p>
+            </div>
+            {badges}
+          </div>
+          <p className="profile__bio">{member.bio}</p>
+        </>
+      )}
 
       <div className="profile__grid">
         <section className="profile__section">
