@@ -426,7 +426,29 @@ export const members: Member[] = [
 ];
 
 /** The signed-in member. Every permission check in the app resolves from here. */
-export const CURRENT_MEMBER_ID = 'm-priya';
+export let CURRENT_MEMBER_ID = 'm-priya';
+
+export function replaceMembers(next: Member[], currentId: string) {
+  members.splice(0, members.length, ...next);
+  CURRENT_MEMBER_ID = currentId;
+}
+
+function unknownMember(id: string): Member {
+  return {
+    id,
+    handle: 'member',
+    displayName: 'Unknown member',
+    avatarColor: '#5a6178',
+    initials: '?',
+    bio: '',
+    presence: 'offline',
+    joinedSaibi: '',
+    pinnedRepositoryIds: [],
+    cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
+    achievements: [],
+    visibleServerIds: [],
+  };
+}
 
 export const memberById = (id: string): Member =>
-  members.find((m) => m.id === id) ?? members[0];
+  members.find((m) => m.id === id) ?? unknownMember(id);

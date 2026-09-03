@@ -5,8 +5,9 @@ than around conversations.
 
 Discord is organised around channels of talk. Saibi is organised around the reasons people stay:
 the questions they answered, the code they shipped, the local group they run, the role they were
-trusted with. This build is the first working shape of that idea. It is frontend only. There is no
-backend, and every network boundary is a typed adapter with an in-memory implementation behind it.
+trusted with. This build is the first working shape of that idea. GitHub login, servers, spaces and chat
+messages are live against Supabase. Remaining product surfaces still sit behind typed adapters
+with in-memory implementations.
 
 The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
 agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
@@ -39,8 +40,8 @@ npm run a11y         # run the browser accessibility checks against a running pr
 GitHub authentication is backed by Supabase. Copy `.env.example` to `.env.local` for local
 development; the checked-in `.env.production` contains the same public Supabase project URL and
 publishable browser key used by Cloudflare Pages. The GitHub OAuth client secret lives only in
-Supabase and must never be added to this repository. Product data still lives in memory, so a reload
-returns the prototype content to its starting position after the session is restored.
+Supabase and must never be added to this repository. After login the app hydrates the real Saibi
+server, spaces and messages. Chat send writes to Supabase and survives reload.
 
 ## Deployment
 
@@ -113,7 +114,7 @@ src/
     selectors.ts         Derived reads over state.
     permissions.ts       Role resolution and the two-pass server-then-space permission model.
     reputation.ts        Pool splitting, agent-correction bonuses, who may accept a solution.
-    store.tsx            The provider and the useStore hook, and nothing else.
+    store.tsx            The provider, the useStore hook, and live community hydrate.
 
   hooks/
     usePermissions.ts    Permissions for the signed-in member, honouring the View-as preview.
@@ -162,9 +163,9 @@ the app: right-click your own name in the identity bar and choose "What is mocke
 
 | Boundary | Today | Needs |
 | --- | --- | --- |
-| Authentication and identity | Supabase Auth issues a persistent GitHub OAuth session; the prototype content still acts as one fixture member. | A profile table linked to `auth.users` so product actions use the authenticated member. |
-| Servers, spaces and membership | Static typed fixtures loaded at module scope. | A community service with per-server reads and a membership table carrying roles and reputation. |
-| Message delivery and presence | Messages are appended to local state; presence is a fixed field. | A websocket gateway for send, edit, delete, typing, read state and presence fanout. |
+| Authentication and identity | GitHub OAuth through Supabase Auth. The signed-in member is the `profiles` row. | Already live. |
+| Servers, spaces and membership | Loaded from Supabase after login. | Already live. Roles still need a table if servers grow past owner-only. |
+| Message delivery and presence | Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field. | A presence channel, plus edit/delete/typing/read state. |
 | Support agent | A canned suggested answer after a simulated delay, always labelled, never self-accepting. | A retrieval and inference service reading the approved knowledge base only. |
 | Repository data | Fixture repositories, issues, pull requests and file contents. | The GitHub API behind a server-side cache, so tokens never reach the browser. |
 | Audio and video rooms | Room state, participants and mute flags are local. No media is captured. | A WebRTC SFU plus signalling; open and close stays a permissioned server call. |
@@ -224,7 +225,7 @@ templates rather than free CSS; and there are no message effects.
 npm run test
 ```
 
-54 tests across five files. They cover the parts where a mistake would be invisible in a
+Tests cover permission inheritance, reputation splitting, the reducer, live-data mappers, and theme contrast. They cover the parts where a mistake would be invisible in a
 screenshot: permission inheritance and space overrides, reputation splitting and rounding, who may
 accept a solution, the reducer's award and promotion behaviour, live-room lifecycle, the theme
 sandbox rejecting anything that is not a colour, per-theme contrast ratios, and the syntax

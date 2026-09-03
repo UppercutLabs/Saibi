@@ -31,8 +31,17 @@ import './components/shell/shell.css';
 
 export function App() {
   const { session } = useAuth();
+  const { state } = useStore();
 
   if (!session) return <AuthGate />;
+  if (!state.communityHydrated) {
+    return (
+      <AuthGate
+        statusMessage={state.communityError ? undefined : 'Loading your community…'}
+        loadError={state.communityError}
+      />
+    );
+  }
 
   return (
     <ContextMenuProvider>

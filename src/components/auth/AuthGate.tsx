@@ -3,8 +3,15 @@ import { GithubLogoIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import { useAuth } from '../../auth/AuthContext';
 import './auth.css';
 
-export function AuthGate() {
-  const { loading, pending, error, signInWithGitHub } = useAuth();
+export function AuthGate({
+  statusMessage,
+  loadError,
+}: {
+  statusMessage?: string;
+  loadError?: string | null;
+} = {}) {
+  const { loading, pending, error, signInWithGitHub, signOut } = useAuth();
+  const busy = loading || Boolean(statusMessage) || Boolean(loadError);
 
   return (
     <main className="authgate">
@@ -17,10 +24,20 @@ export function AuthGate() {
           <span>Saibi</span>
         </div>
 
-        {loading ? (
+        {busy ? (
           <div className="authgate__loading" role="status">
-            <SpinnerGapIcon size={24} className="authgate__spinner" />
-            <span>Restoring your session…</span>
+            {!loadError && <SpinnerGapIcon size={24} className="authgate__spinner" />}
+            <span>{loadError ? 'Could not load your community' : statusMessage ?? 'Restoring your session…'}</span>
+            {loadError && (
+              <>
+                <p className="authgate__error" role="alert">
+                  {loadError}
+                </p>
+                <button type="button" className="authgate__github" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <>

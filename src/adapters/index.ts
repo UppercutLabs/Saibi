@@ -32,20 +32,20 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
   {
     id: 'identity',
     label: 'Authentication and identity',
-    today: 'A single hard-coded session. The signed-in member is a constant.',
-    replacement: 'An identity provider issuing a session, plus a profile service for the global member record.',
+    today: 'GitHub OAuth through Supabase Auth. The signed-in member is the profiles row for that user.',
+    replacement: 'Already live. Keep identity on auth.users / profiles.',
   },
   {
     id: 'community',
     label: 'Servers, spaces and membership',
-    today: 'Static typed fixtures loaded at module scope.',
-    replacement: 'A community service with per-server reads and a membership table carrying roles and reputation.',
+    today: 'Loaded from Supabase after login. Fixtures remain for tests when no session is hydrating.',
+    replacement: 'Already live. Roles still need a table if servers grow past owner-only.',
   },
   {
     id: 'messaging',
     label: 'Message delivery and presence',
-    today: 'Messages are appended to local state. Presence is a fixed field on each member.',
-    replacement: 'A websocket gateway for send, edit, delete, typing, read state and presence fanout.',
+    today: 'Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field.',
+    replacement: 'A presence channel, plus edit/delete/typing/read state on the same gateway.',
   },
   {
     id: 'agent',
@@ -118,14 +118,18 @@ export interface MessagingAdapter {
 }
 
 export const messagingAdapter: MessagingAdapter = {
-  async send({ spaceId, authorId, body, replyToId }) {
+  async send(input) {
+    if (import.meta.env.VITE_SUPABASE_URL) {
+      const { sendLiveMessage } = await import('./community');
+      return sendLiveMessage(input);
+    }
     await latency(140);
     return {
       id: nextId('msg'),
-      spaceId,
-      authorId,
-      body,
-      replyToId,
+      spaceId: input.spaceId,
+      authorId: input.authorId,
+      body: input.body,
+      replyToId: input.replyToId,
       sentAt: new Date().toISOString(),
       reactions: [],
     };

@@ -374,6 +374,11 @@ export const spaces: Space[] = [
   },
 ];
 
+export function replaceServersAndSpaces(nextServers: Server[], nextSpaces: Space[]) {
+  servers.splice(0, servers.length, ...nextServers);
+  spaces.splice(0, spaces.length, ...nextSpaces);
+}
+
 export const serverById = (id: string): Server =>
   servers.find((s) => s.id === id) ?? servers[0];
 

@@ -1,4 +1,5 @@
 import { nextId } from '../adapters';
+import type { CommunitySnapshot } from '../adapters/communityMap';
 import { cosmetics as cosmeticCatalogue } from '../data/cosmetics';
 import { events as eventFixtures } from '../data/events';
 import { CURRENT_MEMBER_ID, members } from '../data/members';
@@ -79,6 +80,9 @@ export interface AppState {
    * permission-gated rather than always-on.
    */
   viewAsRoleId: ID | null;
+  /** false while live servers/spaces/messages are loading after login */
+  communityHydrated: boolean;
+  communityError: string | null;
 }
 
 const initialUnread = (): Record<ID, UnreadState> =>
@@ -144,6 +148,8 @@ export const initialState: AppState = {
   overlay: null,
   toasts: [],
   viewAsRoleId: null,
+  communityHydrated: true,
+  communityError: null,
 };
 
 /* ------------------------------------------------------------------ actions */
@@ -176,7 +182,10 @@ export type Action =
   | { type: 'set-overlay'; overlay: Overlay | null }
   | { type: 'push-toast'; toast: Omit<Toast, 'id'> }
   | { type: 'dismiss-toast'; id: string }
-  | { type: 'set-view-as'; roleId: ID | null };
+  | { type: 'set-view-as'; roleId: ID | null }
+  | { type: 'begin-hydrate' }
+  | { type: 'hydrate-community'; snapshot: CommunitySnapshot }
+  | { type: 'hydrate-failed'; error: string };
 
 /* ------------------------------------------------------------------ reducer */
 
@@ -246,12 +255,14 @@ export function reducer(state: AppState, action: Action): AppState {
         activeThemeByServer: { ...state.activeThemeByServer, [action.serverId]: action.themeId },
       };
 
-    case 'send-message':
+    case 'send-message': {
+      const exists = state.messages.some((message) => message.id === action.message.id);
       return {
         ...state,
-        messages: [...state.messages, action.message],
+        messages: exists ? state.messages : [...state.messages, action.message],
         drafts: { ...state.drafts, [action.message.spaceId]: '' },
       };
+    }
 
     case 'set-draft':
       return { ...state, drafts: { ...state.drafts, [action.spaceId]: action.value } };
@@ -535,6 +546,28 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'set-view-as':
       return { ...state, viewAsRoleId: action.roleId };
+
+    case 'begin-hydrate':
+      return { ...state, communityHydrated: false, communityError: null };
+
+    case 'hydrate-community': {
+      const snapshot = action.snapshot;
+      return {
+        ...state,
+        communityHydrated: true,
+        communityError: null,
+        currentMemberId: snapshot.currentMemberId,
+        activeServerId: snapshot.activeServerId || state.activeServerId,
+        activeSpaceIdByServer: { ...state.activeSpaceIdByServer, ...snapshot.activeSpaceIdByServer },
+        activeThemeByServer: { ...state.activeThemeByServer, ...snapshot.activeThemeByServer },
+        messages: snapshot.messages,
+        unread: { ...state.unread, ...snapshot.unread },
+        reputation: snapshot.reputation,
+      };
+    }
+
+    case 'hydrate-failed':
+      return { ...state, communityHydrated: false, communityError: action.error };
 
     default:
       return state;

@@ -170,6 +170,10 @@ export const memberships: ServerMembership[] = [
  * profile explain a score instead of just printing it. Scores can fall, but
  * there is no public downvote anywhere in the interface.
  */
+export function replaceMemberships(next: ServerMembership[]) {
+  memberships.splice(0, memberships.length, ...next);
+}
+
 export const reputationLedger: ReputationEvent[] = [
   { id: 'rep-1', serverId: 'srv-hermes', memberId: 'm-hana', amount: 45, reason: 'agent-corrected', detail: 'Corrected the streaming backpressure suggestion', at: '2026-09-02T09:12:00Z' },
   { id: 'rep-2', serverId: 'srv-hermes', memberId: 'm-rafael', amount: 30, reason: 'solution-split', detail: 'Shared fix on "Worker pool deadlocks under load"', at: '2026-09-01T16:40:00Z' },

@@ -1,0 +1,216 @@
+import type {
+  ID,
+  Member,
+  Message,
+  PermissionOverride,
+  Server,
+  ServerMembership,
+  Space,
+  SpaceType,
+  UnreadState,
+} from '../types/domain';
+
+export interface ProfileRow {
+  id: string;
+  handle: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  bio: string | null;
+  created_at: string;
+}
+
+export interface ServerRow {
+  id: string;
+  name: string;
+  tag: string;
+  description: string;
+  icon_color: string;
+  owner_id: string;
+  active_theme_id: string;
+  terminology: Server['terminology'];
+}
+
+export interface CategoryRow {
+  id: string;
+  server_id: string;
+  name: string;
+  position: number;
+}
+
+export interface SpaceRow {
+  id: string;
+  server_id: string;
+  category_id: string | null;
+  type: string;
+  name: string;
+  topic: string;
+  position: number;
+  permission_overrides: PermissionOverride[];
+}
+
+export interface MembershipRow {
+  server_id: string;
+  user_id: string;
+  reputation: number;
+  joined_at: string;
+}
+
+export interface MessageRow {
+  id: string;
+  space_id: string;
+  author_id: string;
+  body: string;
+  reply_to_id: string | null;
+  sent_at: string;
+  edited_at: string | null;
+}
+
+const SPACE_TYPES: SpaceType[] = [
+  'chat',
+  'forum',
+  'knowledge',
+  'repository',
+  'project',
+  'event',
+  'chapter',
+  'audio',
+  'video',
+];
+
+export function initialsFrom(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '??';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+export function mapMember(row: ProfileRow, serverIds: ID[]): Member {
+  const handle = row.handle?.replace(/^@/, '') || 'member';
+  return {
+    id: row.id,
+    handle,
+    displayName: row.display_name,
+    avatarColor: '#ef143e',
+    initials: initialsFrom(row.display_name),
+    bio: row.bio ?? '',
+    presence: 'online',
+    joinedSaibi: row.created_at.slice(0, 10),
+    githubHandle: handle,
+    pinnedRepositoryIds: [],
+    cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
+    achievements: [],
+    visibleServerIds: serverIds,
+  };
+}
+
+export function mapSpace(row: SpaceRow): Space {
+  const type = SPACE_TYPES.includes(row.type as SpaceType) ? (row.type as SpaceType) : 'chat';
+  return {
+    id: row.id,
+    serverId: row.server_id,
+    type,
+    name: row.name,
+    topic: row.topic || undefined,
+    permissionOverrides: Array.isArray(row.permission_overrides) ? row.permission_overrides : [],
+    unread: { hasUnread: false, mentions: 0, count: 0 },
+  };
+}
+
+export function mapServer(
+  row: ServerRow,
+  categories: CategoryRow[],
+  spaces: SpaceRow[],
+  memberCount: number,
+): Server {
+  const spaceByCat = new Map<string, ID[]>();
+  for (const space of [...spaces].sort((a, b) => a.position - b.position)) {
+    if (!space.category_id) continue;
+    const list = spaceByCat.get(space.category_id) ?? [];
+    list.push(space.id);
+    spaceByCat.set(space.category_id, list);
+  }
+
+  const general = spaces.find((s) => s.name === 'general') ?? spaces[0];
+
+  return {
+    id: row.id,
+    name: row.name,
+    tag: row.tag,
+    description: row.description,
+    iconColor: row.icon_color,
+    bannerGradient: ['#3a1620', '#12070c'],
+    activeThemeId: row.active_theme_id || 'theme-ember',
+    themeIds: ['theme-ember', 'theme-midnight', 'theme-fieldnote'],
+    ownerId: row.owner_id,
+    memberCount,
+    onlineCount: Math.min(memberCount, 1),
+    primaryAction: general
+      ? { label: 'Say hello', kind: 'space', targetId: general.id, icon: 'sparkle' }
+      : { label: 'Browse', kind: 'space', icon: 'sparkle' },
+    terminology: row.terminology ?? {
+      space: 'space',
+      spacePlural: 'spaces',
+      member: 'member',
+      memberPlural: 'members',
+      reputation: 'reputation',
+    },
+    categories: [...categories]
+      .filter((c) => c.server_id === row.id)
+      .sort((a, b) => a.position - b.position)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        spaceIds: spaceByCat.get(c.id) ?? [],
+      })),
+    repositoryIds: [],
+  };
+}
+
+export function mapMembership(row: MembershipRow): ServerMembership {
+  return {
+    memberId: row.user_id,
+    serverId: row.server_id,
+    roleIds: [],
+    reputation: row.reputation,
+    joinedOn: row.joined_at.slice(0, 10),
+  };
+}
+
+export function mapMessage(row: MessageRow): Message {
+  return {
+    id: row.id,
+    spaceId: row.space_id,
+    authorId: row.author_id,
+    body: row.body,
+    sentAt: row.sent_at,
+    editedAt: row.edited_at ?? undefined,
+    replyToId: row.reply_to_id ?? undefined,
+    reactions: [],
+  };
+}
+
+export function defaultSpaceId(spaces: Space[]): ID | undefined {
+  return (
+    spaces.find((s) => s.name === 'general')?.id ??
+    spaces.find((s) => s.type === 'chat')?.id ??
+    spaces[0]?.id
+  );
+}
+
+export function unreadFromSpaces(spaces: Space[]): Record<ID, UnreadState> {
+  return Object.fromEntries(spaces.map((s) => [s.id, s.unread]));
+}
+
+export interface CommunitySnapshot {
+  currentMemberId: ID;
+  members: Member[];
+  servers: Server[];
+  spaces: Space[];
+  memberships: ServerMembership[];
+  messages: Message[];
+  activeServerId: ID;
+  activeSpaceIdByServer: Record<ID, ID>;
+  activeThemeByServer: Record<ID, ID>;
+  unread: Record<ID, UnreadState>;
+  reputation: Record<ID, Record<ID, number>>;
+}

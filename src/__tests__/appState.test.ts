@@ -46,6 +46,20 @@ describe('navigation', () => {
     expect(state.drafts['sp-general']).toBe('');
     expect(state.drafts['sp-showcase']).toBe('other');
   });
+
+  it('does not duplicate a message that realtime already inserted', () => {
+    const message = {
+      id: 'live-1',
+      spaceId: 'sp-general',
+      authorId: 'm-priya',
+      body: 'hello',
+      sentAt: '2026-09-03T12:00:00Z',
+      reactions: [],
+    };
+    let state = reducer(initialState, { type: 'send-message', message });
+    state = reducer(state, { type: 'send-message', message });
+    expect(state.messages.filter((item) => item.id === 'live-1')).toHaveLength(1);
+  });
 });
 
 describe('reactions', () => {

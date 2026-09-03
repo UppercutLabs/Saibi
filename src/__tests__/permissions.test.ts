@@ -133,6 +133,19 @@ describe('resolvePermissions', () => {
     expect(result.granted.has('message.send')).toBe(true);
   });
 
+  it('still lets an owner post when the server has no roles defined', () => {
+    const result = resolvePermissions({
+      memberId: 'owner-live',
+      server: { ...hermes, id: 'srv-live', ownerId: 'owner-live' },
+      space: welcome,
+      roles: [],
+      membership: { memberId: 'owner-live', serverId: 'srv-live', roleIds: [], reputation: 0, joinedOn: '2026-09-03' },
+      reputation: 0,
+    });
+    expect(result.granted.has('message.send')).toBe(true);
+    expect(result.granted.has('manage.server')).toBe(true);
+  });
+
   it('grants nothing to someone with no membership', () => {
     const result = resolvePermissions({
       memberId: 'm-nobody',

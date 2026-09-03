@@ -1,10 +1,11 @@
-import type {
-  ID,
-  PermissionKey,
-  Role,
-  Server,
-  ServerMembership,
-  Space,
+import {
+  ALL_PERMISSIONS,
+  type ID,
+  type PermissionKey,
+  type Role,
+  type Server,
+  type ServerMembership,
+  type Space,
 } from '../types/domain';
 
 /**
@@ -83,13 +84,9 @@ export function resolvePermissions(ctx: PermissionContext): PermissionResult {
 
   const fromServer = new Set<PermissionKey>();
   if (isOwner) {
-    // The owner is not a role and cannot be locked out of their own server.
-    for (const role of roles.filter((r) => r.serverId === server.id)) {
-      role.permissions.forEach((p) => fromServer.add(p));
-    }
-    fromServer.add('manage.server');
-    fromServer.add('manage.roles');
-    fromServer.add('manage.theme');
+    // The owner is not a role and cannot be locked out of their own server,
+    // even when that server has not defined any roles yet.
+    for (const permission of ALL_PERMISSIONS) fromServer.add(permission);
   } else {
     for (const role of heldRoles) role.permissions.forEach((p) => fromServer.add(p));
   }
