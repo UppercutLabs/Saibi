@@ -70,6 +70,86 @@ export type AchievementIcon = 'solution' | 'event' | 'repo' | 'chapter' | 'found
 /* ------------------------------------------------------------------- roles */
 
 /**
+ * Role appearance. `flat` is a single colour. Everything from `gradient` down
+ * paints the name with a moving or multi-stop fill, which is why the styles
+ * carry a second colour and are listed separately in the editor.
+ */
+export type RoleStyleId =
+  | 'flat'
+  | 'gradient'
+  | 'iridescent'
+  | 'chrome'
+  | 'foil'
+  | 'prism'
+  | 'holographic';
+
+export interface RoleStyleDefinition {
+  id: RoleStyleId;
+  name: string;
+  description: string;
+  /** premium styles animate and use both colours; flat uses only the first */
+  premium: boolean;
+  /** whether the editor should offer the second colour picker */
+  usesSecondColor: boolean;
+}
+
+export const ROLE_STYLES: RoleStyleDefinition[] = [
+  {
+    id: 'flat',
+    name: 'Flat',
+    description: 'One solid colour, the way Discord does it.',
+    premium: false,
+    usesSecondColor: false,
+  },
+  {
+    id: 'gradient',
+    name: 'Gradient',
+    description: 'A static two-colour blend across the name.',
+    premium: false,
+    usesSecondColor: true,
+  },
+  {
+    id: 'iridescent',
+    name: 'Iridescent',
+    description: 'A wide rainbow that drifts slowly across the letters.',
+    premium: true,
+    usesSecondColor: false,
+  },
+  {
+    id: 'chrome',
+    name: 'Chrome',
+    description: 'Polished metal with a hard specular band.',
+    premium: true,
+    usesSecondColor: true,
+  },
+  {
+    id: 'foil',
+    name: 'Foil stamp',
+    description: 'Metallic ink with a shine that sweeps across on a loop.',
+    premium: true,
+    usesSecondColor: true,
+  },
+  {
+    id: 'prism',
+    name: 'Prism',
+    description: 'A conic spectrum that rotates behind the text.',
+    premium: true,
+    usesSecondColor: false,
+  },
+  {
+    id: 'holographic',
+    name: 'Holographic',
+    description: 'Foil plus a fine diffraction grating, brightest on hover.',
+    premium: true,
+    usesSecondColor: true,
+  },
+];
+
+export const ROLE_STYLE_BY_ID: Record<RoleStyleId, RoleStyleDefinition> = Object.fromEntries(
+  ROLE_STYLES.map((style) => [style.id, style]),
+) as Record<RoleStyleId, RoleStyleDefinition>;
+
+/**
  * Discord-style roles: owner-defined, ordered, permission-bearing. Only the
  * highest-ranked role a member holds is shown beside their name.
  */
@@ -79,6 +159,10 @@ export interface Role {
   name: string;
   /** null renders the default username treatment */
   color: string | null;
+  /** second stop, used only by the styles that declare `usesSecondColor` */
+  colorSecondary?: string | null;
+  /** how the name is painted; `flat` when the owner has not chosen one */
+  style?: RoleStyleId;
   /** lower `rank` sorts higher in the hierarchy; rank 0 is the top role */
   rank: number;
   permissions: PermissionKey[];
@@ -87,57 +171,184 @@ export interface Role {
   /** shown in the roles panel so members understand how to earn it */
   earnedBy?: string;
   hoisted: boolean;
+  /**
+   * The role every member holds on joining. Exactly one per server, it cannot
+   * be deleted, and it is what stops a fresh server from being owner-only.
+   */
+  isDefault?: boolean;
 }
 
 export type PermissionKey =
+  /* server */
   | 'manage.server'
+  | 'manage.branding'
   | 'manage.spaces'
+  | 'manage.categories'
   | 'manage.roles'
   | 'manage.theme'
+  | 'manage.invites'
   | 'manage.cosmetics'
+  | 'manage.terminology'
+  /* moderation */
   | 'moderate.messages'
   | 'moderate.members'
-  | 'knowledge.promote'
-  | 'solution.markAny'
-  | 'events.approve'
-  | 'events.propose'
-  | 'live.openRoom'
+  | 'moderate.nicknames'
+  | 'moderate.kick'
+  | 'moderate.ban'
+  /* messaging */
   | 'message.send'
-  | 'message.pin';
+  | 'message.attach'
+  | 'message.embed'
+  | 'message.react'
+  | 'message.pin'
+  | 'message.mentionEveryone'
+  /* knowledge and support */
+  | 'knowledge.promote'
+  | 'knowledge.edit'
+  | 'solution.markAny'
+  /* events */
+  | 'events.propose'
+  | 'events.approve'
+  | 'events.manageHosts'
+  /* live rooms */
+  | 'live.connect'
+  | 'live.speak'
+  | 'live.video'
+  | 'live.openRoom'
+  | 'live.moderate'
+  /* repositories */
+  | 'repo.link'
+  | 'repo.comment'
+  /* reputation */
+  | 'reputation.award';
 
-export const ALL_PERMISSIONS: PermissionKey[] = [
-  'manage.server',
-  'manage.spaces',
-  'manage.roles',
-  'manage.theme',
-  'manage.cosmetics',
-  'moderate.messages',
-  'moderate.members',
-  'knowledge.promote',
-  'solution.markAny',
-  'events.approve',
-  'events.propose',
-  'live.openRoom',
-  'message.send',
-  'message.pin',
+export interface PermissionGroup {
+  id: string;
+  label: string;
+  description: string;
+  permissions: PermissionKey[];
+}
+
+/**
+ * Permissions grouped for the editor. The groups are presentation only; nothing
+ * in the resolver knows about them, so a permission can move between groups
+ * without changing who holds it.
+ */
+export const PERMISSION_GROUPS: PermissionGroup[] = [
+  {
+    id: 'server',
+    label: 'Server',
+    description: 'Changing what the server is and how it is arranged.',
+    permissions: [
+      'manage.server',
+      'manage.branding',
+      'manage.theme',
+      'manage.terminology',
+      'manage.spaces',
+      'manage.categories',
+      'manage.roles',
+      'manage.invites',
+      'manage.cosmetics',
+    ],
+  },
+  {
+    id: 'moderation',
+    label: 'Moderation',
+    description: 'Acting on other people and what they posted.',
+    permissions: [
+      'moderate.messages',
+      'moderate.members',
+      'moderate.nicknames',
+      'moderate.kick',
+      'moderate.ban',
+    ],
+  },
+  {
+    id: 'messaging',
+    label: 'Messaging',
+    description: 'What a member may do inside a conversation.',
+    permissions: [
+      'message.send',
+      'message.attach',
+      'message.embed',
+      'message.react',
+      'message.pin',
+      'message.mentionEveryone',
+    ],
+  },
+  {
+    id: 'support',
+    label: 'Support and knowledge',
+    description: 'The question, solution and knowledge-base loop.',
+    permissions: ['solution.markAny', 'knowledge.promote', 'knowledge.edit', 'reputation.award'],
+  },
+  {
+    id: 'events',
+    label: 'Events and chapters',
+    description: 'Proposing, approving and staffing what happens in person.',
+    permissions: ['events.propose', 'events.approve', 'events.manageHosts'],
+  },
+  {
+    id: 'live',
+    label: 'Audio and video',
+    description: 'Being in a room and controlling it.',
+    permissions: ['live.connect', 'live.speak', 'live.video', 'live.openRoom', 'live.moderate'],
+  },
+  {
+    id: 'repositories',
+    label: 'Repositories',
+    description: 'Code attached to the community.',
+    permissions: ['repo.link', 'repo.comment'],
+  },
 ];
+
+export const ALL_PERMISSIONS: PermissionKey[] = PERMISSION_GROUPS.flatMap(
+  (group) => group.permissions,
+);
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'manage.server': 'Manage server',
+  'manage.branding': 'Manage icon and banner',
   'manage.spaces': 'Manage spaces',
+  'manage.categories': 'Manage categories',
   'manage.roles': 'Manage roles',
   'manage.theme': 'Manage theme',
+  'manage.invites': 'Manage invites',
   'manage.cosmetics': 'Create cosmetics',
-  'moderate.messages': 'Moderate messages',
-  'moderate.members': 'Moderate members',
+  'manage.terminology': 'Rename platform terms',
+  'moderate.messages': 'Delete and moderate messages',
+  'moderate.members': 'Time members out',
+  'moderate.nicknames': 'Change nicknames',
+  'moderate.kick': 'Remove members',
+  'moderate.ban': 'Ban members',
+  'message.send': 'Send messages',
+  'message.attach': 'Attach files and code',
+  'message.embed': 'Embed links',
+  'message.react': 'Add reactions',
+  'message.pin': 'Pin messages',
+  'message.mentionEveryone': 'Mention everyone',
   'knowledge.promote': 'Promote to knowledge base',
+  'knowledge.edit': 'Edit knowledge articles',
   'solution.markAny': "Mark solutions on others' questions",
   'events.approve': 'Approve proposed events',
   'events.propose': 'Propose events',
+  'events.manageHosts': 'Verify hosts and ambassadors',
+  'live.connect': 'Join live rooms',
+  'live.speak': 'Speak in live rooms',
+  'live.video': 'Share camera and screen',
   'live.openRoom': 'Open and close live rooms',
-  'message.send': 'Send messages',
-  'message.pin': 'Pin messages',
+  'live.moderate': 'Mute and move others in a room',
+  'repo.link': 'Link repositories',
+  'repo.comment': 'Comment on code',
+  'reputation.award': 'Award reputation directly',
 };
+
+/** Permissions only the owner may hand out, because they can be used to take the server. */
+export const ESCALATING_PERMISSIONS: PermissionKey[] = [
+  'manage.server',
+  'manage.roles',
+  'moderate.ban',
+];
 
 /* -------------------------------------------------------------- membership */
 

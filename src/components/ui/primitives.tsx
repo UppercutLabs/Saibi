@@ -6,8 +6,9 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { Role } from '../../types/domain';
+import type { Role, RoleStyleId } from '../../types/domain';
 import './primitives.css';
+import './role-style.css';
 
 /* ------------------------------------------------------------------ button */
 
@@ -74,14 +75,64 @@ export function IconButton({
  * mistaken for one another: a role is a coloured square-cornered tag carrying a
  * name, reputation is a monospace number in a neutral pill.
  */
+/**
+ * The CSS custom properties a role's styling needs. Kept in one place so the
+ * badge, the member list, the message author line and the editor preview all
+ * paint a role identically.
+ */
+export function roleStyleVars(
+  color: string | null | undefined,
+  colorSecondary?: string | null,
+): React.CSSProperties {
+  const primary = color ?? 'var(--text-secondary)';
+  return {
+    '--role-color': primary,
+    '--role-color-2': colorSecondary ?? primary,
+  } as React.CSSProperties;
+}
+
+/**
+ * A role's name painted in that role's style. `flat` is a plain colour; the
+ * premium styles clip a moving gradient to the glyphs, which is why this has to
+ * be its own element rather than a colour on whatever is already there.
+ */
+export function RoleName({
+  name,
+  color,
+  colorSecondary,
+  style = 'flat',
+  className,
+}: {
+  name: string;
+  color: string | null | undefined;
+  colorSecondary?: string | null;
+  style?: RoleStyleId;
+  className?: string;
+}) {
+  return (
+    <span
+      className={className ? `rolename ${className}` : 'rolename'}
+      data-style={style}
+      style={roleStyleVars(color, colorSecondary)}
+    >
+      {name}
+    </span>
+  );
+}
+
 export function RoleBadge({ role, size = 'md' }: { role: Role; size?: 'sm' | 'md' }) {
   return (
     <span
       className={`rolebadge rolebadge--${size}`}
-      style={{ '--role-color': role.color ?? 'var(--text-muted)' } as React.CSSProperties}
+      style={roleStyleVars(role.color ?? 'var(--text-muted)', role.colorSecondary)}
     >
       <span className="rolebadge__dot" aria-hidden="true" />
-      {role.name}
+      <RoleName
+        name={role.name}
+        color={role.color ?? 'var(--text-muted)'}
+        colorSecondary={role.colorSecondary}
+        style={role.style ?? 'flat'}
+      />
     </span>
   );
 }

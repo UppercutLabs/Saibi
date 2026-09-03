@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { CheckIcon, LockSimpleIcon, ShieldCheckIcon } from '@phosphor-icons/react';
+import { CheckIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 
+import { updateServerTheme } from '../../adapters/community';
 import { themes } from '../../data/themes';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import { rolesForServer } from '../../state/selectors';
-import { PERMISSION_LABELS, type PermissionKey } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
-import { Button, Chip, Modal, RoleBadge, Tabs } from '../ui/primitives';
+import { Button, Chip, Modal, Tabs } from '../ui/primitives';
 import { BrandEditor } from './BrandEditor';
+import { RolesPanel } from './RolesPanel';
 import './settings.css';
 
 type Tab = 'overview' | 'themes' | 'roles' | 'cosmetics';
@@ -196,6 +197,18 @@ function ThemePicker() {
                       tone: 'success',
                     },
                   });
+                  // The owner's choice is server state, not a local preference,
+                  // so it has to outlive the tab that made it.
+                  void updateServerTheme(server.id, theme.id).catch((error: unknown) => {
+                    dispatch({
+                      type: 'push-toast',
+                      toast: {
+                        title: 'The theme did not save',
+                        detail: error instanceof Error ? error.message : undefined,
+                        tone: 'warning',
+                      },
+                    });
+                  });
                 }}
               >
                 {theme.id === activeId ? 'In use' : 'Apply'}
@@ -214,58 +227,6 @@ function ThemePicker() {
             checked before it reaches the document. There is no route to a selector, a size, a
             position or a URL, so no theme can conceal a report button, a moderation action or an
             account control.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Roles: ordered, permission-bearing, and kept visually apart from reputation. */
-function RolesPanel() {
-  const { state } = useStore();
-  const server = serverById(state.activeServerId);
-  const roles = rolesForServer(server.id).sort((a, b) => a.rank - b.rank);
-
-  return (
-    <div>
-      <p className="settings__hint" style={{ marginBottom: 'var(--space-6)' }}>
-        Roles are ordered. Only the highest one a member holds appears beside their name, and a
-        higher role wins any space-level permission conflict. Two of these are granted automatically
-        by reputation; the rest are handed out by the team.
-      </p>
-
-      <ul className="rolelist">
-        {roles.map((role) => (
-          <li key={role.id} className="rolelist__row">
-            <span className="rolelist__rank">{role.rank}</span>
-            <div className="rolelist__main">
-              <div className="rolelist__head">
-                <RoleBadge role={role} />
-                {role.hoisted && <Chip>Shown separately in the member list</Chip>}
-                {role.reputationThreshold !== undefined && (
-                  <Chip tone="accent">Unlocks at {role.reputationThreshold} reputation</Chip>
-                )}
-              </div>
-              {role.earnedBy && <p className="settings__hint">{role.earnedBy}</p>}
-              <ul className="rolelist__perms">
-                {role.permissions.map((permission: PermissionKey) => (
-                  <li key={permission}>{PERMISSION_LABELS[permission]}</li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      <div className="settings__guard">
-        <LockSimpleIcon size={18} />
-        <div>
-          <p className="settings__guardtitle">Roles and reputation stay separate</p>
-          <p className="settings__hint">
-            Reputation is a number earned in {server.name} and it never leaves. A role is a grant of
-            permission. The only bridge between them is a threshold an owner sets deliberately, and
-            it is written on the role above.
           </p>
         </div>
       </div>

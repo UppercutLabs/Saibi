@@ -1,20 +1,23 @@
 import type { User } from '@supabase/supabase-js';
 
 import { supabase } from '../lib/supabase';
-import type { ID, Message } from '../types/domain';
+import type { ID, Message, PermissionKey, Role, RoleStyleId } from '../types/domain';
 import {
   defaultSpaceId,
   mapMember,
   mapMembership,
   mapMessage,
+  mapRole,
   mapServer,
   mapSpace,
   unreadFromSpaces,
   type CategoryRow,
   type CommunitySnapshot,
+  type MemberRoleRow,
   type MembershipRow,
   type MessageRow,
   type ProfileRow,
+  type RoleRow,
   type ServerRow,
   type SpaceRow,
 } from './communityMap';
@@ -60,7 +63,18 @@ function emptySnapshot(user: User): CommunitySnapshot {
     activeThemeByServer: {},
     unread: {},
     reputation: {},
+    roles: [],
   };
+}
+
+/**
+ * PostgREST answers PGRST205 when a table is not in the schema cache, which is
+ * what a deployment sees between shipping the client and applying the matching
+ * migration. Roles are new enough that it is worth degrading to "this server has
+ * no roles yet" rather than failing the whole hydrate.
+ */
+function isMissingTable(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST205' || error?.code === '42P01';
 }
 
 export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
@@ -103,8 +117,24 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
   const articlesRes = await supabase.from('knowledge_articles').select('*').in('server_id', serverIds).order('created_at', { ascending: false });
   if (articlesRes.error) throw articlesRes.error;
 
+  const [rolesRes, memberRolesRes] = await Promise.all([
+    supabase.from('roles').select('*').in('server_id', serverIds).order('rank'),
+    supabase.from('member_roles').select('*').in('server_id', serverIds),
+  ]);
+  if (rolesRes.error && !isMissingTable(rolesRes.error)) throw rolesRes.error;
+  if (memberRolesRes.error && !isMissingTable(memberRolesRes.error)) throw memberRolesRes.error;
+
+  const roles = ((rolesRes.data ?? []) as RoleRow[]).map(mapRole);
+  const roleIdsByMember = new Map<string, ID[]>();
+  for (const row of (memberRolesRes.data ?? []) as MemberRoleRow[]) {
+    const key = `${row.server_id}:${row.user_id}`;
+    roleIdsByMember.set(key, [...(roleIdsByMember.get(key) ?? []), row.role_id]);
+  }
+
   const spaces = spaceRows.map(mapSpace);
-  const memberships = membershipRows.map(mapMembership);
+  const memberships = membershipRows.map((row) =>
+    mapMembership(row, roleIdsByMember.get(`${row.server_id}:${row.user_id}`) ?? []),
+  );
   const members = ((profiles ?? []) as ProfileRow[]).map((row) =>
     mapMember(
       row,
@@ -147,6 +177,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     activeThemeByServer,
     unread: unreadFromSpaces(spaces),
     reputation,
+    roles,
     articles: ((articlesRes.data ?? []) as ArticleRow[]).map(mapArticle),
   };
 }
@@ -263,4 +294,105 @@ export function mapArticle(row: ArticleRow): import('../types/domain').Knowledge
     promotedById: row.promoted_by || row.server_id,
     promotedAt: row.created_at,
   };
+}
+
+/* ------------------------------------------------------------------- roles */
+
+export interface RoleDraft {
+  name: string;
+  color: string | null;
+  colorSecondary: string | null;
+  style: RoleStyleId;
+  rank: number;
+  permissions: PermissionKey[];
+  reputationThreshold: number | null;
+  earnedBy: string | null;
+  hoisted: boolean;
+}
+
+function roleToRow(patch: Partial<RoleDraft>) {
+  const row: Record<string, unknown> = {};
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.color !== undefined) row.color = patch.color;
+  if (patch.colorSecondary !== undefined) row.color_secondary = patch.colorSecondary;
+  if (patch.style !== undefined) row.style = patch.style;
+  if (patch.rank !== undefined) row.rank = patch.rank;
+  if (patch.permissions !== undefined) row.permissions = patch.permissions;
+  if (patch.reputationThreshold !== undefined) row.reputation_threshold = patch.reputationThreshold;
+  if (patch.earnedBy !== undefined) row.earned_by = patch.earnedBy;
+  if (patch.hoisted !== undefined) row.hoisted = patch.hoisted;
+  return row;
+}
+
+export async function createRole(serverId: ID, draft: RoleDraft): Promise<Role> {
+  const { data, error } = await supabase
+    .from('roles')
+    .insert({ server_id: serverId, ...roleToRow(draft) })
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapRole(data as RoleRow);
+}
+
+export async function updateRole(roleId: ID, patch: Partial<RoleDraft>): Promise<Role> {
+  const { data, error } = await supabase
+    .from('roles')
+    .update(roleToRow(patch))
+    .eq('id', roleId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapRole(data as RoleRow);
+}
+
+export async function deleteRole(roleId: ID): Promise<void> {
+  const { error } = await supabase.from('roles').delete().eq('id', roleId);
+  if (error) throw error;
+}
+
+/**
+ * Ranks are rewritten as a dense 0..n-1 sequence on every reorder. Sparse ranks
+ * would work for ordering but make the hierarchy checks in `can_manage_role`
+ * harder to reason about, and a server never has enough roles for the extra
+ * writes to matter.
+ */
+export async function reorderRoles(ordered: Role[]): Promise<Role[]> {
+  const updates = ordered.map((role, index) => ({ role, rank: index }));
+  const changed = updates.filter(({ role, rank }) => role.rank !== rank);
+  if (changed.length === 0) return ordered;
+
+  const results = await Promise.all(
+    changed.map(({ role, rank }) =>
+      supabase.from('roles').update({ rank }).eq('id', role.id).select('*').single(),
+    ),
+  );
+  for (const result of results) {
+    if (result.error) throw result.error;
+  }
+  return ordered.map((role, index) => ({ ...role, rank: index }));
+}
+
+export async function grantRole(serverId: ID, memberId: ID, roleId: ID): Promise<void> {
+  const { error } = await supabase
+    .from('member_roles')
+    .insert({ server_id: serverId, user_id: memberId, role_id: roleId });
+  if (error) throw error;
+}
+
+export async function revokeRole(memberId: ID, roleId: ID): Promise<void> {
+  const { error } = await supabase
+    .from('member_roles')
+    .delete()
+    .eq('user_id', memberId)
+    .eq('role_id', roleId);
+  if (error) throw error;
+}
+
+/** The owner's theme choice applies to the whole app, so it has to persist. */
+export async function updateServerTheme(serverId: ID, themeId: ID): Promise<void> {
+  const { error } = await supabase
+    .from('servers')
+    .update({ active_theme_id: themeId })
+    .eq('id', serverId);
+  if (error) throw error;
 }

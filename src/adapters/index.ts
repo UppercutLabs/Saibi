@@ -39,7 +39,7 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'community',
     label: 'Servers, spaces and membership',
     today: 'Loaded from Supabase after login. Fixtures remain for tests when no session is hydrating.',
-    replacement: 'Already live. Roles still need a table if servers grow past owner-only.',
+    replacement: 'Already live, roles and role grants included. Joining a server from inside the app is the remaining gap.',
   },
   {
     id: 'messaging',

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer, type Dispatc
 import { loadCommunity, subscribeMessages } from '../adapters/community';
 import { useAuth } from '../auth/AuthContext';
 import { replaceMembers } from '../data/members';
-import { replaceMemberships } from '../data/roles';
+import { replaceMemberships, replaceRoles } from '../data/roles';
 import { replaceServersAndSpaces } from '../data/servers';
 import { initialState, reducer, type Action, type AppState } from './appState';
 
@@ -28,6 +28,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         replaceMembers(snapshot.members, snapshot.currentMemberId);
         replaceServersAndSpaces(snapshot.servers, snapshot.spaces);
+        replaceRoles(snapshot.roles);
         replaceMemberships(snapshot.memberships);
         dispatch({ type: 'hydrate-community', snapshot });
       })

@@ -6,8 +6,8 @@ than around conversations.
 Discord is organised around channels of talk. Saibi is organised around the reasons people stay:
 the questions they answered, the code they shipped, the local group they run, the role they were
 trusted with. This build is the first working shape of that idea. GitHub login, servers, spaces and chat
-messages are live against Supabase. Remaining product surfaces still sit behind typed adapters
-with in-memory implementations.
+messages are live against Supabase, as are roles, role grants and per-role permissions. Remaining
+product surfaces still sit behind typed adapters with in-memory implementations.
 
 The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
 agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
@@ -71,6 +71,15 @@ correction and Rafael's proxy answer, and adjust the split with the steppers. Co
 sixty-point pool, pays Hana a separate bonus for correcting the agent, and pushes Rafael across the
 750 threshold, which grants him the Trusted Helper role in front of you. Then promote the accepted
 answer into the knowledge base: it is a separate, explicit moderator action and never automatic.
+
+**Roles.** Server settings → Roles is a working editor, not a display. Create a role, drag its rank
+with the arrows (order *is* the hierarchy), pick a colour and one of seven name styles — flat and a
+two-stop gradient, plus five animated treatments: iridescent, chrome, foil stamp, prism and
+holographic — and tick permissions from a granular, grouped list of 34. Each role can declare one
+reputation threshold, which is the single bridge between roles and reputation; anybody past it holds
+the role without it being stored against them. The Members tab grants and revokes. Two rules are
+enforced in the browser *and* in Postgres row-level security: a role manager can only touch roles
+below their own, and only the owner can hand out `manage.server`, `manage.roles` or `moderate.ban`.
 
 **Permission inheritance.** Use **View as** in the header to render the interface as any role.
 Almost every space inherits its permissions from the server; `#welcome` denies posting to everyone

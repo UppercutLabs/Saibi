@@ -12,6 +12,8 @@ export const roles: Role[] = [
     serverId: 'srv-hermes',
     name: 'Founder',
     color: '#ef143e',
+    colorSecondary: '#ffb457',
+    style: 'foil',
     rank: 0,
     hoisted: true,
     permissions: [
@@ -36,6 +38,8 @@ export const roles: Role[] = [
     serverId: 'srv-hermes',
     name: 'Core Maintainer',
     color: '#4f5fef',
+    colorSecondary: '#8be9fd',
+    style: 'chrome',
     rank: 1,
     hoisted: true,
     earnedBy: 'Invited by the founder after sustained work on the runtime.',
@@ -58,6 +62,7 @@ export const roles: Role[] = [
     serverId: 'srv-hermes',
     name: 'Ambassador',
     color: '#f0a202',
+    style: 'iridescent',
     rank: 2,
     hoisted: true,
     earnedBy: 'Runs a local chapter. Verified and briefed by the server team.',
@@ -68,6 +73,8 @@ export const roles: Role[] = [
     serverId: 'srv-hermes',
     name: 'Trusted Helper',
     color: '#12b886',
+    colorSecondary: '#a5f3d0',
+    style: 'gradient',
     rank: 3,
     hoisted: true,
     reputationThreshold: 750,
@@ -90,10 +97,12 @@ export const roles: Role[] = [
     serverId: 'srv-hermes',
     name: 'Member',
     color: null,
+    style: 'flat',
     rank: 9,
     hoisted: false,
+    isDefault: true,
     earnedBy: 'Everyone who joins the server.',
-    permissions: ['message.send'],
+    permissions: ['message.send', 'message.react', 'live.connect', 'live.speak'],
   },
 
   /* Halyard runs a deliberately flatter hierarchy, to show that role sets are
@@ -103,6 +112,8 @@ export const roles: Role[] = [
     serverId: 'srv-halyard',
     name: 'Maintainer',
     color: '#4fd6c9',
+    colorSecondary: '#c084fc',
+    style: 'holographic',
     rank: 0,
     hoisted: true,
     permissions: [
@@ -126,9 +137,11 @@ export const roles: Role[] = [
     serverId: 'srv-halyard',
     name: 'Member',
     color: null,
+    style: 'flat',
     rank: 9,
     hoisted: false,
-    permissions: ['message.send', 'events.propose'],
+    isDefault: true,
+    permissions: ['message.send', 'events.propose', 'message.react'],
   },
 ];
 
@@ -172,6 +185,33 @@ export const memberships: ServerMembership[] = [
  */
 export function replaceMemberships(next: ServerMembership[]) {
   memberships.splice(0, memberships.length, ...next);
+}
+
+/**
+ * Live roles replace the fixtures wholesale after hydrate. The array identity is
+ * kept so every module that imported it keeps reading the current set; the
+ * `revise` action is what tells React the contents moved.
+ */
+export function replaceRoles(next: Role[]) {
+  roles.splice(0, roles.length, ...next);
+}
+
+export function upsertRole(role: Role) {
+  const index = roles.findIndex((r) => r.id === role.id);
+  if (index === -1) roles.push(role);
+  else roles[index] = role;
+}
+
+export function removeRole(roleId: string) {
+  const index = roles.findIndex((r) => r.id === roleId);
+  if (index !== -1) roles.splice(index, 1);
+}
+
+/** Grant or revoke locally so the member list follows the write immediately. */
+export function setMemberRoleIds(memberId: string, serverId: string, roleIds: string[]) {
+  const index = memberships.findIndex((m) => m.memberId === memberId && m.serverId === serverId);
+  if (index === -1) return;
+  memberships[index] = { ...memberships[index], roleIds };
 }
 
 export const reputationLedger: ReputationEvent[] = [

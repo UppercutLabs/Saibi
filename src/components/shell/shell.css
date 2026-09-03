@@ -744,10 +744,11 @@
 .memberrow__name {
   font-size: var(--text-base);
   font-weight: 550;
-  color: var(--member-color, var(--text-secondary));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* the role style paints this; `--member-color` is the flat fallback */
+  color: var(--member-color, var(--text-secondary));
 }
 
 .memberrow__status {

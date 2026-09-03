@@ -24,7 +24,7 @@ import { CodeBlock } from '../repo/CodeBlock';
 import { RepoCard } from '../repo/RepoCard';
 import { EventCard } from '../events/EventCard';
 import { Avatar } from '../ui/Avatar';
-import { Chip, IconButton, RoleBadge } from '../ui/primitives';
+import { Chip, IconButton, RoleBadge, RoleName, roleStyleVars } from '../ui/primitives';
 
 const QUICK_REACTIONS = ['👍', '🙏', '👀', '🎉'];
 
@@ -112,9 +112,10 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
             <button
               type="button"
               className="msg__author"
-              style={
-                { '--author-color': standing.displayRole?.color ?? 'var(--text-primary)' } as React.CSSProperties
-              }
+              style={roleStyleVars(
+                standing.displayRole?.color ?? 'var(--text-primary)',
+                standing.displayRole?.colorSecondary,
+              )}
               onClick={(e) => setPopover(e.currentTarget.getBoundingClientRect())}
               onContextMenu={handler(() =>
                 memberMenu(author, dispatch, permissions, {
@@ -123,7 +124,12 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
                 }),
               )}
             >
-              {author.displayName}
+              <RoleName
+                name={author.displayName}
+                color={standing.displayRole?.color ?? 'var(--text-primary)'}
+                colorSecondary={standing.displayRole?.colorSecondary}
+                style={standing.displayRole?.style ?? 'flat'}
+              />
             </button>
             {/* Only the highest role held is shown beside a name. */}
             {standing.displayRole && standing.displayRole.color && (

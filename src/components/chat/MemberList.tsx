@@ -11,7 +11,7 @@ import { useContextMenu } from '../menu/ContextMenu';
 import { memberMenu } from '../menu/menus';
 import { MemberPopover } from '../profile/MemberPopover';
 import { Avatar } from '../ui/Avatar';
-import { SectionLabel } from '../ui/primitives';
+import { RoleName, SectionLabel, roleStyleVars } from '../ui/primitives';
 
 interface Group {
   key: string;
@@ -103,9 +103,10 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                     type="button"
                     className="memberrow"
                     data-offline={member.presence === 'offline' || undefined}
-                    style={
-                      { '--member-color': highest?.color ?? 'var(--text-secondary)' } as React.CSSProperties
-                    }
+                    style={roleStyleVars(
+                      highest?.color ?? 'var(--text-secondary)',
+                      highest?.colorSecondary,
+                    )}
                     aria-haspopup="dialog"
                     onClick={(event) =>
                       setPopover({
@@ -122,7 +123,13 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                   >
                     <Avatar member={member} size={30} />
                     <span className="memberrow__text">
-                      <span className="memberrow__name">{member.displayName}</span>
+                      <RoleName
+                        className="memberrow__name"
+                        name={member.displayName}
+                        color={highest?.color ?? 'var(--text-secondary)'}
+                        colorSecondary={highest?.colorSecondary}
+                        style={highest?.style ?? 'flat'}
+                      />
                       {member.statusText && (
                         <span className="memberrow__status">{member.statusText}</span>
                       )}

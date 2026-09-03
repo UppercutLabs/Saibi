@@ -1,13 +1,18 @@
-import type {
-  ID,
-  Member,
-  Message,
-  PermissionOverride,
-  Server,
-  ServerMembership,
-  Space,
-  SpaceType,
-  UnreadState,
+import {
+  ALL_PERMISSIONS,
+  ROLE_STYLE_BY_ID,
+  type ID,
+  type Member,
+  type Message,
+  type PermissionKey,
+  type PermissionOverride,
+  type Role,
+  type RoleStyleId,
+  type Server,
+  type ServerMembership,
+  type Space,
+  type SpaceType,
+  type UnreadState,
 } from '../types/domain';
 
 export interface ProfileRow {
@@ -59,6 +64,27 @@ export interface MembershipRow {
   user_id: string;
   reputation: number;
   joined_at: string;
+}
+
+export interface RoleRow {
+  id: string;
+  server_id: string;
+  name: string;
+  color: string | null;
+  color_secondary: string | null;
+  style: string;
+  rank: number;
+  permissions: string[];
+  reputation_threshold: number | null;
+  earned_by: string | null;
+  hoisted: boolean;
+  is_default: boolean;
+}
+
+export interface MemberRoleRow {
+  role_id: string;
+  user_id: string;
+  server_id: string;
 }
 
 export interface MessageRow {
@@ -177,13 +203,37 @@ export function mapServer(
   };
 }
 
-export function mapMembership(row: MembershipRow): ServerMembership {
+export function mapMembership(row: MembershipRow, roleIds: ID[] = []): ServerMembership {
   return {
     memberId: row.user_id,
     serverId: row.server_id,
-    roleIds: [],
+    roleIds,
     reputation: row.reputation,
     joinedOn: row.joined_at.slice(0, 10),
+  };
+}
+
+/**
+ * A role row from Postgres. `permissions` is a plain text[] there, so unknown
+ * keys are filtered out here rather than trusted: a permission removed from the
+ * product should stop granting anything even while old rows still name it.
+ */
+export function mapRole(row: RoleRow): Role {
+  const known = new Set<string>(ALL_PERMISSIONS);
+  const style = (row.style in ROLE_STYLE_BY_ID ? row.style : 'flat') as RoleStyleId;
+  return {
+    id: row.id,
+    serverId: row.server_id,
+    name: row.name,
+    color: row.color,
+    colorSecondary: row.color_secondary,
+    style,
+    rank: row.rank,
+    permissions: (row.permissions ?? []).filter((p): p is PermissionKey => known.has(p)),
+    reputationThreshold: row.reputation_threshold ?? undefined,
+    earnedBy: row.earned_by ?? undefined,
+    hoisted: row.hoisted,
+    isDefault: row.is_default,
   };
 }
 
@@ -224,5 +274,6 @@ export interface CommunitySnapshot {
   activeThemeByServer: Record<ID, ID>;
   unread: Record<ID, UnreadState>;
   reputation: Record<ID, Record<ID, number>>;
+  roles: Role[];
   articles?: import('../types/domain').KnowledgeArticle[];
 }

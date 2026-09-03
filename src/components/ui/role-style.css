@@ -1,0 +1,266 @@
+/**
+ * Role name painting.
+ *
+ * Every style is driven by two custom properties set inline from the role:
+ * `--role-color` and `--role-color-2`. The element is always a `.rolename`, so
+ * the same rules cover the badge in the roles panel, the name in the member
+ * list, the author line on a message and the live preview in the editor.
+ *
+ * The premium styles paint text with `background-clip: text`, which means the
+ * glyphs stop being a colour and become a window onto a moving fill. Two
+ * consequences are handled deliberately below:
+ *
+ *   1. `color: transparent` would make the name invisible if the fill fails to
+ *      paint, so `--role-color` is kept as the `-webkit-text-fill-color`
+ *      fallback and only overridden inside `@supports`.
+ *   2. Animation is motion, so every keyframe is switched off under
+ *      `prefers-reduced-motion`, leaving the same gradient standing still.
+ */
+
+.rolename {
+  --role-color: var(--text-secondary);
+  --role-color-2: var(--role-color);
+  color: var(--role-color);
+  font-weight: 550;
+}
+
+/* ------------------------------------------------------------------- flat */
+
+.rolename[data-style='flat'] {
+  color: var(--role-color);
+}
+
+/* --------------------------------------------------- gradient (two stops) */
+
+.rolename[data-style='gradient'] {
+  background-image: linear-gradient(100deg, var(--role-color) 0%, var(--role-color-2) 100%);
+}
+
+/* ---------------------------------------------------------- iridescent */
+
+.rolename[data-style='iridescent'] {
+  background-image: linear-gradient(
+    100deg,
+    #ff5f6d 0%,
+    #ffc371 18%,
+    #6ee7b7 38%,
+    #38bdf8 58%,
+    #a78bfa 78%,
+    #ff5f6d 100%
+  );
+  background-size: 400% 100%;
+  animation: rolename-drift 9s linear infinite;
+  /* the gradient's first and last stop match, so 0%→100% loops without a jump */
+}
+
+/* -------------------------------------------------------------- chrome */
+
+.rolename[data-style='chrome'] {
+  background-image: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--role-color) 70%, #05060a) 0%,
+    var(--role-color) 22%,
+    #f4f7ff 44%,
+    var(--role-color-2) 60%,
+    color-mix(in srgb, var(--role-color-2) 60%, #05060a) 78%,
+    #f4f7ff 100%
+  );
+  background-size: 260% 100%;
+  /* not a seamless gradient, so it reverses rather than wrapping */
+  animation: rolename-drift 7s ease-in-out infinite alternate;
+}
+
+/* ---------------------------------------------------------------- foil */
+
+.rolename[data-style='foil'] {
+  background-image: linear-gradient(
+    120deg,
+    var(--role-color) 0%,
+    var(--role-color-2) 30%,
+    #fffdf5 46%,
+    var(--role-color-2) 62%,
+    var(--role-color) 100%
+  );
+  background-size: 300% 100%;
+  animation: rolename-sweep 5.5s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------- prism */
+
+.rolename[data-style='prism'] {
+  background-image: conic-gradient(
+    from 0deg,
+    #ff2d55,
+    #ff9f0a,
+    #ffd60a,
+    #32d74b,
+    #0a84ff,
+    #bf5af2,
+    #ff2d55
+  );
+  background-size: 200% 200%;
+  background-position: center;
+  animation: rolename-spin 6s linear infinite;
+}
+
+/* -------------------------------------------------------- holographic */
+
+.rolename[data-style='holographic'] {
+  position: relative;
+  background-image:
+    repeating-linear-gradient(
+      100deg,
+      rgb(255 255 255 / 22%) 0 1px,
+      transparent 1px 3px
+    ),
+    linear-gradient(
+      110deg,
+      var(--role-color) 0%,
+      #7de2ff 24%,
+      var(--role-color-2) 46%,
+      #fff6d5 62%,
+      #b18cff 80%,
+      var(--role-color) 100%
+    );
+  background-size: 8px 100%, 320% 100%;
+  animation: rolename-holo 6.5s linear infinite;
+}
+
+/* The grating brightens on hover, which is the one interactive part of the
+ * treatment and the reason holographic reads differently from foil. */
+.rolename[data-style='holographic']:hover {
+  filter: brightness(1.25) saturate(1.15);
+}
+
+/* ------------------------------------------------------- shared painting */
+
+.rolename[data-style='gradient'],
+.rolename[data-style='iridescent'],
+.rolename[data-style='chrome'],
+.rolename[data-style='foil'],
+.rolename[data-style='prism'],
+.rolename[data-style='holographic'] {
+  background-repeat: no-repeat;
+  /* the fallback: if the clip below is unsupported the name is still legible */
+  color: var(--role-color);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .rolename[data-style='gradient'],
+  .rolename[data-style='iridescent'],
+  .rolename[data-style='chrome'],
+  .rolename[data-style='foil'],
+  .rolename[data-style='prism'],
+  .rolename[data-style='holographic'] {
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+@keyframes rolename-drift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+/*
+ * The shine passes, then rests. Both ends stay inside 0%–100%: at 300%
+ * background-size a position in that range always covers the box, and anything
+ * outside it slides the fill off the glyphs, which — with `no-repeat` — would
+ * leave the tail of a long name unpainted and therefore invisible.
+ */
+@keyframes rolename-sweep {
+  0%,
+  58% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes rolename-spin {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+
+@keyframes rolename-holo {
+  0% {
+    background-position: 0 0, 0% 50%;
+  }
+  100% {
+    background-position: 64px 0, 100% 50%;
+  }
+}
+
+/* "Subtle motion only", per the canvas: honour the system preference and leave
+ * the gradient in place, still legible, simply not moving. */
+@media (prefers-reduced-motion: reduce) {
+  .rolename[data-style] {
+    animation: none !important;
+  }
+
+  .rolename[data-style='holographic']:hover {
+    filter: none;
+  }
+}
+
+/* --------------------------------------------------------- style preview */
+
+/* The swatch in the style picker. Same painting, applied to a block rather
+ * than to glyphs, so an owner can judge the fill before naming the role. */
+.rolestyle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  text-align: left;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.rolestyle:hover {
+  border-color: var(--border-strong);
+}
+
+.rolestyle[data-active='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.rolestyle__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-content);
+  overflow: hidden;
+}
+
+.rolestyle__name {
+  font-size: var(--text-xs);
+  font-weight: 550;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rolestyle__hint {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
