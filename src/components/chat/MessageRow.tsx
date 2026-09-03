@@ -56,7 +56,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
   const event = message.eventId ? events.find((e) => e.id === message.eventId) : undefined;
 
   const toggleRep = () => {
-    if (isOwn || message.agent || repBusy) return;
+    if (message.agent || repBusy) return;
     const next = !givenRep;
     dispatch({
       type: 'toggle-message-rep',
@@ -256,7 +256,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
         <IconButton label="Reply" className="msg__tool" onClick={onReply}>
           <ArrowBendUpLeftIcon size={16} />
         </IconButton>
-        {!isOwn && !message.agent && (
+        {!message.agent && (
           <button
             type="button"
             className="msg__rep"
