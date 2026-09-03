@@ -537,6 +537,15 @@
   background: var(--surface-hover);
 }
 
+.sidebar__account-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  object-fit: cover;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+}
+
 .sidebar__me-text {
   display: flex;
   flex-direction: column;
@@ -558,6 +567,18 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
+}
+
+.sidebar__github-handle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  overflow: hidden;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ header */

@@ -1,10 +1,12 @@
 import { useCallback, useEffect } from 'react';
 
+import { useAuth } from './auth/AuthContext';
 import { spaceById } from './data/servers';
 import { useTheme } from './hooks/useTheme';
 import { useStore } from './state/store';
 import { activeSpaceId } from './state/selectors';
 import type { Member } from './types/domain';
+import { AuthGate } from './components/auth/AuthGate';
 import { ChatSpace } from './components/chat/ChatSpace';
 import { InventoryModal } from './components/cosmetics/InventoryModal';
 import { ChapterSpace } from './components/events/ChapterSpace';
@@ -28,6 +30,10 @@ import { EmptyState } from './components/ui/primitives';
 import './components/shell/shell.css';
 
 export function App() {
+  const { session } = useAuth();
+
+  if (!session) return <AuthGate />;
+
   return (
     <ContextMenuProvider>
       <Shell />

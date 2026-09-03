@@ -3,27 +3,30 @@ import {
   CaretDownIcon,
   CodeIcon,
   GearSixIcon,
+  GithubLogoIcon,
   HeadphonesIcon,
   LifebuoyIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
+  PhoneDisconnectIcon,
   PlusIcon,
   RocketLaunchIcon,
+  SignOutIcon,
   SparkleIcon,
-  PhoneDisconnectIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
+import { useAuth } from '../../auth/AuthContext';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
-import { activeSpaceId, reputationOf, spacesForServer } from '../../state/selectors';
+import { activeSpaceId, spacesForServer } from '../../state/selectors';
 import type { PrimaryAction, Space } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import { spaceMenu } from '../menu/menus';
 import { Avatar } from '../ui/Avatar';
-import { IconButton, ReputationBadge, RoleBadge } from '../ui/primitives';
+import { IconButton } from '../ui/primitives';
 import { SpaceIcon } from './spaceIcon';
 
 const PRIMARY_ACTION_ICON: Record<PrimaryAction['icon'], ReactNode> = {
@@ -36,6 +39,7 @@ const PRIMARY_ACTION_ICON: Record<PrimaryAction['icon'], ReactNode> = {
 
 export function SpaceSidebar() {
   const { state, dispatch } = useStore();
+  const { user, pending: authPending, signOut } = useAuth();
   const { handler } = useContextMenu();
   const permissions = usePermissions();
 
@@ -43,7 +47,13 @@ export function SpaceSidebar() {
   const currentSpaceId = activeSpaceId(state);
   const spaces = spacesForServer(server.id);
   const me = memberById(state.currentMemberId);
-  const myReputation = reputationOf(state, state.currentMemberId);
+  const accountName =
+    user?.user_metadata.full_name ??
+    user?.user_metadata.name ??
+    user?.user_metadata.user_name ??
+    me.displayName;
+  const githubHandle = user?.user_metadata.user_name as string | undefined;
+  const avatarUrl = user?.user_metadata.avatar_url as string | undefined;
 
   const joinedRoom = state.joinedRoomSpaceId ? state.rooms[state.joinedRoomSpaceId] : null;
   const joinedSpace = spaces.find((s) => s.id === state.joinedRoomSpaceId);
@@ -180,21 +190,14 @@ export function SpaceSidebar() {
       )}
 
       <footer className="sidebar__me">
-        <button
-          type="button"
+        <div
           className="sidebar__me-identity"
-          onClick={() =>
-            dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: me.id } })
-          }
+          tabIndex={0}
+          aria-label={`${accountName}, signed in with GitHub`}
+          title="Signed in with GitHub"
           onContextMenu={handler(() => ({
-            title: me.displayName,
+            title: accountName,
             items: [
-              {
-                id: 'profile',
-                label: 'View your profile',
-                onSelect: () =>
-                  dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: me.id } }),
-              },
               {
                 id: 'inventory',
                 label: 'Cosmetic inventory',
@@ -215,15 +218,24 @@ export function SpaceSidebar() {
             ],
           }))}
         >
-          <Avatar member={me} size={30} frameId={state.equipped.frameId} />
+          {avatarUrl ? (
+            <img className="sidebar__account-avatar" src={avatarUrl} alt="" />
+          ) : (
+            <Avatar member={me} size={30} frameId={state.equipped.frameId} />
+          )}
           <span className="sidebar__me-text">
-            <span className="sidebar__me-name">{me.displayName}</span>
+            <span className="sidebar__me-name">{accountName}</span>
             <span className="sidebar__me-sub">
-              {permissions.displayRole && <RoleBadge role={permissions.displayRole} size="sm" />}
-              <ReputationBadge value={myReputation} label={server.terminology.reputation} size="sm" />
+              <span className="sidebar__github-handle">
+                <GithubLogoIcon size={12} weight="fill" />
+                {githubHandle ? `@${githubHandle}` : 'GitHub'}
+              </span>
             </span>
           </span>
-        </button>
+        </div>
+        <IconButton label="Sign out" disabled={authPending} onClick={() => void signOut()}>
+          <SignOutIcon size={16} />
+        </IconButton>
         <IconButton
           label="Cosmetics and inventory"
           onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'inventory' } })}

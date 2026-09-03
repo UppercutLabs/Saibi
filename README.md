@@ -36,8 +36,11 @@ npm run screenshots  # regenerate docs/screenshots against a running preview
 npm run a11y         # run the browser accessibility checks against a running preview
 ```
 
-Everything is client-side and there is nothing to configure. State lives in memory, so a reload
-returns the prototype to its starting position.
+GitHub authentication is backed by Supabase. Copy `.env.example` to `.env.local` for local
+development; the checked-in `.env.production` contains the same public Supabase project URL and
+publishable browser key used by Cloudflare Pages. The GitHub OAuth client secret lives only in
+Supabase and must never be added to this repository. Product data still lives in memory, so a reload
+returns the prototype content to its starting position after the session is restored.
 
 ## Deployment
 
@@ -159,7 +162,7 @@ the app: right-click your own name in the identity bar and choose "What is mocke
 
 | Boundary | Today | Needs |
 | --- | --- | --- |
-| Authentication and identity | A single hard-coded session; the signed-in member is a constant. | An identity provider issuing a session, plus a profile service for the global member record. |
+| Authentication and identity | Supabase Auth issues a persistent GitHub OAuth session; the prototype content still acts as one fixture member. | A profile table linked to `auth.users` so product actions use the authenticated member. |
 | Servers, spaces and membership | Static typed fixtures loaded at module scope. | A community service with per-server reads and a membership table carrying roles and reputation. |
 | Message delivery and presence | Messages are appended to local state; presence is a fixed field. | A websocket gateway for send, edit, delete, typing, read state and presence fanout. |
 | Support agent | A canned suggested answer after a simulated delay, always labelled, never self-accepting. | A retrieval and inference service reading the approved knowledge base only. |
