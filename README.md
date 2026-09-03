@@ -41,8 +41,8 @@ returns the prototype to its starting position.
 
 ## Deployment
 
-The production site is intended for Cloudflare Pages with GitHub integration. Use these build
-settings when connecting the repository:
+The production site is deployed at [saibi.pages.dev](https://saibi.pages.dev) through Cloudflare
+Pages with GitHub integration. The project uses these build settings:
 
 ```text
 Production branch: main
