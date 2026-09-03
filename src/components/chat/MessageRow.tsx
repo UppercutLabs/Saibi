@@ -12,6 +12,7 @@ import { memberById } from '../../data/members';
 import { repositoryById } from '../../data/repositories';
 import { events } from '../../data/events';
 import { isLiveCommunity, setMessageRep } from '../../adapters/community';
+import { editMessage } from '../../adapters/community';
 import { useMemberStanding, usePermissions } from '../../hooks/usePermissions';
 import { renderRichText } from '../../lib/richText';
 import { formatTime } from '../../lib/time';
@@ -39,13 +40,15 @@ interface MessageRowProps {
 }
 
 export function MessageRow({ message, author, grouped, onReply, onQuote, onMention }: MessageRowProps) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
   const { handler, open } = useContextMenu();
   const permissions = usePermissions();
   const standing = useMemberStanding(author.id);
   const [popover, setPopover] = useState<DOMRect | null>(null);
   const [playingRep, setPlayingRep] = useState(false);
   const [repBusy, setRepBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(message.body);
 
   const isOwn = author.id === state.currentMemberId;
   const givenRep = (message.repFromIds ?? []).includes(state.currentMemberId);
@@ -88,8 +91,46 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
       .finally(() => setRepBusy(false));
   };
 
+  const beginEdit = () => {
+    setDraft(message.body);
+    setEditing(true);
+  };
+
+  const commitEdit = () => {
+    const body = draft.trim();
+    setEditing(false);
+    if (!body || body === message.body) return;
+
+    const editedAt = new Date().toISOString();
+    dispatch({ type: 'edit-message', messageId: message.id, body, editedAt });
+    void editMessage(message.id, body).catch((error: unknown) => {
+      // Put the original back rather than leaving an edit that only this tab
+      // can see.
+      dispatch({
+        type: 'edit-message',
+        messageId: message.id,
+        body: message.body,
+        editedAt: message.editedAt ?? '',
+      });
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'Could not save the edit',
+          detail: error instanceof Error ? error.message : undefined,
+          tone: 'warning',
+        },
+      });
+    });
+  };
+
   const openMessageMenu = handler(() =>
-    messageMenu(message, author, dispatch, permissions, { onReply, onQuote, onAward: toggleRep, isOwn }),
+    messageMenu(message, author, dispatch, permissions, {
+      onReply,
+      onQuote,
+      onAward: toggleRep,
+      onEdit: beginEdit,
+      isOwn,
+    }),
   );
 
   return (
@@ -148,6 +189,9 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
                 memberMenu(author, dispatch, permissions, {
                   onMention: () => onMention(author),
                   isSelf: isOwn,
+                  serverId: state.activeServerId,
+                  currentMemberId: state.currentMemberId,
+                  reload,
                 }),
               )}
             >
@@ -178,7 +222,31 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
           </header>
         )}
 
-        <div className="msg__body">{renderRichText(message.body, state.currentMemberId)}</div>
+        {editing ? (
+          <div className="msg__edit">
+            <textarea
+              className="msg__editinput"
+              value={draft}
+              autoFocus
+              rows={Math.min(8, draft.split('\n').length + 1)}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  commitEdit();
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setEditing(false);
+                }
+              }}
+            />
+            <p className="msg__edithint">
+              <kbd>Enter</kbd> to save · <kbd>Esc</kbd> to cancel
+            </p>
+          </div>
+        ) : (
+          <div className="msg__body">{renderRichText(message.body, state.currentMemberId)}</div>
+        )}
 
         {message.code && <CodeBlock attachment={message.code} />}
         {repository && <RepoCard repository={repository} compact />}
@@ -282,6 +350,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
               onReply,
               onQuote,
               onAward: toggleRep,
+              onEdit: beginEdit,
               isOwn,
             });
             open(spec, { x: rect.left - 180, y: rect.bottom + 4 }, event.currentTarget);

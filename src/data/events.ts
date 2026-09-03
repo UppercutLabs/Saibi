@@ -170,3 +170,22 @@ export const projects: Project[] = [
     updatedAt: '2026-09-02T22:08:00Z',
   },
 ];
+
+
+/* Live data replaces these fixtures at hydrate. The arrays keep their identity
+ * so the by-id lookups scattered through the components stay valid. */
+
+export function replaceChapters(next: Chapter[]) {
+  chapters.splice(0, chapters.length, ...next);
+}
+
+export function replaceEvents(next: CommunityEvent[]) {
+  events.splice(0, events.length, ...next);
+}
+
+export function replaceProjects(next: Project[]) {
+  projects.splice(0, projects.length, ...next);
+}
+
+export const eventById = (id: string) => events.find((event) => event.id === id);
+export const chapterById = (id: string) => chapters.find((chapter) => chapter.id === id);

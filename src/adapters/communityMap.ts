@@ -274,7 +274,20 @@ export interface CommunitySnapshot {
   activeSpaceIdByServer: Record<ID, ID>;
   activeThemeByServer: Record<ID, ID>;
   unread: Record<ID, UnreadState>;
+  /** last-read timestamp per space, so unread can be recomputed as messages land */
+  reads: Record<ID, string>;
   reputation: Record<ID, Record<ID, number>>;
   roles: Role[];
+  ledger: import('../types/domain').ReputationEvent[];
+  questions: import('../types/domain').SupportQuestion[];
   articles?: import('../types/domain').KnowledgeArticle[];
+  chapters: import('../types/domain').Chapter[];
+  events: import('../types/domain').CommunityEvent[];
+  projects: import('../types/domain').Project[];
+  repositories: import('../types/domain').Repository[];
+  cosmetics: import('../types/domain').Cosmetic[];
+  themes: import('../types/domain').ServerTheme[];
+  rooms: Record<ID, import('../types/domain').LiveRoom>;
+  rsvps: Record<ID, import('../types/domain').RsvpState>;
+  equipped: import('../types/domain').EquippedCosmetics;
 }

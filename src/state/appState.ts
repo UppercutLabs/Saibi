@@ -1,21 +1,31 @@
 import { nextId } from '../adapters';
 import type { CommunitySnapshot } from '../adapters/communityMap';
 import { cosmetics as cosmeticCatalogue } from '../data/cosmetics';
-import { events as eventFixtures } from '../data/events';
+import { chapters as chapterFixtures, events as eventFixtures, projects as projectFixtures } from '../data/events';
+import { repositories as repositoryFixtures } from '../data/repositories';
+import { themes as themeFixtures } from '../data/themes';
 import { CURRENT_MEMBER_ID, members } from '../data/members';
 import { messages as messageFixtures } from '../data/messages';
 import { memberships, reputationLedger } from '../data/roles';
 import { servers, spaces as spaceFixtures } from '../data/servers';
 import { knowledgeArticles, supportQuestions } from '../data/support';
 import type {
+  Chapter,
+  CommunityEvent,
   Cosmetic,
   EventProposalStatus,
   ID,
   KnowledgeArticle,
   LiveRoom,
   Message,
+  MessageReaction,
+  PresenceState,
+  Project,
+  Repository,
   ReputationEvent,
   RsvpState,
+  ServerTheme,
+  Space,
   SupportAnswer,
   SupportQuestion,
   UnreadState,
@@ -26,12 +36,16 @@ import type { Award } from './reputation';
 
 export type Overlay =
   | { kind: 'profile'; memberId: ID }
-  | { kind: 'server-settings'; tab: 'overview' | 'themes' | 'roles' | 'cosmetics' }
+  | { kind: 'server-settings'; tab: 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' }
   | { kind: 'inventory' }
   | { kind: 'boundaries' }
   | { kind: 'shortcuts' }
   | { kind: 'search' }
-  | { kind: 'space-permissions'; spaceId: ID };
+  | { kind: 'space-permissions'; spaceId: ID }
+  | { kind: 'add-server' }
+  | { kind: 'space-editor'; spaceId: ID | null; categoryId: ID | null }
+  | { kind: 'ask-question'; spaceId: ID }
+  | { kind: 'event-editor'; eventId: ID | null };
 
 export interface Toast {
   id: string;
@@ -71,6 +85,17 @@ export interface AppState {
 
   cosmetics: Cosmetic[];
   equipped: { frameId: ID | null; bannerId: ID | null; badgeIds: ID[] };
+
+  /** live objects that were fixtures until they had tables */
+  chapters: Chapter[];
+  events: CommunityEvent[];
+  projects: Project[];
+  repositories: Repository[];
+  themes: ServerTheme[];
+  /** last-read timestamp per space; unread is derived from it, never stored */
+  reads: Record<ID, string>;
+  /** presence from the Realtime channel, keyed by member id */
+  presence: Record<ID, PresenceState>;
 
   overlay: Overlay | null;
   toasts: Toast[];
@@ -145,6 +170,14 @@ export const initialState: AppState = {
     badgeIds: [],
   },
 
+  chapters: chapterFixtures,
+  events: eventFixtures,
+  projects: projectFixtures,
+  repositories: repositoryFixtures,
+  themes: themeFixtures,
+  reads: {},
+  presence: {},
+
   overlay: null,
   toasts: [],
   viewAsRoleId: null,
@@ -188,7 +221,27 @@ export type Action =
   | { type: 'hydrate-community'; snapshot: CommunitySnapshot }
   | { type: 'hydrate-failed'; error: string }
   | { type: 'revise' }
-  | { type: 'add-article'; article: KnowledgeArticle };
+  | { type: 'add-article'; article: KnowledgeArticle }
+  /* live surfaces that previously had no action at all */
+  | { type: 'set-reactions'; messageId: ID; reactions: MessageReaction[] }
+  | { type: 'edit-message'; messageId: ID; body: string; editedAt: string }
+  | { type: 'delete-message'; messageId: ID }
+  | { type: 'set-pinned'; messageId: ID; pinned: boolean }
+  | { type: 'mark-read'; spaceId: ID; at: string }
+  | { type: 'set-presence'; presence: Record<ID, PresenceState> }
+  | { type: 'upsert-space'; space: Space }
+  | { type: 'remove-space'; spaceId: ID }
+  | { type: 'add-question'; question: SupportQuestion }
+  | { type: 'remove-question'; questionId: ID }
+  | { type: 'set-question'; question: SupportQuestion }
+  | { type: 'upsert-event'; event: CommunityEvent }
+  | { type: 'remove-event'; eventId: ID }
+  | { type: 'upsert-project'; project: Project }
+  | { type: 'upsert-chapter'; chapter: Chapter }
+  | { type: 'upsert-repository'; repository: Repository }
+  | { type: 'remove-repository'; repositoryId: ID }
+  | { type: 'set-room'; spaceId: ID; room: LiveRoom }
+  | { type: 'set-equipped'; equipped: { frameId: ID | null; bannerId: ID | null; badgeIds: ID[] } };
 
 /* ------------------------------------------------------------------ reducer */
 
@@ -574,6 +627,8 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'hydrate-community': {
       const snapshot = action.snapshot;
+      // Live data replaces the fixtures outright rather than merging with them.
+      // Merging is what left a live server showing Hermes' events and repos.
       return {
         ...state,
         communityHydrated: true,
@@ -583,9 +638,23 @@ export function reducer(state: AppState, action: Action): AppState {
         activeSpaceIdByServer: { ...state.activeSpaceIdByServer, ...snapshot.activeSpaceIdByServer },
         activeThemeByServer: { ...state.activeThemeByServer, ...snapshot.activeThemeByServer },
         messages: snapshot.messages,
-        unread: { ...state.unread, ...snapshot.unread },
+        unread: snapshot.unread,
+        reads: snapshot.reads,
         reputation: snapshot.reputation,
-        articles: snapshot.articles ?? state.articles,
+        ledger: snapshot.ledger,
+        questions: snapshot.questions,
+        articles: snapshot.articles ?? [],
+        chapters: snapshot.chapters,
+        events: snapshot.events,
+        projects: snapshot.projects,
+        repositories: snapshot.repositories,
+        cosmetics: snapshot.cosmetics,
+        themes: snapshot.themes,
+        rooms: snapshot.rooms,
+        rsvps: snapshot.rsvps,
+        eventStatus: Object.fromEntries(snapshot.events.map((e) => [e.id, e.proposalStatus])),
+        equipped: snapshot.equipped,
+        presence: {},
       };
     }
 
@@ -594,6 +663,139 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'revise':
       return { ...state };
+
+    /* --------------------------------------------------- live surfaces */
+
+    case 'set-reactions':
+      return {
+        ...state,
+        messages: state.messages.map((message) =>
+          message.id === action.messageId
+            ? { ...message, reactions: action.reactions }
+            : message,
+        ),
+      };
+
+    case 'edit-message':
+      return {
+        ...state,
+        messages: state.messages.map((message) =>
+          message.id === action.messageId
+            ? { ...message, body: action.body, editedAt: action.editedAt }
+            : message,
+        ),
+      };
+
+    case 'delete-message':
+      return { ...state, messages: state.messages.filter((m) => m.id !== action.messageId) };
+
+    case 'set-pinned':
+      return {
+        ...state,
+        messages: state.messages.map((message) =>
+          message.id === action.messageId ? { ...message, pinned: action.pinned } : message,
+        ),
+      };
+
+    case 'mark-read':
+      return {
+        ...state,
+        reads: { ...state.reads, [action.spaceId]: action.at },
+        unread: { ...state.unread, [action.spaceId]: cleared },
+      };
+
+    case 'set-presence':
+      return { ...state, presence: action.presence };
+
+    case 'upsert-space': {
+      const exists = spaceFixtures.some((space) => space.id === action.space.id);
+      return {
+        ...state,
+        unread: exists ? state.unread : { ...state.unread, [action.space.id]: cleared },
+      };
+    }
+
+    case 'remove-space': {
+      const unread = { ...state.unread };
+      delete unread[action.spaceId];
+      return {
+        ...state,
+        unread,
+        messages: state.messages.filter((message) => message.spaceId !== action.spaceId),
+      };
+    }
+
+    case 'add-question':
+      return { ...state, questions: [action.question, ...state.questions] };
+
+    case 'remove-question':
+      return { ...state, questions: state.questions.filter((q) => q.id !== action.questionId) };
+
+    case 'set-question':
+      return {
+        ...state,
+        questions: state.questions.map((question) =>
+          question.id === action.question.id ? action.question : question,
+        ),
+      };
+
+    case 'upsert-event': {
+      const known = state.events.some((event) => event.id === action.event.id);
+      return {
+        ...state,
+        events: known
+          ? state.events.map((event) => (event.id === action.event.id ? action.event : event))
+          : [...state.events, action.event],
+        eventStatus: { ...state.eventStatus, [action.event.id]: action.event.proposalStatus },
+      };
+    }
+
+    case 'remove-event':
+      return { ...state, events: state.events.filter((event) => event.id !== action.eventId) };
+
+    case 'upsert-project': {
+      const known = state.projects.some((project) => project.id === action.project.id);
+      return {
+        ...state,
+        projects: known
+          ? state.projects.map((p) => (p.id === action.project.id ? action.project : p))
+          : [...state.projects, action.project],
+      };
+    }
+
+    case 'upsert-chapter': {
+      const known = state.chapters.some((chapter) => chapter.id === action.chapter.id);
+      return {
+        ...state,
+        chapters: known
+          ? state.chapters.map((c) => (c.id === action.chapter.id ? action.chapter : c))
+          : [...state.chapters, action.chapter],
+      };
+    }
+
+    case 'upsert-repository': {
+      const known = state.repositories.some((repo) => repo.id === action.repository.id);
+      return {
+        ...state,
+        repositories: known
+          ? state.repositories.map((r) =>
+              r.id === action.repository.id ? action.repository : r,
+            )
+          : [...state.repositories, action.repository],
+      };
+    }
+
+    case 'remove-repository':
+      return {
+        ...state,
+        repositories: state.repositories.filter((repo) => repo.id !== action.repositoryId),
+      };
+
+    case 'set-room':
+      return { ...state, rooms: { ...state.rooms, [action.spaceId]: action.room } };
+
+    case 'set-equipped':
+      return { ...state, equipped: action.equipped };
 
     case 'add-article':
       return { ...state, articles: [action.article, ...state.articles] };

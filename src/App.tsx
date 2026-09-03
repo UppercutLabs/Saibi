@@ -12,6 +12,7 @@ import { InventoryModal } from './components/cosmetics/InventoryModal';
 import { ChapterSpace } from './components/events/ChapterSpace';
 import { EventSpace } from './components/events/EventSpace';
 import { ProjectSpace } from './components/events/ProjectSpace';
+import { AskQuestionModal } from './components/forum/AskQuestionModal';
 import { ForumSpace } from './components/forum/ForumSpace';
 import { KnowledgeSpace } from './components/forum/KnowledgeSpace';
 import { LiveSpace } from './components/live/LiveSpace';
@@ -19,7 +20,10 @@ import { ContextMenuProvider } from './components/menu/ContextMenu';
 import { ProfileModal } from './components/profile/ProfileModal';
 import { RepositorySpace } from './components/repo/RepositorySpace';
 import { BoundariesModal, ShortcutsModal, SpacePermissionsModal } from './components/settings/Dialogs';
+import { EventEditor } from './components/events/EventEditor';
 import { ServerSettingsModal } from './components/settings/ServerSettingsModal';
+import { SpaceEditor } from './components/settings/SpaceEditor';
+import { AddServerModal } from './components/shell/AddServerModal';
 import { CommandSearch } from './components/shell/CommandSearch';
 import { RightPanel } from './components/shell/RightPanel';
 import { ServerRail } from './components/shell/ServerRail';
@@ -123,6 +127,20 @@ function Shell() {
       {state.overlay?.kind === 'search' && <CommandSearch onClose={closeOverlay} />}
       {state.overlay?.kind === 'space-permissions' && (
         <SpacePermissionsModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'add-server' && <AddServerModal onClose={closeOverlay} />}
+      {state.overlay?.kind === 'space-editor' && (
+        <SpaceEditor
+          spaceId={state.overlay.spaceId}
+          categoryId={state.overlay.categoryId}
+          onClose={closeOverlay}
+        />
+      )}
+      {state.overlay?.kind === 'ask-question' && (
+        <AskQuestionModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'event-editor' && (
+        <EventEditor eventId={state.overlay.eventId} onClose={closeOverlay} />
       )}
 
       <Toasts />

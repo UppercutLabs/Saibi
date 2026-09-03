@@ -1,7 +1,20 @@
 import type { User } from '@supabase/supabase-js';
 
 import { supabase } from '../lib/supabase';
-import type { ID, Message, PermissionKey, Role, RoleStyleId } from '../types/domain';
+import type {
+  ID,
+  Message,
+  PermissionKey,
+  ReputationEvent,
+  Role,
+  RoleStyleId,
+  SupportQuestion,
+  ThemeTokens,
+} from '../types/domain';
+import { themes as themeFixtures } from '../data/themes';
+import { loadObjects, type ObjectsSnapshot } from './community-objects';
+import { deriveUnread, loadReactions, loadReads } from './presence';
+import { loadSupport } from './support';
 import {
   defaultSpaceId,
   mapMember,
@@ -10,7 +23,6 @@ import {
   mapRole,
   mapServer,
   mapSpace,
-  unreadFromSpaces,
   type CategoryRow,
   type CommunitySnapshot,
   type MemberRoleRow,
@@ -25,6 +37,15 @@ import {
 export type { CommunitySnapshot } from './communityMap';
 
 export const isLiveCommunity = Boolean(import.meta.env.VITE_SUPABASE_URL);
+
+/**
+ * A live theme only has to supply the tokens it wants to change; the rest fall
+ * back to the built-in theme, so a partial theme can never leave the interface
+ * with an undefined colour.
+ */
+function defaultThemeTokens(): ThemeTokens {
+  return themeFixtures[0].tokens;
+}
 
 function emptySnapshot(user: User): CommunitySnapshot {
   const handle =
@@ -62,8 +83,20 @@ function emptySnapshot(user: User): CommunitySnapshot {
     activeSpaceIdByServer: {},
     activeThemeByServer: {},
     unread: {},
+    reads: {},
     reputation: {},
     roles: [],
+    ledger: [],
+    questions: [],
+    chapters: [],
+    events: [],
+    projects: [],
+    repositories: [],
+    cosmetics: [],
+    themes: [],
+    rooms: {},
+    rsvps: {},
+    equipped: { frameId: null, bannerId: null, badgeIds: [] },
   };
 }
 
@@ -180,6 +213,52 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     }));
   }
 
+  // Reactions, read state, the support loop and the community objects. Each is
+  // tolerated as missing so the client keeps working between a deploy and the
+  // migration that backs it.
+  const [reactionMap, reads, questions, objects] = await Promise.all([
+    loadReactions(messageIds).catch(tolerate(new Map())),
+    loadReads(user.id).catch(tolerate<Record<ID, string>>({})),
+    loadSupport(serverIds).catch(tolerate<SupportQuestion[]>([])),
+    loadObjects(serverIds, user.id, defaultThemeTokens()).catch(
+      tolerate<ObjectsSnapshot>({
+        chapters: [],
+        events: [],
+        projects: [],
+        repositories: [],
+        cosmetics: [],
+        themes: [],
+        rooms: {},
+        rsvps: {},
+      }),
+    ),
+  ]);
+
+  messages = messages.map((message) => ({
+    ...message,
+    reactions: reactionMap.get(message.id) ?? [],
+  }));
+
+  const me = members.find((member) => member.id === user.id);
+  const unread = deriveUnread({
+    spaceIds: spaces.map((space) => space.id),
+    messages,
+    reads,
+    memberId: user.id,
+    handle: me?.handle ?? 'member',
+  });
+
+  // A ledger the profile can actually explain a score with.
+  const ledgerRes = await supabase
+    .from('reputation_ledger')
+    .select('*')
+    .in('server_id', serverIds)
+    .order('created_at', { ascending: false })
+    .limit(200);
+  const ledger = ledgerRes.error
+    ? []
+    : ((ledgerRes.data ?? []) as LedgerRow[]).map(mapLedgerEntry);
+
   return {
     currentMemberId: user.id,
     members,
@@ -190,10 +269,65 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     activeServerId: servers[0]?.id ?? '',
     activeSpaceIdByServer,
     activeThemeByServer,
-    unread: unreadFromSpaces(spaces),
+    unread,
+    reads,
     reputation,
     roles,
+    ledger,
+    questions,
     articles: ((articlesRes.data ?? []) as ArticleRow[]).map(mapArticle),
+    chapters: objects.chapters,
+    events: objects.events,
+    projects: objects.projects,
+    repositories: objects.repositories,
+    cosmetics: objects.cosmetics,
+    themes: objects.themes,
+    rooms: objects.rooms,
+    rsvps: objects.rsvps,
+    equipped: {
+      frameId: (me2(profiles, user.id)?.equipped_frame_id as ID | null) ?? null,
+      bannerId: (me2(profiles, user.id)?.equipped_banner_id as ID | null) ?? null,
+      badgeIds: (me2(profiles, user.id)?.equipped_badge_ids as ID[] | null) ?? [],
+    },
+  };
+}
+
+/** The signed-in member's raw profile row, for the columns `mapMember` drops. */
+function me2(profiles: unknown, id: ID) {
+  return ((profiles ?? []) as Record<string, unknown>[]).find((row) => row.id === id);
+}
+
+/**
+ * A surface that has not been migrated yet should not take the whole app down
+ * with it. Anything else is rethrown, so a real failure is still loud.
+ */
+function tolerate<T>(fallback: T) {
+  return (error: unknown): T => {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'PGRST205' || code === '42P01' || code === '42703') return fallback;
+    throw error;
+  };
+}
+
+interface LedgerRow {
+  id: string;
+  server_id: string;
+  user_id: string;
+  delta: number;
+  reason: string;
+  detail: string | null;
+  created_at: string;
+}
+
+function mapLedgerEntry(row: LedgerRow): ReputationEvent {
+  return {
+    id: row.id,
+    serverId: row.server_id,
+    memberId: row.user_id,
+    amount: row.delta,
+    reason: row.reason as ReputationEvent['reason'],
+    detail: row.detail ?? '',
+    at: row.created_at,
   };
 }
 
@@ -434,5 +568,27 @@ export async function setMessageRep(input: {
     .delete()
     .eq('message_id', input.messageId)
     .eq('from_user_id', input.fromUserId);
+  if (error) throw error;
+}
+
+/* ---------------------------------------------------------------- messages */
+
+export async function editMessage(messageId: ID, body: string): Promise<string> {
+  const editedAt = new Date().toISOString();
+  const { error } = await supabase
+    .from('messages')
+    .update({ body, edited_at: editedAt })
+    .eq('id', messageId);
+  if (error) throw error;
+  return editedAt;
+}
+
+export async function deleteMessage(messageId: ID): Promise<void> {
+  const { error } = await supabase.from('messages').delete().eq('id', messageId);
+  if (error) throw error;
+}
+
+export async function setMessagePinned(messageId: ID, pinned: boolean): Promise<void> {
+  const { error } = await supabase.from('messages').update({ pinned }).eq('id', messageId);
   if (error) throw error;
 }

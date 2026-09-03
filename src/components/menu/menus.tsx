@@ -23,6 +23,9 @@ import {
 } from '@phosphor-icons/react';
 import type { Dispatch } from 'react';
 
+import { deleteMessage, setMessagePinned } from '../../adapters/community';
+import { linkRepositoryTo } from '../../adapters/community-objects';
+import { banMember, kickMember, timeoutMember } from '../../adapters/shell';
 import type { PermissionView } from '../../hooks/usePermissions';
 import type { Action } from '../../state/appState';
 import type { ID, Member, Message, Repository, Space } from '../../types/domain';
@@ -47,6 +50,7 @@ export function messageMenu(
     onReply: () => void;
     onQuote: () => void;
     onAward: () => void;
+    onEdit: () => void;
     isOwn: boolean;
   },
 ): MenuSpec {
@@ -75,7 +79,21 @@ export function messageMenu(
         checked: message.pinned,
         disabled: !permissions.can('message.pin'),
         disabledReason: 'Pinning needs the Pin messages permission.',
-        onSelect: () => notWired(dispatch, message.pinned ? 'Message unpinned' : 'Message pinned'),
+        onSelect: () => {
+          const pinned = !message.pinned;
+          dispatch({ type: 'set-pinned', messageId: message.id, pinned });
+          void setMessagePinned(message.id, pinned).catch((error: unknown) => {
+            dispatch({ type: 'set-pinned', messageId: message.id, pinned: !pinned });
+            dispatch({
+              type: 'push-toast',
+              toast: {
+                title: 'Could not pin the message',
+                detail: error instanceof Error ? error.message : undefined,
+                tone: 'warning',
+              },
+            });
+          });
+        },
       },
       {
         id: 'solution',
@@ -106,7 +124,7 @@ export function messageMenu(
               id: 'edit',
               label: 'Edit message',
               icon: <PencilSimpleIcon />,
-              onSelect: () => notWired(dispatch, 'Editing is not wired up in this prototype'),
+              onSelect: helpers.onEdit,
             } as const,
           ]
         : []),
@@ -121,14 +139,28 @@ export function messageMenu(
             toast: { title: 'Report sent to the moderation team', tone: 'success' },
           }),
       },
-      ...(permissions.can('moderate.messages') && !helpers.isOwn
+      // Your own message, or anybody's if you moderate. RLS enforces the same
+      // pair, so a menu item that shows here is one that will actually work.
+      ...(helpers.isOwn || permissions.can('moderate.messages')
         ? [
             {
               id: 'delete',
               label: 'Delete message',
               icon: <ProhibitIcon />,
               danger: true,
-              onSelect: () => notWired(dispatch, 'Deletion is not wired up in this prototype'),
+              onSelect: () => {
+                dispatch({ type: 'delete-message', messageId: message.id });
+                void deleteMessage(message.id).catch((error: unknown) => {
+                  dispatch({
+                    type: 'push-toast',
+                    toast: {
+                      title: 'Could not delete the message',
+                      detail: error instanceof Error ? error.message : undefined,
+                      tone: 'warning',
+                    },
+                  });
+                });
+              },
             } as const,
           ]
         : []),
@@ -142,8 +174,35 @@ export function memberMenu(
   member: Member,
   dispatch: Dispatch<Action>,
   permissions: PermissionView,
-  helpers: { onMention: () => void; isSelf: boolean },
+  helpers: {
+    onMention: () => void;
+    isSelf: boolean;
+    serverId?: ID;
+    currentMemberId?: ID;
+    reload?: () => void;
+  },
 ): MenuSpec {
+  const moderate = (
+    title: string,
+    run: () => Promise<unknown>,
+  ) => () => {
+    void run()
+      .then(() => {
+        dispatch({ type: 'push-toast', toast: { title, tone: 'success' } });
+        helpers.reload?.();
+      })
+      .catch((error: unknown) => {
+        dispatch({
+          type: 'push-toast',
+          toast: {
+            title: 'That moderation action failed',
+            detail: error instanceof Error ? error.message : undefined,
+            tone: 'warning',
+          },
+        });
+      });
+  };
+
   return {
     title: member.displayName,
     items: [
@@ -159,7 +218,16 @@ export function memberMenu(
         icon: <ChatTeardropTextIcon />,
         disabled: helpers.isSelf,
         disabledReason: 'This is you.',
-        onSelect: () => notWired(dispatch, 'Direct messages are not wired up in this prototype'),
+        onSelect: () =>
+          dispatch({
+            type: 'push-toast',
+            toast: {
+              title: 'Direct messages are not built yet',
+              detail:
+                'Saibi has no private conversation model yet — every message belongs to a space. Mention them instead.',
+              tone: 'info',
+            },
+          }),
       },
       { id: 'mention', label: 'Mention in this space', icon: <AtIcon />, onSelect: helpers.onMention },
       {
@@ -175,7 +243,9 @@ export function memberMenu(
         icon: <MedalIcon />,
         onSelect: () => dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: member.id } }),
       },
-      ...(permissions.can('moderate.members') && !helpers.isSelf
+      // Each action is gated on its own permission rather than one blanket
+      // "moderator" flag, and RLS checks the same three separately.
+      ...(!helpers.isSelf && helpers.serverId
         ? ([
             { kind: 'separator', id: 'sep-2' },
             { kind: 'heading', id: 'mod', label: 'Moderation' },
@@ -183,14 +253,43 @@ export function memberMenu(
               id: 'timeout',
               label: 'Time out for one hour',
               icon: <ShieldIcon />,
-              onSelect: () => notWired(dispatch, `${member.displayName} would be timed out`),
+              disabled: !permissions.can('moderate.members'),
+              disabledReason: 'Timing out needs the Time members out permission.',
+              onSelect: moderate(
+                `${member.displayName} timed out for an hour`,
+                () =>
+                  timeoutMember(
+                    helpers.serverId as ID,
+                    member.id,
+                    new Date(Date.now() + 3_600_000),
+                  ),
+              ),
             },
             {
               id: 'kick',
               label: 'Remove from server',
               icon: <WarningIcon />,
               danger: true,
-              onSelect: () => notWired(dispatch, 'Moderation actions are not wired up in this prototype'),
+              disabled: !permissions.can('moderate.kick'),
+              disabledReason: 'Removing needs the Remove members permission.',
+              onSelect: moderate(`${member.displayName} removed`, () =>
+                kickMember(helpers.serverId as ID, member.id),
+              ),
+            },
+            {
+              id: 'ban',
+              label: 'Ban from server',
+              icon: <ProhibitIcon />,
+              danger: true,
+              disabled: !permissions.can('moderate.ban'),
+              disabledReason: 'Banning needs the Ban members permission.',
+              onSelect: moderate(`${member.displayName} banned`, () =>
+                banMember(
+                  helpers.serverId as ID,
+                  member.id,
+                  helpers.currentMemberId as ID,
+                ),
+              ),
             },
           ] as const)
         : []),
@@ -232,7 +331,11 @@ export function spaceMenu(
         icon: <PencilSimpleIcon />,
         disabled: !permissions.can('manage.spaces'),
         disabledReason: 'Editing a space needs the Manage spaces permission.',
-        onSelect: () => notWired(dispatch, 'Space editing is not wired up in this prototype'),
+        onSelect: () =>
+          dispatch({
+            type: 'set-overlay',
+            overlay: { kind: 'space-editor', spaceId: space.id, categoryId: null },
+          }),
       },
       {
         id: 'permissions',
@@ -249,10 +352,8 @@ export function spaceMenu(
         icon: <CalendarPlusIcon />,
         disabled: !permissions.can('events.propose'),
         disabledReason: 'Proposing an event needs the Propose events permission.',
-        onSelect: () => {
-          dispatch({ type: 'select-space', spaceId: 'sp-events' });
-          notWired(dispatch, 'Start a proposal from the events space');
-        },
+        onSelect: () =>
+          dispatch({ type: 'set-overlay', overlay: { kind: 'event-editor', eventId: null } }),
       },
     ],
   };
@@ -263,7 +364,7 @@ export function spaceMenu(
 export function repositoryMenu(
   repo: Repository,
   dispatch: Dispatch<Action>,
-  helpers: { spaceId?: ID; onViewIssues: () => void },
+  helpers: { spaceId?: ID; onViewIssues: () => void; onStartProject?: () => void },
 ): MenuSpec {
   return {
     title: `${repo.owner}/${repo.name}`,
@@ -284,18 +385,38 @@ export function repositoryMenu(
       },
       {
         id: 'link',
-        label: 'Link to a space',
+        label: 'Link to this space',
         icon: <LinkSimpleIcon />,
-        onSelect: () => notWired(dispatch, 'Repository linking is not wired up in this prototype'),
+        disabled: !helpers.spaceId,
+        disabledReason: 'Open a space first, then link the repository to it.',
+        onSelect: () => {
+          if (!helpers.spaceId) return;
+          void linkRepositoryTo(repo.id, 'space', helpers.spaceId)
+            .then(() =>
+              dispatch({
+                type: 'push-toast',
+                toast: { title: `${repo.name} linked to this space`, tone: 'success' },
+              }),
+            )
+            .catch((error: unknown) =>
+              dispatch({
+                type: 'push-toast',
+                toast: {
+                  title: 'Could not link the repository',
+                  detail: error instanceof Error ? error.message : undefined,
+                  tone: 'warning',
+                },
+              }),
+            );
+        },
       },
       {
         id: 'project',
         label: 'Start a project from this',
         icon: <KanbanIcon />,
-        onSelect: () => {
-          dispatch({ type: 'select-space', spaceId: 'sp-eval-harness' });
-          notWired(dispatch, 'Projects can be started from a repository');
-        },
+        onSelect: () => helpers.onStartProject?.(),
+        disabled: !helpers.onStartProject,
+        disabledReason: 'Projects are started from a project space.',
       },
       { kind: 'separator', id: 'sep-1' },
       {

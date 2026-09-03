@@ -178,3 +178,14 @@ export const themes: ServerTheme[] = [
 
 export const themeById = (id: string): ServerTheme =>
   themes.find((t) => t.id === id) ?? themes[0];
+
+
+/**
+ * Server-authored themes join the built-in library. The built-ins are kept at
+ * the front so a server can never remove the theme the app falls back to.
+ */
+export function replaceThemes(next: ServerTheme[]) {
+  const builtIn = themes.filter((theme) => theme.serverId === null);
+  const custom = next.filter((theme) => theme.serverId !== null);
+  themes.splice(0, themes.length, ...builtIn, ...custom);
+}

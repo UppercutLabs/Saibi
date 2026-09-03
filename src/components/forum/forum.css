@@ -505,3 +505,43 @@
 .md h2, .md h3, .md h4 { color: var(--text-primary); margin: var(--space-3) 0 0; }
 .md__code { padding: var(--space-4); overflow: auto; background: var(--code-bg); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--text-sm); }
 .md__gap { height: var(--space-3); }
+
+/* --------------------------------------------------------- answer composer */
+
+.thread__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-7);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.thread__answerinput {
+  font: inherit;
+  width: 100%;
+  resize: vertical;
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  line-height: 1.55;
+}
+
+.thread__answerinput:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.thread__answerinput:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.thread__composeractions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}

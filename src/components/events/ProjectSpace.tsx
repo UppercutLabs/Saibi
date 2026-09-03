@@ -16,8 +16,8 @@ import './events.css';
  * what is still open. No dashboard, no summary tiles.
  */
 export function ProjectSpace({ space }: { space: Space }) {
-  const { dispatch } = useStore();
-  const project = projectForSpace(space.id);
+  const { state, dispatch } = useStore();
+  const project = projectForSpace(state, space.id);
 
   if (!project) {
     return (

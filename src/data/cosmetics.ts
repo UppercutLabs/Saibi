@@ -207,3 +207,8 @@ export const cosmeticById = (id: string | null): Cosmetic | undefined =>
 /** Custom emoji available in the composer picker for a given server. */
 export const serverEmoji = (serverId: string): Cosmetic[] =>
   cosmetics.filter((c) => c.kind === 'emoji' && c.serverId === serverId);
+
+
+export function replaceCosmetics(next: Cosmetic[]) {
+  cosmetics.splice(0, cosmetics.length, ...next);
+}

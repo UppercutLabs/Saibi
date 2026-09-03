@@ -33,72 +33,83 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'identity',
     label: 'Authentication and identity',
     today: 'GitHub OAuth through Supabase Auth. The signed-in member is the profiles row for that user.',
-    replacement: 'Already live. Keep identity on auth.users / profiles.',
+    replacement: 'Live.',
   },
   {
     id: 'community',
-    label: 'Servers, spaces and membership',
-    today: 'Loaded from Supabase after login. Fixtures remain for tests when no session is hydrating.',
-    replacement: 'Already live, roles and role grants included. Joining a server from inside the app is the remaining gap.',
+    label: 'Servers, spaces, roles and membership',
+    today:
+      'Live. Creating a server, joining by invite code, leaving, space and category CRUD, roles with granular permissions, and per-space permission overrides all persist.',
+    replacement: 'Live.',
   },
   {
     id: 'messaging',
-    label: 'Message delivery and presence',
-    today: 'Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field.',
-    replacement: 'A presence channel, plus edit/delete/typing/read state on the same gateway.',
+    label: 'Messages, reactions, unread and presence',
+    today:
+      'Live. Send, edit, delete, pin and react all persist; new messages fan out over Realtime. Unread is derived from a per-member read receipt, and presence rides a Realtime presence channel.',
+    replacement: 'Live. Typing indicators are the remaining gap.',
+  },
+  {
+    id: 'support',
+    label: 'Questions, answers and the reputation loop',
+    today:
+      'Live. Asking, answering, marking helpful, accepting one or several solutions, splitting the pool and promoting into the knowledge base all persist. The split, the scores and the ledger move in a single database function so a refresh cannot land between them.',
+    replacement: 'Live.',
   },
   {
     id: 'agent',
     label: 'Support agent',
-    today: 'A canned suggested answer returned after a short simulated delay, always labelled and never self-accepting.',
-    replacement: 'A retrieval and inference service reading the approved knowledge base only.',
-  },
-  {
-    id: 'repositories',
-    label: 'Repository data',
-    today: 'Fixture repositories, issues, pull requests and file contents.',
-    replacement: 'The GitHub API behind a server-side cache, so tokens never reach the browser.',
-  },
-  {
-    id: 'live',
-    label: 'Audio and video rooms',
-    today: 'Room state, participants and mute flags are local. No media is captured or transmitted.',
-    replacement: 'A WebRTC SFU plus a signalling channel; room open and close remains a permissioned server call.',
-  },
-  {
-    id: 'reputation',
-    label: 'Reputation and role grants',
-    today: 'Awards mutate local state and append to an in-memory ledger. Threshold roles are derived on read.',
-    replacement: 'A server-authoritative ledger. Award and threshold evaluation must not be client-trusted.',
-  },
-  {
-    id: 'knowledge',
-    label: 'Knowledge base promotion',
-    today: 'Promotion appends an article locally. It is always an explicit moderator action, never automatic.',
-    replacement: 'A content service with revisions and an audit trail of who promoted what.',
+    today:
+      'Not built. Agent answers have a shape in the schema — they are flagged, carry a confidence, and can never be accepted as the solution — but nothing generates one.',
+    replacement:
+      'A retrieval and inference service reading the approved knowledge base only, answering when confident and routing the rest to people.',
   },
   {
     id: 'events',
     label: 'Events, chapters and approval',
-    today: 'RSVP and approval mutate local state.',
-    replacement: 'An events service with capacity handling, waitlist promotion and an approval queue.',
+    today:
+      'Live. Proposing, approving, declining and RSVPs persist. Capacity is enforced server-side, so a full event puts you on the waitlist and the longest waiter is promoted automatically when somebody drops out.',
+    replacement: 'Live. Recurrence is stored but nothing generates the next occurrence yet.',
+  },
+  {
+    id: 'repositories',
+    label: 'Repository data',
+    today:
+      'Half live. A repository is a real row that can be linked to a space, project or event. Issues, pull requests, commits and file contents are not fetched.',
+    replacement:
+      'The GitHub API behind a server-side cache, so tokens never reach the browser. The link model does not need to change for it.',
+  },
+  {
+    id: 'live',
+    label: 'Audio and video rooms',
+    today:
+      'Half live. Room state, who is in the room, mute and camera flags all persist and fan out. No audio or video is carried.',
+    replacement: 'A WebRTC SFU plus a signalling channel. Opening and closing a room stays a permissioned server call.',
   },
   {
     id: 'commerce',
     label: 'Cosmetic purchase and inventory',
-    today: 'Acquiring a cosmetic flips an `owned` flag. No money moves.',
-    replacement: 'A payment provider plus an entitlement service; entitlements are global to the member.',
+    today:
+      'Half live. Creating a server cosmetic, acquiring one and equipping it all persist, and entitlements are global to the member. No money moves.',
+    replacement: 'A payment provider plus an entitlement service.',
   },
   {
     id: 'uploads',
     label: 'File and image upload',
-    today: 'No file ever leaves the page. Attachment affordances render but do not transfer.',
-    replacement: 'Signed direct-to-storage uploads with server-side scanning before the attachment becomes visible.',
+    today:
+      'Live. Attachments go direct to Supabase Storage under the uploader\'s own prefix and the URL is appended to the message.',
+    replacement: 'Server-side scanning before an attachment becomes visible to anybody else.',
+  },
+  {
+    id: 'dm',
+    label: 'Direct messages',
+    today: 'Not built. Saibi has no private conversation model: every message belongs to a space.',
+    replacement: 'A conversation object that is not a space, with its own membership and read state.',
   },
   {
     id: 'search',
     label: 'Search',
-    today: 'Substring matching over the loaded fixtures.',
+    today: 'Substring matching over what the client has already loaded.',
     replacement: 'A search service indexing messages, questions, articles, repositories, events and people.',
   },
 ];

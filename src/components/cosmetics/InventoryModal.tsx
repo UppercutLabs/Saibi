@@ -206,7 +206,7 @@ function AcquireButton({ cosmetic }: { cosmetic: Cosmetic }) {
           type: 'push-toast',
           toast: {
             title: `${cosmetic.name} added to your inventory`,
-            detail: 'Payments are a mocked boundary. No money moved.',
+            detail: 'It is yours and saved to your profile. No money moved — payments do not exist yet.',
             tone: 'success',
           },
         });
@@ -388,7 +388,7 @@ function CosmeticStudio() {
               type: 'push-toast',
               toast: {
                 title: `${cosmetic.name} added to the ${serverById(state.activeServerId).name} collection`,
-                detail: 'Server cosmetics are distributed by the team. Publishing is a mocked boundary.',
+                detail: 'Saved to the server catalogue. Anybody in this server can now equip it.',
                 tone: 'success',
               },
             });

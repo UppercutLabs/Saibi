@@ -58,12 +58,8 @@ export function ForumSpace({ space }: { space: Space }) {
           icon={<PlusIcon size={15} weight="bold" />}
           onClick={() =>
             dispatch({
-              type: 'push-toast',
-              toast: {
-                title: 'Question drafted',
-                detail: 'Posting is a mocked boundary in this prototype.',
-                tone: 'info',
-              },
+              type: 'set-overlay',
+              overlay: { kind: 'ask-question', spaceId: space.id },
             })
           }
         >

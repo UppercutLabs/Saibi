@@ -1,5 +1,6 @@
 import { CompassIcon, PlusIcon } from '@phosphor-icons/react';
 
+import { leaveServer } from '../../adapters/shell';
 import { servers, spaces } from '../../data/servers';
 import { useTheme } from '../../hooks/useTheme';
 import { useStore } from '../../state/store';
@@ -12,7 +13,7 @@ import { useContextMenu } from '../menu/ContextMenu';
  * unread, a counted badge for direct mentions. No summary stands in for it.
  */
 export function ServerRail() {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
   const { handler } = useContextMenu();
   // The mark has a light and a dark cut; pick the one the active theme needs.
   const theme = useTheme();
@@ -91,11 +92,30 @@ export function ServerRail() {
                       id: 'leave',
                       label: 'Leave server',
                       danger: true,
-                      onSelect: () =>
-                        dispatch({
-                          type: 'push-toast',
-                          toast: { title: 'Leaving is disabled in the prototype', tone: 'info' },
-                        }),
+                      // The owner's membership is the server's anchor; RLS
+                      // refuses the delete, so the menu says so first.
+                      disabled: server.ownerId === state.currentMemberId,
+                      disabledReason: 'You own this server. Transfer it or delete it instead.',
+                      onSelect: () => {
+                        void leaveServer(server.id, state.currentMemberId)
+                          .then(() => {
+                            dispatch({
+                              type: 'push-toast',
+                              toast: { title: `Left ${server.name}`, tone: 'info' },
+                            });
+                            reload();
+                          })
+                          .catch((error: unknown) => {
+                            dispatch({
+                              type: 'push-toast',
+                              toast: {
+                                title: 'Could not leave',
+                                detail: error instanceof Error ? error.message : undefined,
+                                tone: 'warning',
+                              },
+                            });
+                          });
+                      },
                     },
                   ],
                 }))}
@@ -121,13 +141,33 @@ export function ServerRail() {
 
       <div className="rail__rule" role="presentation" />
 
-      <button type="button" className="rail__utility" aria-label="Add a server">
+      <button
+        type="button"
+        className="rail__utility"
+        aria-label="Add a server"
+        onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'add-server' } })}
+      >
         <PlusIcon size={18} />
         <span className="rail__tooltip" role="tooltip">
           Add a server
         </span>
       </button>
-      <button type="button" className="rail__utility" aria-label="Discover communities">
+      <button
+        type="button"
+        className="rail__utility"
+        aria-label="Discover communities"
+        onClick={() =>
+          dispatch({
+            type: 'push-toast',
+            toast: {
+              title: 'Discovery needs public servers',
+              detail:
+                'Servers are invite-only until an owner opts into a public directory. Join with a code for now.',
+              tone: 'info',
+            },
+          })
+        }
+      >
         <CompassIcon size={18} />
         <span className="rail__tooltip" role="tooltip">
           Discover communities

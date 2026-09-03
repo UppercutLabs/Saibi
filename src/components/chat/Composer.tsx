@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon } from '@phosphor-icons/react';
 
-import { uploadAdapter } from '../../adapters';
+import { MAX_ATTACHMENT_BYTES, attachmentPath, uploadPublicFile } from '../../adapters/assets';
 import { serverEmoji } from '../../data/cosmetics';
 import { useStore } from '../../state/store';
 import type { Space } from '../../types/domain';
@@ -20,7 +20,9 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
   const { state, dispatch } = useStore();
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const emoji = serverEmoji(state.activeServerId);
 
@@ -42,26 +44,66 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
     textarea.current?.focus();
   };
 
+  /**
+   * An attachment is uploaded to storage and its public URL appended to the
+   * draft, so it travels as part of the message rather than as a second kind of
+   * object the renderer would have to know about.
+   */
+  const attach = async (file: File) => {
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'That file is too large',
+          detail: 'Attachments are capped at 10MB.',
+          tone: 'warning',
+        },
+      });
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const url = await uploadPublicFile(
+        attachmentPath(state.currentMemberId, file),
+        file,
+      );
+      onChange(`${value}${value && !value.endsWith(' ') ? ' ' : ''}${url} `);
+      textarea.current?.focus();
+    } catch (error) {
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'Upload failed',
+          detail: error instanceof Error ? error.message : undefined,
+          tone: 'warning',
+        },
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="composer">
       <div className="composer__box">
         <IconButton
           label="Attach a file"
-          onClick={() =>
-            uploadAdapter.upload({ name: 'trace.json', size: 0 }).catch(() =>
-              dispatch({
-                type: 'push-toast',
-                toast: {
-                  title: 'File upload is a mocked boundary',
-                  detail: 'Nothing leaves the page in this prototype.',
-                  tone: 'info',
-                },
-              }),
-            )
-          }
+          disabled={uploading}
+          onClick={() => fileInput.current?.click()}
         >
           <PlusCircleIcon size={20} />
         </IconButton>
+        <input
+          ref={fileInput}
+          type="file"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void attach(file);
+          }}
+        />
 
         <textarea
           ref={textarea}

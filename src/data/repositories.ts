@@ -371,3 +371,8 @@ export function freezeSchemas(tools: readonly Tool[]): ReadonlyMap<string, ToolS
 
 export const repositoryById = (id: string): Repository | undefined =>
   repositories.find((r) => r.id === id);
+
+
+export function replaceRepositories(next: Repository[]) {
+  repositories.splice(0, repositories.length, ...next);
+}

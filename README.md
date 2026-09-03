@@ -6,8 +6,10 @@ than around conversations.
 Discord is organised around channels of talk. Saibi is organised around the reasons people stay:
 the questions they answered, the code they shipped, the local group they run, the role they were
 trusted with. This build is the first working shape of that idea. GitHub login, servers, spaces and chat
-messages are live against Supabase, as are roles, role grants and per-role permissions. Remaining
-product surfaces still sit behind typed adapters with in-memory implementations.
+messages are live against Supabase, as are roles and permissions, invites and joining, the support
+and reputation loop, events and chapters, projects, repositories, cosmetics, themes, live-room state,
+reactions, unread and presence. What remains genuinely unbuilt is listed under *What is not built*
+below.
 
 The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
 agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
@@ -72,6 +74,19 @@ sixty-point pool, pays Hana a separate bonus for correcting the agent, and pushe
 750 threshold, which grants him the Trusted Helper role in front of you. Then promote the accepted
 answer into the knowledge base: it is a separate, explicit moderator action and never automatic.
 
+**Getting a second person in.** The `+` at the bottom of the server rail creates a server or joins
+one by code. Server settings → Invites issues a code with an expiry and a use count, and can revoke
+it. A new arrival lands with the server's default role, which is what decides whether they can post
+at all — so it is worth looking at the Roles tab before sending one.
+
+**The support loop.** Open a forum space and press **Ask a question**. Set the reputation pool you
+are putting up. Anybody can answer; the asker or a moderator marks what fixed it, ticking several
+answers if several people helped, and the steppers divide the pool between them. Confirming moves
+the scores, writes the ledger and can push somebody over a role threshold in front of you. Promoting
+an answer into the knowledge base is a separate, explicit moderator action and never automatic. The
+split, the scores and the ledger all move inside one database function, so a refresh cannot land
+between them and leave a question solved with nobody paid.
+
 **Roles.** Server settings → Roles is a working editor, not a display. Create a role, drag its rank
 with the arrows (order *is* the hierarchy), pick a colour and one of seven name styles — flat and a
 two-stop gradient, plus five animated treatments: iridescent, chrome, foil stamp, prism and
@@ -102,6 +117,31 @@ links and on images, and holding <kbd>Shift</kbd> falls back to the native menu 
 
 Press <kbd>⌘K</kbd> to search, <kbd>⌘/</kbd> for the keyboard reference, <kbd>⌘\\</kbd> to toggle the
 contextual panel.
+
+## What is not built
+
+Everything else in the interface writes to Supabase. These four need infrastructure the browser
+deliberately does not have, and the interface says so rather than pretending:
+
+- **The support agent.** Agent answers have a shape in the schema — flagged, carrying a confidence,
+  and never acceptable as the solution — but nothing generates one. That needs a retrieval and
+  inference service reading the approved knowledge base only.
+- **Audio and video media.** Rooms, who is in them, and the mute and camera flags are all live and
+  fan out over Realtime. Carrying the actual media needs a WebRTC SFU.
+- **GitHub sync.** A repository is a real row that links to spaces, projects and events. Issues,
+  pull requests and file contents need a server-side token exchange.
+- **Payments.** Creating, acquiring and equipping a cosmetic all persist, and entitlements are global
+  to the member. No money moves.
+
+Direct messages are also absent, but that is a product decision rather than a missing service: Saibi
+has no private conversation model, and every message belongs to a space.
+
+## Database
+
+The schema lives in `supabase/migrations`, applied in filename order. The permission model is
+enforced there as well as in the client: `has_server_permission()` resolves a member's permissions
+the same way `src/state/permissions.ts` does, and every policy is written against it, so a control
+the interface hides is also one the database refuses.
 
 ## Component structure
 

@@ -1,9 +1,18 @@
+import { useState } from 'react';
+
 import { MOCK_BOUNDARIES } from '../../adapters';
 import { spaceById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import { rolesForServer } from '../../state/selectors';
-import { ALL_PERMISSIONS, PERMISSION_LABELS, type ID } from '../../types/domain';
+import {
+  ALL_PERMISSIONS,
+  PERMISSION_LABELS,
+  type ID,
+  type PermissionKey,
+  type PermissionOverride,
+} from '../../types/domain';
+import { setSpaceOverrides } from '../../adapters/shell';
 import { Chip, Modal } from '../ui/primitives';
 import './settings.css';
 
@@ -146,19 +155,61 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
  * so rather than presenting a flat list that hides where a value came from.
  */
 export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClose: () => void }) {
-  const { state } = useStore();
+  const { state, dispatch, reload } = useStore();
   const space = spaceById(spaceId);
   const permissions = usePermissions(spaceId);
   const roles = rolesForServer(state.activeServerId);
+  const [saving, setSaving] = useState(false);
 
   if (!space) return null;
+
+  const mayEdit = permissions.can('manage.spaces');
+
+  /**
+   * An override cycles inherit → allow → deny → inherit. Three states in one
+   * control, because that is exactly the model: a space either says nothing
+   * about a permission, or it says one specific thing.
+   */
+  const cycle = (permission: PermissionKey, roleId: ID | null) => {
+    const current = space.permissionOverrides.find(
+      (o) => o.permission === permission && o.roleId === roleId,
+    );
+    const rest = space.permissionOverrides.filter(
+      (o) => !(o.permission === permission && o.roleId === roleId),
+    );
+    const next: PermissionOverride[] =
+      current === undefined
+        ? [...rest, { permission, roleId, effect: 'allow' }]
+        : current.effect === 'allow'
+          ? [...rest, { permission, roleId, effect: 'deny' }]
+          : rest;
+
+    setSaving(true);
+    void setSpaceOverrides(space.id, next)
+      .then(() => reload())
+      .catch((error: unknown) => {
+        dispatch({
+          type: 'push-toast',
+          toast: {
+            title: 'Could not save the override',
+            detail: error instanceof Error ? error.message : undefined,
+            tone: 'warning',
+          },
+        });
+      })
+      .finally(() => setSaving(false));
+  };
+
+  const effectFor = (permission: PermissionKey, roleId: ID | null) =>
+    space.permissionOverrides.find((o) => o.permission === permission && o.roleId === roleId)
+      ?.effect ?? 'inherit';
 
   return (
     <Modal
       title={`Permissions in ${space.name}`}
       description="Permissions inherit from the server. A space overrides only what it needs to, and everything else follows the server."
       onClose={onClose}
-      width={760}
+      width={860}
     >
       <table className="permtable">
         <thead>
@@ -207,6 +258,57 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
           You are previewing a role, so this table shows what that role would see rather than your
           own permissions.
         </p>
+      )}
+
+      {mayEdit && (
+        <section className="overrides">
+          <h3>Override for this space</h3>
+          <p className="settings__hint">
+            Click a cell to cycle it: inherited, allowed, denied. @everyone applies first and a
+            higher role wins, so denying everyone and re-allowing one role is how a read-only space
+            is built.
+          </p>
+
+          <div className="overrides__scroll">
+            <table className="permtable overrides__table" aria-busy={saving}>
+              <thead>
+                <tr>
+                  <th>Permission</th>
+                  <th>@everyone</th>
+                  {roles.map((role) => (
+                    <th key={role.id}>{role.name}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ALL_PERMISSIONS.map((permission) => (
+                  <tr key={permission}>
+                    <td>{PERMISSION_LABELS[permission]}</td>
+                    {[null, ...roles.map((role) => role.id)].map((roleId) => {
+                      const effect = effectFor(permission, roleId);
+                      return (
+                        <td key={roleId ?? 'everyone'}>
+                          <button
+                            type="button"
+                            className="overrides__cell"
+                            data-effect={effect}
+                            disabled={saving}
+                            aria-label={`${PERMISSION_LABELS[permission]} for ${
+                              roleId ? (roles.find((r) => r.id === roleId)?.name ?? 'role') : 'everyone'
+                            }: ${effect}`}
+                            onClick={() => cycle(permission, roleId)}
+                          >
+                            {effect === 'allow' ? '✓' : effect === 'deny' ? '✕' : '–'}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </Modal>
   );

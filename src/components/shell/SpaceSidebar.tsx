@@ -143,8 +143,8 @@ export function SpaceSidebar() {
                   className="sidebar__category-add"
                   onClick={() =>
                     dispatch({
-                      type: 'push-toast',
-                      toast: { title: 'Space creation is not wired up in this prototype', tone: 'info' },
+                      type: 'set-overlay',
+                      overlay: { kind: 'space-editor', spaceId: null, categoryId: category.id },
                     })
                   }
                 >

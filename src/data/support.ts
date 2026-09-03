@@ -301,3 +301,9 @@ export const knowledgeArticles: KnowledgeArticle[] = [
     promotedAt: '2026-08-15T11:10:00Z',
   },
 ];
+
+
+export function replaceSupport(nextQuestions: SupportQuestion[], nextArticles: KnowledgeArticle[]) {
+  supportQuestions.splice(0, supportQuestions.length, ...nextQuestions);
+  knowledgeArticles.splice(0, knowledgeArticles.length, ...nextArticles);
+}

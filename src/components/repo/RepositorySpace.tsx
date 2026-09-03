@@ -56,7 +56,7 @@ export function RepositorySpace({ space }: { space: Space }) {
       type: 'push-toast',
       toast: {
         title: 'Draft issue created',
-        detail: `From ${attachment.filename}. Issue creation is a mocked boundary.`,
+        detail: `From ${attachment.filename}. Writing to GitHub needs a server-side token exchange, which the browser deliberately does not have.`,
         tone: 'info',
       },
     });

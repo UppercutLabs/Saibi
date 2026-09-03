@@ -17,6 +17,8 @@ export interface Award {
   amount: number;
   reason: ReputationReason;
   detail: string;
+  /** the answer the award is for, which the accept RPC keys on */
+  answerId?: ID;
 }
 
 /**
@@ -47,6 +49,7 @@ export function splitReputation(
 
   const awards: Award[] = raw.map(({ answer, exact }) => ({
     memberId: answer.authorId as ID,
+    answerId: answer.id,
     amount: Math.floor(exact),
     reason: (shared ? 'solution-split' : 'solution-accepted') as ReputationReason,
     detail: shared

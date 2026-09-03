@@ -19,7 +19,15 @@ const weekdayTime = new Intl.DateTimeFormat('en-GB', {
  * The prototype has a fixed "now" so the fixtures always read as today. A real
  * client would use the wall clock.
  */
+/**
+ * "Now" used to be frozen so the fixtures always read the same way. Against
+ * live data that made every timestamp wrong — a message sent a minute ago
+ * rendered as months old — so it is the real clock, read per call.
+ */
+/** Retained only so date-formatting tests have a fixed reference point. */
 export const NOW = new Date('2026-09-03T12:00:00Z');
+
+const now = () => new Date();
 
 export const formatTime = (iso: string) => time.format(new Date(iso));
 
@@ -30,12 +38,12 @@ export function formatDayDivider(iso: string): string {
   const days = daysBetween(date, NOW);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  return date.getFullYear() === NOW.getFullYear() ? dayMonth.format(date) : dayMonthYear.format(date);
+  return date.getFullYear() === now().getFullYear() ? dayMonth.format(date) : dayMonthYear.format(date);
 }
 
 export function formatRelative(iso: string): string {
   const then = new Date(iso).getTime();
-  const diff = NOW.getTime() - then;
+  const diff = now().getTime() - then;
   const minutes = Math.round(diff / 60000);
 
   if (minutes < 1) return 'just now';
@@ -50,7 +58,7 @@ export function formatRelative(iso: string): string {
 }
 
 export function formatCountdown(iso: string): string {
-  const diff = new Date(iso).getTime() - NOW.getTime();
+  const diff = new Date(iso).getTime() - now().getTime();
   if (diff < 0) return 'Happening now';
   const hours = Math.round(diff / 3600000);
   if (hours < 24) return `In ${hours} hours`;
@@ -78,3 +86,22 @@ export const formatDuration = (minutes: number): string => {
   const hours = minutes / 60;
   return hours === 1 ? '1 hour' : `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hours`;
 };
+
+
+/**
+ * The other direction: how long until something happens. Used by invite
+ * expiries, where a negative result means it has already lapsed.
+ */
+export function relativeTime(iso: string): string {
+  const target = new Date(iso).getTime();
+  const diff = target - now().getTime();
+  if (diff <= 0) return 'already';
+
+  const minutes = Math.round(diff / 60000);
+  if (minutes < 60) return `in ${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `in ${hours}h`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `in ${days}d`;
+  return `in ${Math.round(days / 30)}mo`;
+}

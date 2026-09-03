@@ -454,3 +454,37 @@
   font-family: var(--font-mono);
   color: var(--text-muted);
 }
+
+/* ----------------------------------------------------------- editing a message */
+
+.msg__edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.msg__editinput {
+  font: inherit;
+  width: 100%;
+  resize: vertical;
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  line-height: 1.5;
+}
+
+.msg__edithint {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.msg__edithint kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 0 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+}

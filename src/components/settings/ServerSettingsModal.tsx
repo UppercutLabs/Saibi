@@ -11,10 +11,11 @@ import { rolesForServer } from '../../state/selectors';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, Modal, Tabs } from '../ui/primitives';
 import { BrandEditor } from './BrandEditor';
+import { InvitesPanel } from './InvitesPanel';
 import { RolesPanel } from './RolesPanel';
 import './settings.css';
 
-type Tab = 'overview' | 'themes' | 'roles' | 'cosmetics';
+type Tab = 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics';
 
 export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const { state, dispatch } = useStore();
@@ -37,6 +38,7 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
           { id: 'overview', label: 'Overview' },
           { id: 'themes', label: 'Themes', count: server.themeIds.length },
           { id: 'roles', label: 'Roles', count: rolesForServer(server.id).length },
+          { id: 'invites', label: 'Invites' },
           { id: 'cosmetics', label: 'Cosmetics' },
         ]}
       />
@@ -90,6 +92,8 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
         {active === 'themes' && <ThemePicker />}
 
         {active === 'roles' && <RolesPanel />}
+
+        {active === 'invites' && <InvitesPanel />}
 
         {active === 'cosmetics' && (
           <div>

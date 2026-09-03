@@ -19,6 +19,19 @@ export function assetPath(kind: 'server-icon' | 'server-banner' | 'avatar', id: 
   return `servers/${id}/banner.${ext}`;
 }
 
+/**
+ * Attachments live under the uploader's own avatar prefix, which is the one
+ * path the storage policy already lets them write to. A timestamped name keeps
+ * two files of the same name from overwriting each other.
+ */
+export function attachmentPath(memberId: string, file: File): string {
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-60);
+  return `avatars/${memberId}/attachments/${Date.now()}-${safe}`;
+}
+
+/** What the bucket will accept. Anything larger is refused before the upload. */
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
 function extensionFor(file: File): string {
   const fromName = file.name.split('.').pop()?.toLowerCase();
   if (fromName && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(fromName)) {

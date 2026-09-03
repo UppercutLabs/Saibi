@@ -189,8 +189,9 @@ export function LiveSpace({ space }: { space: Space }) {
                 dispatch({
                   type: 'push-toast',
                   toast: {
-                    title: 'Screen sharing is a mocked boundary',
-                    detail: 'No media is captured in this prototype.',
+                    title: 'Screen sharing needs a media service',
+                    detail:
+                      'Rooms, membership and who is in them are live. Carrying actual audio and video needs a WebRTC provider Saibi does not have yet.',
                     tone: 'info',
                   },
                 })

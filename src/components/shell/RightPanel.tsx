@@ -252,7 +252,8 @@ function RepositoryPanel({ space }: { space: Space }) {
 /* ------------------------------------------------------------------ project */
 
 function ProjectPanel({ space }: { space: Space }) {
-  const project = projectForSpace(space.id);
+  const { state } = useStore();
+  const project = projectForSpace(state, space.id);
   if (!project) return null;
   const done = project.milestones.filter((m) => m.done).length;
 
@@ -464,7 +465,8 @@ function LivePanel({ space }: { space: Space }) {
           </div>
         </dl>
         <p className="panel__note">
-          No audio or video is captured. Calling is a mocked boundary in this prototype.
+          Opening, closing and who is in the room are live. No audio or video is carried — that
+          needs a media service.
         </p>
       </div>
     </>

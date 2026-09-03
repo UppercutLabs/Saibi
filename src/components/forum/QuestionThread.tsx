@@ -10,6 +10,7 @@ import {
   WarningDiamondIcon,
 } from '@phosphor-icons/react';
 
+import { acceptSolutions, postAnswer, promoteAnswer, setHelpful } from '../../adapters/support';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { useMemberStanding, usePermissions } from '../../hooks/usePermissions';
@@ -49,7 +50,7 @@ export function QuestionThread({
   question: SupportQuestion;
   onBack: () => void;
 }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
   const permissions = usePermissions();
   const server = serverById(state.activeServerId);
 
@@ -85,6 +86,26 @@ export function QuestionThread({
     });
 
     dispatch({ type: 'accept-solutions', questionId: question.id, answerIds: selected, awards });
+
+    // The split, the scores and the ledger move together server-side; the local
+    // dispatch above is only so the thread does not sit still while it lands.
+    void acceptSolutions(
+      question.id,
+      splitReputation(question, selected, weights)
+        .filter((award): award is Award & { answerId: ID } => Boolean(award.answerId))
+        .map((award) => ({ answerId: award.answerId, amount: award.amount })),
+    )
+      .then(reload)
+      .catch((error: unknown) => {
+        dispatch({
+          type: 'push-toast',
+          toast: {
+            title: 'The split did not save',
+            detail: error instanceof Error ? error.message : undefined,
+            tone: 'warning',
+          },
+        });
+      });
 
     // A member can appear twice in `awards` (a share of the pool plus the agent
     // correction bonus). The summary reports one total per person.
@@ -252,7 +273,96 @@ export function QuestionThread({
           </div>
         </div>
       )}
+
+      <AnswerComposer question={question} />
     </div>
+  );
+}
+
+/**
+ * Answering.
+ *
+ * The thread rendered answers but had no way to write one, which left the whole
+ * loop unreachable: no answer meant nothing to accept, nothing to split and
+ * nothing to promote.
+ */
+function AnswerComposer({ question }: { question: SupportQuestion }) {
+  const { state, dispatch, reload } = useStore();
+  const permissions = usePermissions();
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const maySend = permissions.can('message.send');
+  const solved = question.status === 'solved';
+
+  const submit = async () => {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    try {
+      await postAnswer({
+        questionId: question.id,
+        authorId: state.currentMemberId,
+        body: trimmed,
+      });
+      setBody('');
+      reload();
+    } catch (error) {
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'Could not post your answer',
+          detail: error instanceof Error ? error.message : undefined,
+          tone: 'warning',
+        },
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      className="thread__composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <label className="field">
+        <span className="field__label">
+          {solved ? 'Add another answer' : 'Answer this question'}
+        </span>
+        <textarea
+          className="thread__answerinput"
+          rows={4}
+          value={body}
+          disabled={!maySend || busy}
+          placeholder={
+            maySend
+              ? 'What fixed it, and why. Code goes in backticks.'
+              : 'Answering needs the Send messages permission.'
+          }
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+        />
+      </label>
+      <div className="thread__composeractions">
+        <span className="field__hint">
+          {solved
+            ? 'Already solved, but a better answer can still be accepted and share the pool.'
+            : `Accepted answers share this question's ${question.reputationPool}-point pool.`}
+        </span>
+        <Button type="submit" variant="primary" loading={busy} disabled={!body.trim() || !maySend}>
+          Post answer
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -275,7 +385,7 @@ function AnswerCard({
   onWeight: (delta: number) => void;
   showWeights: boolean;
 }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
   const permissions = usePermissions();
   const server = serverById(state.activeServerId);
   const author = answer.authorId ? memberById(answer.authorId) : null;
@@ -386,9 +496,13 @@ function AnswerCard({
           className="answer__helpful"
           data-on={helpful || undefined}
           aria-pressed={helpful}
-          onClick={() =>
-            dispatch({ type: 'toggle-helpful', questionId: question.id, answerId: answer.id })
-          }
+          onClick={() => {
+            dispatch({ type: 'toggle-helpful', questionId: question.id, answerId: answer.id });
+            void setHelpful(answer.id, state.currentMemberId, !helpful).catch(() => {
+              // Helpful is a soft signal; a failed write is not worth a modal.
+              dispatch({ type: 'toggle-helpful', questionId: question.id, answerId: answer.id });
+            });
+          }}
         >
           <HandsClappingIcon size={14} weight={helpful ? 'fill' : 'regular'} />
           Helpful
@@ -409,15 +523,38 @@ function AnswerCard({
                   : 'Promoting needs the Promote to knowledge base permission.'
             }
             onClick={() => {
-              dispatch({ type: 'promote-article', questionId: question.id, answerId: answer.id });
-              dispatch({
-                type: 'push-toast',
-                toast: {
-                  title: 'Added to the knowledge base',
-                  detail: `${author.displayName} received 40 ${server.terminology.reputation}. The agent may now cite this answer.`,
-                  tone: 'success',
-                },
-              });
+              void promoteAnswer({
+                answerId: answer.id,
+                title: question.title,
+                summary: answer.body.slice(0, 180),
+                body: answer.body,
+              })
+                .then(() => {
+                  dispatch({
+                    type: 'promote-article',
+                    questionId: question.id,
+                    answerId: answer.id,
+                  });
+                  dispatch({
+                    type: 'push-toast',
+                    toast: {
+                      title: 'Added to the knowledge base',
+                      detail: `${author.displayName} received 40 ${server.terminology.reputation}. The agent may now cite this answer.`,
+                      tone: 'success',
+                    },
+                  });
+                  reload();
+                })
+                .catch((error: unknown) => {
+                  dispatch({
+                    type: 'push-toast',
+                    toast: {
+                      title: 'Could not promote the answer',
+                      detail: error instanceof Error ? error.message : undefined,
+                      tone: 'warning',
+                    },
+                  });
+                });
             }}
           >
             {alreadyPromoted ? 'In the knowledge base' : 'Add to the knowledge base'}

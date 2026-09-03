@@ -25,3 +25,7 @@ dist-ssr
 
 # Supabase CLI scratch
 supabase/.temp
+
+# Source assets, not shipped
+Assets/RepAnimation
+Assets/RepAnimation.gif

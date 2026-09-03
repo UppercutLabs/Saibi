@@ -5,7 +5,7 @@ import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { effectiveRoleIds, hoistedRole } from '../../state/permissions';
 import { useStore } from '../../state/store';
-import { membershipOf, reputationOf, rolesForServer } from '../../state/selectors';
+import { membershipOf, presenceOf, reputationOf, rolesForServer } from '../../state/selectors';
 import type { ID, Member, Role } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import { memberMenu } from '../menu/menus';
@@ -30,7 +30,7 @@ interface Group {
  * systems stay visibly separate.
  */
 export function MemberList({ onMention }: { onMention: (member: Member) => void }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
   const { handler } = useContextMenu();
   const permissions = usePermissions();
   const [popover, setPopover] = useState<{ memberId: ID; anchor: DOMRect } | null>(null);
@@ -42,8 +42,8 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
     const serverMembers = allMembers.filter((m) => membershipOf(m.id, server.id));
     const byKey = new Map<string, Group>();
 
-    const online = serverMembers.filter((m) => m.presence !== 'offline');
-    const offline = serverMembers.filter((m) => m.presence === 'offline');
+    const online = serverMembers.filter((m) => presenceOf(state, m.id) !== 'offline');
+    const offline = serverMembers.filter((m) => presenceOf(state, m.id) === 'offline');
 
     for (const member of online) {
       const membership = membershipOf(member.id, server.id);
@@ -102,7 +102,7 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                   <button
                     type="button"
                     className="memberrow"
-                    data-offline={member.presence === 'offline' || undefined}
+                    data-offline={presenceOf(state, member.id) === 'offline' || undefined}
                     style={roleStyleVars(
                       highest?.color ?? 'var(--text-secondary)',
                       highest?.colorSecondary,
@@ -118,10 +118,13 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                       memberMenu(member, dispatch, permissions, {
                         onMention: () => onMention(member),
                         isSelf: member.id === state.currentMemberId,
+                        serverId: state.activeServerId,
+                        currentMemberId: state.currentMemberId,
+                        reload,
                       }),
                     )}
                   >
-                    <Avatar member={member} size={30} />
+                    <Avatar member={member} size={30} presence={presenceOf(state, member.id)} />
                     <span className="memberrow__text">
                       <RoleName
                         className="memberrow__name"
