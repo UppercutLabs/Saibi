@@ -44,7 +44,23 @@ export async function updateServer(
   if (error) throw error;
 }
 
-/** Leaving is a membership delete; RLS allows it only for your own row. */
+/**
+ * Closing a server for good.
+ *
+ * The name is passed back and checked in the database rather than only in the
+ * dialog, so the confirmation is part of the operation instead of a step the
+ * interface happens to put in front of it. Everything the community holds
+ * cascades off this row.
+ */
+export async function deleteServer(serverId: ID, confirmName: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_server', {
+    p_server: serverId,
+    p_confirm: confirmName,
+  });
+  if (error) throw error;
+}
+
+/** Leaving is a membership delete; RLS allows it only for your own row, and never the owner's. */
 export async function leaveServer(serverId: ID, memberId: ID): Promise<void> {
   const { error } = await supabase
     .from('memberships')

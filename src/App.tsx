@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 
 import { useAuth } from './auth/AuthContext';
-import { spaceById } from './data/servers';
+import { servers, spaceById } from './data/servers';
 import { useTheme } from './hooks/useTheme';
 import { useStore } from './state/store';
 import { activeConversation, activeSpaceId, canViewSpace, visibleSpaces } from './state/selectors';
@@ -35,7 +35,7 @@ import { ServerRail } from './components/shell/ServerRail';
 import { SpaceHeader } from './components/shell/SpaceHeader';
 import { SpaceSidebar } from './components/shell/SpaceSidebar';
 import { Toasts } from './components/shell/Toasts';
-import { EmptyState } from './components/ui/primitives';
+import { Button, EmptyState } from './components/ui/primitives';
 import './components/shell/shell.css';
 
 export function App() {
@@ -109,13 +109,31 @@ function Shell() {
   const conversation = activeConversation(state);
   const direct = state.scope === 'direct';
 
+  // Reachable two ways: a fresh account that has not been invited anywhere, and
+  // an owner who has just closed their last server. Neither has a server to
+  // render a sidebar for, and `serverById` has nothing to fall back to.
+  const homeless = !direct && servers.length === 0;
+
   return (
     <div className="shell">
       <ServerRail />
-      {direct ? <DirectSidebar /> : <SpaceSidebar />}
+      {direct ? <DirectSidebar /> : homeless ? null : <SpaceSidebar />}
 
       <main className="shell__main" id="main">
-        {direct ? (
+        {homeless ? (
+          <EmptyState
+            title="No communities yet"
+            body="Create one of your own, or open an invite somebody has sent you. Your profile, and any stamps in your passport, come with you either way."
+            action={
+              <Button
+                variant="primary"
+                onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'add-server' } })}
+              >
+                Add a server
+              </Button>
+            }
+          />
+        ) : direct ? (
           conversation ? (
             <>
               <ConversationHeader conversation={conversation} />

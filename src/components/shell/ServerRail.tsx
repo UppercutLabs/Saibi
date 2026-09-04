@@ -120,10 +120,12 @@ export function ServerRail() {
                       id: 'leave',
                       label: 'Leave server',
                       danger: true,
-                      // The owner's membership is the server's anchor; RLS
-                      // refuses the delete, so the menu says so first.
+                      // The owner's membership is the server's anchor and the
+                      // policy refuses to delete it, so the menu says so first
+                      // rather than letting the click fail.
                       disabled: server.ownerId === state.currentMemberId,
-                      disabledReason: 'You own this server. Transfer it or delete it instead.',
+                      disabledReason:
+                        'You own this server. Close it in server settings instead.',
                       onSelect: () => {
                         void leaveServer(server.id, state.currentMemberId)
                           .then(() => {

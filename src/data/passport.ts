@@ -13,6 +13,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-run-club',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     eventId: 'evt-run-club',
     name: 'Hermes Run Club',
     place: 'Victoria Park, London',
@@ -26,6 +27,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-builder-night',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     eventId: 'evt-builder-night',
     name: 'AI Builder Night',
     place: 'Kreuzberg, Berlin',
@@ -39,6 +41,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-breakfast',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     eventId: 'evt-breakfast',
     name: 'Developer Breakfast',
     place: 'Arnold Circus, London',
@@ -52,6 +55,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-coworking',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     eventId: 'evt-coworking',
     name: 'Thursday Coworking',
     place: 'Spitalfields, London',
@@ -65,6 +69,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-release-talk',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     eventId: 'evt-release-talk',
     name: 'Release Walkthrough 0.9',
     place: 'Main Stage',
@@ -81,6 +86,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-hermes-summit',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     name: 'Hermes Summit 2026',
     place: 'Lisbon',
     glyph: 'HS26',
@@ -93,6 +99,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-hermes-dayone',
     serverId: 'srv-hermes',
+    issuer: 'Hermes Labs',
     name: 'Hermes Day One',
     place: 'Shoreditch, London',
     glyph: 'I',
@@ -105,6 +112,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-halyard-founders',
     serverId: 'srv-halyard',
+    issuer: 'Halyard',
     name: 'Halyard Founders Night',
     place: 'San Francisco',
     glyph: 'SF',
@@ -117,6 +125,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-tessel-typecrawl',
     serverId: 'srv-tessel',
+    issuer: 'Tessel Type',
     name: 'Tessel Type Crawl',
     place: 'Amsterdam',
     glyph: 'AB',
@@ -129,6 +138,7 @@ export const stamps: Stamp[] = [
   {
     id: 'stp-bramble-harvest',
     serverId: 'srv-bramble',
+    issuer: 'Bramble',
     name: 'Bramble Harvest Hack',
     place: 'Porto',
     glyph: '',

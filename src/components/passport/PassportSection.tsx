@@ -6,12 +6,13 @@ import { PassportWord, Stamp } from './Stamp';
 import './passport.css';
 
 function provenance(stamp: StampModel, awardedAt: string): string {
-  const server = serverById(stamp.serverId);
+  // The server may be gone; the name it had when the stamp was cut is not.
+  const server = stamp.serverId ? serverById(stamp.serverId) : undefined;
   const when = new Date(awardedAt).toLocaleDateString('en-GB', {
     month: 'long',
     year: 'numeric',
   });
-  return `${server?.name ?? 'Saibi'} · ${when}`;
+  return `${server?.name || stamp.issuer || 'Saibi'} · ${when}`;
 }
 
 /**

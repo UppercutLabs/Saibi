@@ -13,7 +13,8 @@ import type { ID, PassportEntry, Stamp, StampMark, StampShape } from '../types/d
 
 interface StampRow {
   id: string;
-  server_id: string;
+  server_id: string | null;
+  issuer?: string | null;
   event_id: string | null;
   name: string;
   place: string;
@@ -39,7 +40,8 @@ const MARKS: StampMark[] = ['run-club', 'build-night', 'breakfast', 'coworking',
 export function mapStamp(row: StampRow): Stamp {
   return {
     id: row.id,
-    serverId: row.server_id,
+    serverId: row.server_id ?? '',
+    issuer: row.issuer ?? '',
     eventId: row.event_id ?? undefined,
     name: row.name,
     place: row.place,

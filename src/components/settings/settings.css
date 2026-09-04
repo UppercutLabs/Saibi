@@ -609,3 +609,35 @@
 .agentpanel__avatar:disabled .agentpanel__avataredit {
   display: none;
 }
+
+/* ------------------------------------------------------------ danger zone */
+
+/* Set apart rather than styled loud: the border is the warning, and the
+   confirmation below it is what actually slows the decision down. */
+.danger {
+  grid-column: 1 / -1;
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--danger) 6%, transparent);
+}
+
+.danger__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--danger);
+}
+
+.danger__confirm {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  max-width: 420px;
+}
+
+.danger__actions {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}

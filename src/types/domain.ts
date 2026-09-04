@@ -827,7 +827,14 @@ export type StampMark = CommunityEvent['blueprint'] | 'seal';
 
 export interface Stamp {
   id: ID;
+  /** the community that issued it; empty once that community has closed */
   serverId: ID;
+  /**
+   * The issuing community's name, copied onto the stamp when it is cut. A
+   * passport outlives the servers in it: closing a community must not reach
+   * into other people's profiles and delete the evenings they turned up to.
+   */
+  issuer: string;
   /** the event this was issued for; absent for a stamp cut by hand */
   eventId?: ID;
   name: string;

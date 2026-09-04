@@ -11,6 +11,7 @@ import { rolesForServer } from '../../state/selectors';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, Modal, Tabs } from '../ui/primitives';
 import { AgentPanel } from './AgentPanel';
+import { CloseServer } from './CloseServer';
 import { BrandEditor } from './BrandEditor';
 import { InvitesPanel } from './InvitesPanel';
 import { RolesPanel } from './RolesPanel';
@@ -87,7 +88,13 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
                 <Avatar member={memberById(server.ownerId)} size={32} />
                 <span>{memberById(server.ownerId).displayName}</span>
               </div>
+              <p className="settings__hint">
+                The owner cannot leave their own server — there would be nobody left to answer for
+                it. Closing it is the way out.
+              </p>
             </section>
+
+            <CloseServer server={server} />
           </div>
         )}
 
