@@ -12,13 +12,15 @@
  */
 
 import { supabase } from '../lib/supabase';
-import type { AgentConfidence, ID, ServerAgent, SupportAnswer } from '../types/domain';
+import type { AgentConfidence, ID, Message, ServerAgent, SupportAnswer } from '../types/domain';
+import { mapMessage, type MessageRow } from './communityMap';
 import { mapAnswer, type AnswerRow } from './support';
 
 export interface ServerAgentRow {
   server_id: string;
   enabled: boolean;
   name: string;
+  handle?: string | null;
   persona: string;
   answer_mode: string;
   confidence_floor: string;
@@ -31,6 +33,7 @@ export function mapServerAgent(row: ServerAgentRow): ServerAgent {
     serverId: row.server_id,
     enabled: row.enabled,
     name: row.name || 'Support agent',
+    handle: row.handle || 'agent',
     persona: row.persona ?? '',
     answerMode: row.answer_mode === 'automatic' ? 'automatic' : 'on-request',
     confidenceFloor: (['low', 'medium', 'high'].includes(row.confidence_floor)
@@ -53,13 +56,30 @@ export async function loadServerAgents(serverIds: ID[]): Promise<Record<ID, Serv
   );
 }
 
+/**
+ * Saves a server's agent config.
+ *
+ * An upsert rather than an update: the row is normally created with the server,
+ * but a server that predates the agent migration's backfill — or one whose row
+ * was deleted — would otherwise leave the panel with nothing to write to and no
+ * way to turn the agent on at all.
+ */
 export async function updateServerAgent(
   serverId: ID,
-  patch: Partial<Pick<ServerAgent, 'enabled' | 'name' | 'persona' | 'answerMode' | 'confidenceFloor' | 'hourlyLimit'>>,
+  patch: Partial<
+    Pick<
+      ServerAgent,
+      'enabled' | 'name' | 'handle' | 'persona' | 'answerMode' | 'confidenceFloor' | 'hourlyLimit'
+    >
+  >,
 ): Promise<ServerAgent> {
-  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  const row: Record<string, unknown> = {
+    server_id: serverId,
+    updated_at: new Date().toISOString(),
+  };
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.name !== undefined) row.name = patch.name;
+  if (patch.handle !== undefined) row.handle = patch.handle;
   if (patch.persona !== undefined) row.persona = patch.persona;
   if (patch.answerMode !== undefined) row.answer_mode = patch.answerMode;
   if (patch.confidenceFloor !== undefined) row.confidence_floor = patch.confidenceFloor;
@@ -67,12 +87,26 @@ export async function updateServerAgent(
 
   const { data, error } = await supabase
     .from('server_agents')
-    .update(row)
-    .eq('server_id', serverId)
+    .upsert(row, { onConflict: 'server_id' })
     .select('*')
     .single();
   if (error) throw error;
   return mapServerAgent(data as ServerAgentRow);
+}
+
+/** The shape a server starts from before anybody has configured its agent. */
+export function defaultServerAgent(serverId: ID): ServerAgent {
+  return {
+    serverId,
+    enabled: false,
+    name: 'Support agent',
+    handle: 'agent',
+    persona: '',
+    answerMode: 'on-request',
+    confidenceFloor: 'medium',
+    hourlyLimit: 60,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 /* -------------------------------------------------------------- asking it */
@@ -147,6 +181,34 @@ export async function askAgentForAnswer(input: {
     confidence: result.confidence,
     reason: result.reason,
     answer: result.answer ? mapAnswer(result.answer, []) : undefined,
+  };
+}
+
+/**
+ * The agent was tagged in a space, so it replies there.
+ *
+ * Unlike the forum, a reply is always written — even when the agent has
+ * nothing. Somebody addressed it by name in a room full of people; going quiet
+ * would read as the thing being broken rather than as an honest "I don't know".
+ */
+export async function askAgentInSpace(input: {
+  serverId: ID;
+  spaceId: ID;
+}): Promise<{ answered: boolean; confidence: AgentConfidence; message: Message }> {
+  const result = await invoke<{
+    answered: boolean;
+    confidence: AgentConfidence;
+    message: MessageRow;
+  }>({
+    serverId: input.serverId,
+    kind: 'answer-message',
+    spaceId: input.spaceId,
+  });
+
+  return {
+    answered: result.answered,
+    confidence: result.confidence,
+    message: mapMessage(result.message),
   };
 }
 

@@ -23,6 +23,7 @@ import { replaceMemberships, replaceRoles } from '../data/roles';
 import { replaceServersAndSpaces } from '../data/servers';
 import { replaceSupport } from '../data/support';
 import { replaceThemes } from '../data/themes';
+import { registerMentionHandle } from '../lib/richText';
 import { spaceById } from '../data/servers';
 import { initialState, reducer, type Action, type AppState } from './appState';
 import { persistAction } from './persist';
@@ -100,6 +101,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         replaceCosmetics(snapshot.cosmetics);
         replaceThemes(snapshot.themes);
         replaceSupport(snapshot.questions, snapshot.articles ?? []);
+        // Agent handles are not member handles, so the message renderer is told
+        // about them or "@hermes" would paint as plain text after the agent has
+        // already answered to it.
+        for (const agent of Object.values(snapshot.agents ?? {})) {
+          registerMentionHandle(agent.handle, agent.name);
+        }
         dispatch({ type: 'hydrate-community', snapshot });
       })
       .catch((error: unknown) => {

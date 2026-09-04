@@ -5,7 +5,11 @@ import { sendConversationMessage } from '../../adapters/direct';
 import { memberById } from '../../data/members';
 import { formatDayDivider, minutesBetween, sameDay } from '../../lib/time';
 import { useStore } from '../../state/store';
-import { conversationTitle, messagesInConversation } from '../../state/selectors';
+import {
+  conversationMentionCandidates,
+  conversationTitle,
+  messagesInConversation,
+} from '../../state/selectors';
 import type { Conversation, Message } from '../../types/domain';
 import { Composer } from '../chat/Composer';
 import { MessageRow } from '../chat/MessageRow';
@@ -145,6 +149,7 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
 
       <Composer
         target={{ name: title, kind: 'conversation' }}
+        mentionCandidates={conversationMentionCandidates(conversation)}
         value={draft}
         onChange={setDraft}
         onSend={send}

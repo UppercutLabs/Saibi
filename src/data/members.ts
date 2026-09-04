@@ -467,5 +467,40 @@ function unknownMember(id: string): Member {
   };
 }
 
-export const memberById = (id: string): Member =>
-  members.find((m) => m.id === id) ?? unknownMember(id);
+export const memberById = (id: string | null | undefined): Member =>
+  (id ? members.find((m) => m.id === id) : undefined) ?? unknownMember(id ?? 'unknown');
+
+/**
+ * The server's agent, shaped as a member so every surface that renders a
+ * message can render one of its messages without a second code path. It is not
+ * a real member and is never in `members`: nothing can mention it by id, add it
+ * to a role, or award it reputation, and `Message.agent` is what tells the row
+ * to label it as not a person.
+ */
+export function agentAsMember(agent: {
+  serverId: string;
+  name: string;
+  handle: string;
+}): Member {
+  return {
+    id: `agent:${agent.serverId}`,
+    handle: agent.handle,
+    displayName: agent.name,
+    avatarColor: '#8b5cf6',
+    initials: initialsOf(agent.name),
+    bio: '',
+    presence: 'online',
+    joinedSaibi: '',
+    pinnedRepositoryIds: [],
+    cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
+    achievements: [],
+    visibleServerIds: [agent.serverId],
+  };
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AI';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}

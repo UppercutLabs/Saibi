@@ -506,7 +506,8 @@ export interface Message {
    */
   spaceId: ID | null;
   conversationId?: ID;
-  authorId: ID;
+  /** null when the message is the server's agent talking */
+  authorId: ID | null;
   body: string;
   sentAt: string;
   editedAt?: string;
@@ -977,6 +978,8 @@ export type AgentConfidence = 'high' | 'medium' | 'low';
  */
 export interface ServerAgent {
   serverId: ID;
+  /** what a member types after "@" to address it */
+  handle: string;
   /** off until somebody turns it on; an empty knowledge base has nothing to say */
   enabled: boolean;
   name: string;

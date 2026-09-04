@@ -461,9 +461,16 @@ export async function loadObjects(
     if (row.user_id === memberId) rsvps[row.event_id] = row.state as RsvpState;
   }
 
-  // Tolerated separately: a deploy that lands before the agent migration should
-  // show servers without an agent, not fail the whole object load.
-  const agents = await loadServerAgents(serverIds).catch(() => ({}) as Record<ID, ServerAgent>);
+  // Tolerated separately, but only for the one case worth tolerating: a deploy
+  // that lands before the agent migration. Anything else — an RLS refusal, a
+  // network failure — is a real problem and showing "no agent" would hide it.
+  const agents = await loadServerAgents(serverIds).catch((error: unknown) => {
+    const code = (error as { code?: string } | null)?.code;
+    if (code === 'PGRST205' || code === '42P01' || code === '42703') {
+      return {} as Record<ID, ServerAgent>;
+    }
+    throw error;
+  });
 
   return {
     chapters: ((chaptersRes.data ?? []) as ChapterRow[]).map((row) =>

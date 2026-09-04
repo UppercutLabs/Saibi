@@ -246,8 +246,11 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     spaceIds: spaces.map((space) => space.id),
     // Conversation messages share the array but belong to no space, so unread
     // for a space is derived from space messages only.
+    // Space messages with a real author. An agent message is nobody's unread:
+    // it was written because somebody in the space asked for it.
     messages: messages.filter(
-      (message): message is typeof message & { spaceId: ID } => message.spaceId !== null,
+      (message): message is typeof message & { spaceId: ID; authorId: ID } =>
+        message.spaceId !== null && message.authorId !== null,
     ),
     reads,
     memberId: user.id,

@@ -8,6 +8,7 @@ const row = (over: Partial<ServerAgentRow> = {}): ServerAgentRow => ({
   server_id: 'srv-1',
   enabled: true,
   name: 'Hermes Support',
+  handle: 'hermes',
   persona: 'Be terse.',
   answer_mode: 'on-request',
   confidence_floor: 'medium',
@@ -22,6 +23,7 @@ describe('mapServerAgent', () => {
       serverId: 'srv-1',
       enabled: true,
       name: 'Hermes Support',
+      handle: 'hermes',
       persona: 'Be terse.',
       answerMode: 'on-request',
       confidenceFloor: 'medium',
@@ -30,8 +32,10 @@ describe('mapServerAgent', () => {
     });
   });
 
-  it('never leaves the agent nameless', () => {
+  it('never leaves the agent nameless, or unaddressable', () => {
     expect(mapServerAgent(row({ name: '' })).name).toBe('Support agent');
+    // A row from before the handle column existed still has to be taggable.
+    expect(mapServerAgent(row({ handle: null })).handle).toBe('agent');
   });
 
   /** An unknown value must not read as "answer freely". */

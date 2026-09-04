@@ -2,14 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowBendUpLeftIcon, XIcon } from '@phosphor-icons/react';
 
 import { messagingAdapter } from '../../adapters';
-import { memberById } from '../../data/members';
+import { askAgentInSpace } from '../../adapters/agent';
+import { agentAsMember, memberById } from '../../data/members';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatDayDivider, minutesBetween, sameDay } from '../../lib/time';
 import { useStore } from '../../state/store';
+import { spaceMentionCandidates } from '../../state/selectors';
 import type { Message, Space } from '../../types/domain';
 import { EmptyState } from '../ui/primitives';
 import { Composer } from './Composer';
 import { MessageRow } from './MessageRow';
+import { addressesHandle } from './mentions';
 import './chat.css';
 
 /** Messages from one person within this many minutes render as one block. */
@@ -24,6 +27,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
   const { state, dispatch } = useStore();
   const permissions = usePermissions(space.id);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [thinking, setThinking] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const draft = state.drafts[space.id] ?? '';
@@ -38,6 +42,8 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
   }, [space.id, messages.length]);
 
   const readOnly = !permissions.can('message.send');
+  const agent = state.agents[space.serverId];
+  const candidates = spaceMentionCandidates(state, space.serverId);
 
   const send = async (body: string) => {
     const message = await messagingAdapter.send({
@@ -48,6 +54,27 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
     });
     dispatch({ type: 'send-message', message });
     setReplyTo(null);
+
+    // Tagging the agent by name is how you talk to it. Not awaited: the message
+    // is already sent, and the reply arrives as its own row — over Realtime for
+    // everybody else in the space, and by this dispatch for the person who
+    // asked, whichever lands first.
+    if (agent?.enabled && permissions.can('agent.ask') && addressesHandle(body, agent.handle)) {
+      setThinking(true);
+      void askAgentInSpace({ serverId: space.serverId, spaceId: space.id })
+        .then((result) => dispatch({ type: 'send-message', message: result.message }))
+        .catch((error: unknown) =>
+          dispatch({
+            type: 'push-toast',
+            toast: {
+              title: `${agent.name} could not answer`,
+              detail: error instanceof Error ? error.message : undefined,
+              tone: 'warning',
+            },
+          }),
+        )
+        .finally(() => setThinking(false));
+    }
   };
 
   return (
@@ -75,7 +102,11 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
         <ol className="chat__list">
           {messages.map((message, index) => {
             const previous = messages[index - 1];
-            const author = memberById(message.authorId);
+            // An agent message has no author row; it is rendered from the
+            // server's live agent config, so renaming the agent renames it
+            // everywhere it has spoken.
+            const author =
+              message.agent && agent ? agentAsMember(agent) : memberById(message.authorId);
             const showDivider = !previous || !sameDay(previous.sentAt, message.sentAt);
 
             const grouped =
@@ -109,6 +140,15 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
             );
           })}
         </ol>
+
+        {thinking && agent && (
+          <p className="chat__thinking" role="status">
+            <span className="chat__thinkingdot" aria-hidden="true" />
+            {agent.name} is reading {space.name === 'general' ? 'the' : "the server's"} knowledge
+            base…
+          </p>
+        )}
+
         <div ref={bottomRef} />
       </div>
 
@@ -126,6 +166,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
 
       <Composer
         target={{ name: space.name, kind: 'space' }}
+        mentionCandidates={candidates}
         value={draft}
         onChange={setDraft}
         onSend={send}

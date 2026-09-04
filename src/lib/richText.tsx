@@ -9,6 +9,17 @@ import { members } from '../data/members';
  */
 const PATTERN = /(\*\*[^*]+\*\*|`[^`]+`|@[a-z0-9_-]+|#\d{2,5})/gi;
 
+/**
+ * Handles the renderer should paint as a mention even though no member holds
+ * them — the server's agent. Registered rather than looked up so this module
+ * keeps knowing nothing about servers.
+ */
+const extraHandles = new Map<string, string>();
+
+export function registerMentionHandle(handle: string, displayName: string): void {
+  extraHandles.set(handle.toLowerCase(), displayName);
+}
+
 export function renderRichText(body: string, currentMemberId?: string): ReactNode[] {
   return body.split('\n').flatMap((line, lineIndex, lines) => {
     const nodes: ReactNode[] = [];
@@ -32,13 +43,15 @@ export function renderRichText(body: string, currentMemberId?: string): ReactNod
       } else if (token.startsWith('@')) {
         const handle = token.slice(1).toLowerCase();
         const member = members.find((m) => m.handle.toLowerCase() === handle);
+        const agentName = member ? undefined : extraHandles.get(handle);
         nodes.push(
           <span
             key={key}
             className="msg__mention"
             data-self={member?.id === currentMemberId || undefined}
+            data-agent={agentName ? true : undefined}
           >
-            @{member?.displayName ?? handle}
+            @{member?.displayName ?? agentName ?? handle}
           </span>,
         );
       } else {

@@ -488,3 +488,132 @@
   border: 1px solid var(--border-subtle);
   border-radius: 3px;
 }
+
+/* --------------------------------------------------------- mention picker */
+
+/* Anchored above the composer rather than at the caret: a textarea gives no
+ * way to measure the caret's screen position without shadowing the whole
+ * field, and this is where both Discord and Slack put it. */
+.mentions {
+  position: absolute;
+  left: var(--space-6);
+  right: var(--space-6);
+  bottom: calc(100% - var(--space-3));
+  z-index: 20;
+  overflow: hidden;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.32));
+}
+
+.mentions__head {
+  padding: var(--space-3) var(--space-4);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.mentions__head kbd {
+  text-transform: none;
+}
+
+.mentions__list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: var(--space-2);
+}
+
+.mentions__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+}
+
+.mentions__row[data-active] {
+  color: var(--text-primary);
+  background: var(--surface-active);
+}
+
+.mentions__agent {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-full);
+}
+
+.mentions__text {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.mentions__name {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mentions__handle {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.mentions__detail {
+  flex: none;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* The composer is the positioning context for the picker. */
+.composer {
+  position: relative;
+}
+
+/* An agent mention is marked apart from a person's, so "@hermes" never reads
+ * as somebody who will see a notification. */
+.msg__mention[data-agent] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.chat__thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-7);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.chat__thinkingdot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: var(--radius-full);
+  animation: chat-thinking 1.1s var(--ease-out) infinite;
+}
+
+@keyframes chat-thinking {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat__thinkingdot { animation: none; opacity: 0.7; }
+}

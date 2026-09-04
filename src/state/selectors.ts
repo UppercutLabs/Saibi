@@ -1,7 +1,9 @@
 import { unreadCount } from '../adapters/direct';
-import { memberById } from '../data/members';
+import type { MentionCandidate } from '../components/chat/mentions';
+import { memberById, members } from '../data/members';
 import { memberships, roles } from '../data/roles';
 import { spaces as spaceFixtures } from '../data/servers';
+import { displayRole, effectiveRoleIds } from './permissions';
 import type { Conversation, ID, PresenceState, Space } from '../types/domain';
 import type { AppState } from './appState';
 
@@ -70,3 +72,70 @@ export const directUnreadTotal = (state: AppState): number =>
     (total, conversation) => total + unreadCount(conversation, state.messages, state.currentMemberId),
     0,
   );
+
+/* ------------------------------------------------------------- mentions */
+
+/**
+ * Who "@" can reach in a space: everybody in the server, plus the server's
+ * agent when it is on.
+ *
+ * The agent is offered alongside people rather than in a separate list, because
+ * from the member's side addressing it is the same gesture — and it is marked
+ * as an agent in the row so nobody types the handle thinking it is a person.
+ */
+export function spaceMentionCandidates(state: AppState, serverId: ID): MentionCandidate[] {
+  const serverRoles = rolesForServer(serverId);
+
+  const people: MentionCandidate[] = memberships
+    .filter((membership) => membership.serverId === serverId)
+    .map((membership) => {
+      const member = memberById(membership.memberId);
+      const held = effectiveRoleIds(membership, serverRoles, membership.reputation);
+      return {
+        id: member.id,
+        handle: member.handle,
+        displayName: membership.nickname ?? member.displayName,
+        kind: 'member' as const,
+        avatarUrl: member.avatarUrl,
+        detail: displayRole(held, serverRoles)?.name,
+      };
+    });
+
+  const agent = state.agents[serverId];
+  if (!agent?.enabled) return people;
+
+  return [
+    ...people,
+    {
+      id: `agent:${serverId}`,
+      handle: agent.handle,
+      displayName: agent.name,
+      kind: 'agent',
+      detail: 'Agent',
+    },
+  ];
+}
+
+/** In a conversation there are only the people in it — no server, so no agent. */
+export function conversationMentionCandidates(conversation: Conversation): MentionCandidate[] {
+  return conversation.memberIds.map((id) => {
+    const member = memberById(id);
+    return {
+      id: member.id,
+      handle: member.handle,
+      displayName: member.displayName,
+      kind: 'member' as const,
+      avatarUrl: member.avatarUrl,
+    };
+  });
+}
+
+/** Everybody Saibi knows, for surfaces with no server behind them. */
+export const allMentionCandidates = (): MentionCandidate[] =>
+  members.map((member) => ({
+    id: member.id,
+    handle: member.handle,
+    displayName: member.displayName,
+    kind: 'member' as const,
+    avatarUrl: member.avatarUrl,
+  }));

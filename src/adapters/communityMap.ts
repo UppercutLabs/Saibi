@@ -101,6 +101,10 @@ export interface MessageRow {
   sent_at: string;
   edited_at: string | null;
   pinned?: boolean;
+  /** set when the row is the server's agent talking; author_id is null then */
+  is_agent?: boolean | null;
+  agent_confidence?: string | null;
+  source_article_ids?: string[] | null;
 }
 
 const SPACE_TYPES: SpaceType[] = [
@@ -249,13 +253,29 @@ export function mapRole(row: RoleRow): Role {
   };
 }
 
+/**
+ * `name` is the generic fallback for an agent message. The display name is the
+ * server's live `server_agents.name`, resolved where the message is rendered,
+ * so renaming the agent renames it on everything it has ever said.
+ */
 export function mapMessage(row: MessageRow): Message {
+  const confidence = row.agent_confidence ?? 'medium';
   return {
     id: row.id,
     spaceId: row.space_id ?? null,
     conversationId: row.conversation_id ?? undefined,
     pinned: row.pinned ?? false,
     authorId: row.author_id,
+    agent: row.is_agent
+      ? {
+          kind: 'support',
+          name: 'Support agent',
+          confidence: (['high', 'medium', 'low'].includes(confidence)
+            ? confidence
+            : 'medium') as NonNullable<Message['agent']>['confidence'],
+          sourceArticleIds: row.source_article_ids ?? [],
+        }
+      : undefined,
     body: row.body,
     sentAt: row.sent_at,
     editedAt: row.edited_at ?? undefined,

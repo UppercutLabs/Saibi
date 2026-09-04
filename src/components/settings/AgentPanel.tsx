@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ShieldCheckIcon, SparkleIcon } from '@phosphor-icons/react';
 
-import { updateServerAgent } from '../../adapters/agent';
+import { defaultServerAgent, updateServerAgent } from '../../adapters/agent';
+import { members as allMembers } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
@@ -29,27 +30,29 @@ export function AgentPanel() {
   const { state, dispatch } = useStore();
   const permissions = usePermissions();
   const server = serverById(state.activeServerId);
-  const agent = state.agents[server.id];
+  // A server with no row yet is edited from the defaults and saved with an
+  // upsert. Showing a dead end here was the one path in this panel with no way
+  // to turn the agent on.
+  const agent = state.agents[server.id] ?? defaultServerAgent(server.id);
 
-  const [draft, setDraft] = useState<ServerAgent | null>(agent ?? null);
+  const [draft, setDraft] = useState<ServerAgent>(agent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const mayManage = permissions.can('manage.agent');
   const articles = state.articles.filter((article) => article.serverId === server.id);
 
-  if (!agent || !draft) {
-    return (
-      <p className="settings__hint">
-        This server has no agent row yet. It is created with the server; apply the agent migration
-        and reload.
-      </p>
-    );
-  }
+  // A member's handle wins a mention, so a clash makes the agent unreachable.
+  const handleClash = allMembers.some(
+    (member) => member.handle.toLowerCase() === draft.handle.toLowerCase(),
+  );
 
+  const unsaved = !state.agents[server.id];
   const dirty =
+    unsaved ||
     draft.enabled !== agent.enabled ||
     draft.name !== agent.name ||
+    draft.handle !== agent.handle ||
     draft.persona !== agent.persona ||
     draft.answerMode !== agent.answerMode ||
     draft.confidenceFloor !== agent.confidenceFloor ||
@@ -62,6 +65,7 @@ export function AgentPanel() {
       const saved = await updateServerAgent(server.id, {
         enabled: draft.enabled,
         name: draft.name.trim() || 'Support agent',
+        handle: draft.handle.trim() || 'agent',
         persona: draft.persona.trim(),
         answerMode: draft.answerMode,
         confidenceFloor: draft.confidenceFloor,
@@ -92,6 +96,7 @@ export function AgentPanel() {
         One agent, belonging to {server.name}. It answers questions in this server's forum from this
         server's approved knowledge base, and has no access to any other community's — including
         others you are in.
+        {unsaved && ' This server has no agent configured yet; saving creates one.'}
       </p>
 
       <section className="agentpanel__row">
@@ -132,6 +137,30 @@ export function AgentPanel() {
         />
         <span className="field__hint">
           What it is called beside every answer it writes, here and on old ones.
+        </span>
+      </label>
+
+      <label className="field">
+        <span className="field__label">Handle</span>
+        <input
+          className="field__input"
+          value={draft.handle}
+          maxLength={32}
+          disabled={!mayManage}
+          onChange={(event) =>
+            setDraft({
+              ...draft,
+              // Shaped as it is typed, because the database rejects anything
+              // else and a rejection three fields later is a poor way to learn
+              // that a space is not allowed.
+              handle: event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+            })
+          }
+        />
+        <span className="field__hint">
+          What members type to tag it: <code>@{draft.handle || 'agent'}</code>. It appears in the
+          mention list beside people, marked as an agent.
+          {handleClash && ' A member already uses this handle, and a person wins the mention.'}
         </span>
       </label>
 

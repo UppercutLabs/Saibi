@@ -5,6 +5,8 @@ import { MAX_ATTACHMENT_BYTES, attachmentPath, uploadPublicFile } from '../../ad
 import { serverEmoji } from '../../data/cosmetics';
 import { useStore } from '../../state/store';
 import { IconButton } from '../ui/primitives';
+import { MentionMenu } from './MentionMenu';
+import { activeMention, applyMention, rankCandidates, type MentionCandidate } from './mentions';
 
 interface ComposerProps {
   /**
@@ -18,6 +20,8 @@ interface ComposerProps {
   onSend: (body: string) => Promise<void>;
   readOnly: boolean;
   readOnlyReason: string;
+  /** who "@" can reach here: the people in this space, plus its agent */
+  mentionCandidates?: MentionCandidate[];
 }
 
 export function Composer({
@@ -27,6 +31,7 @@ export function Composer({
   onSend,
   readOnly,
   readOnlyReason,
+  mentionCandidates = [],
 }: ComposerProps) {
   const { state, dispatch } = useStore();
   const [sending, setSending] = useState(false);
@@ -34,6 +39,39 @@ export function Composer({
   const [uploading, setUploading] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // The mention under the caret, and which row of the menu is highlighted.
+  // `dismissed` is what lets Escape close the menu without also clearing the
+  // half-typed handle the member is still editing.
+  const [mention, setMention] = useState<ReturnType<typeof activeMention>>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+
+  const matches = mention && !dismissed ? rankCandidates(mentionCandidates, mention.query) : [];
+  const menuOpen = matches.length > 0;
+
+  /** Re-reads the mention after any change of text or caret. */
+  const syncMention = (node: HTMLTextAreaElement) => {
+    const next = activeMention(node.value, node.selectionStart ?? 0);
+    setMention(next);
+    if (!next) setDismissed(false);
+    setMentionIndex(0);
+  };
+
+  const insertMention = (candidate: MentionCandidate) => {
+    if (!mention) return;
+    const { text, caret } = applyMention(value, mention, candidate.handle);
+    onChange(text);
+    setMention(null);
+    setDismissed(false);
+    // The value lands on the next render, so the caret is placed after it.
+    requestAnimationFrame(() => {
+      const node = textarea.current;
+      if (!node) return;
+      node.focus();
+      node.setSelectionRange(caret, caret);
+    });
+  };
 
   const emoji = target.kind === 'space' ? serverEmoji(state.activeServerId) : [];
   const label = target.kind === 'space' ? `#${target.name}` : target.name;
@@ -51,6 +89,7 @@ export function Composer({
     const body = value.trim();
     if (!body || sending) return;
     setSending(true);
+    setMention(null);
     await onSend(body);
     setSending(false);
     textarea.current?.focus();
@@ -98,6 +137,14 @@ export function Composer({
 
   return (
     <div className="composer">
+      {menuOpen && (
+        <MentionMenu
+          candidates={matches}
+          activeIndex={mentionIndex}
+          onPick={insertMention}
+          onHover={setMentionIndex}
+        />
+      )}
       <div className="composer__box">
         <IconButton
           label="Attach a file"
@@ -124,13 +171,49 @@ export function Composer({
           value={value}
           placeholder={`Message ${label}`}
           aria-label={`Message ${target.name}`}
+          role="combobox"
+          aria-expanded={menuOpen}
+          aria-controls={menuOpen ? 'mention-list' : undefined}
+          aria-activedescendant={menuOpen ? `mention-${mentionIndex}` : undefined}
+          aria-autocomplete="list"
           onChange={(event) => {
             onChange(event.target.value);
             const node = event.target;
             node.style.height = 'auto';
             node.style.height = `${Math.min(node.scrollHeight, 220)}px`;
+            syncMention(node);
           }}
+          // Moving the caret with the mouse or the arrows can put it inside a
+          // mention that was already typed, so the menu is re-read there too.
+          onClick={(event) => syncMention(event.currentTarget)}
+          onKeyUp={(event) => {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+              syncMention(event.currentTarget);
+            }
+          }}
+          onBlur={() => setMention(null)}
           onKeyDown={(event) => {
+            // The menu takes the keys first, or Enter would send the message
+            // with a half-typed handle in it.
+            if (menuOpen) {
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                setMentionIndex((index) => (index + step + matches.length) % matches.length);
+                return;
+              }
+              if (event.key === 'Enter' || event.key === 'Tab') {
+                event.preventDefault();
+                insertMention(matches[mentionIndex]);
+                return;
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setDismissed(true);
+                return;
+              }
+            }
+
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               void submit();
