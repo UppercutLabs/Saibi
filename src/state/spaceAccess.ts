@@ -16,6 +16,13 @@ import type {
   SpaceAccess,
 } from '../types/domain';
 
+/**
+ * Enough of a space to answer the question. Both readers below only ever look
+ * at the overrides, so an editor holding unsaved ones can ask about those
+ * instead of having to write them to a space first.
+ */
+type HasOverrides = Pick<Space, 'permissionOverrides'>;
+
 /** The override that applies to this role for a permission, if there is one. */
 function overrideFor(
   overrides: PermissionOverride[],
@@ -32,7 +39,7 @@ function overrideFor(
  * which is what makes "inherit" the real default: a space nobody has touched
  * resolves to exactly what the server grants.
  */
-export function accessFor(space: Space, role: Role): SpaceAccess {
+export function accessFor(space: HasOverrides, role: Role): SpaceAccess {
   const overrides = space.permissionOverrides ?? [];
 
   const view = overrideFor(overrides, 'space.view', role.id);
@@ -53,7 +60,7 @@ export function accessFor(space: Space, role: Role): SpaceAccess {
  * on a space is asking for.
  */
 export function withAccess(
-  space: Space,
+  space: HasOverrides,
   role: Role,
   access: SpaceAccess,
 ): PermissionOverride[] {

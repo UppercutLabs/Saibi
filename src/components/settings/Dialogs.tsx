@@ -1,4 +1,3 @@
-import { useState } from 'react';
 
 import { MOCK_BOUNDARIES } from '../../adapters';
 import { spaceById } from '../../data/servers';
@@ -12,7 +11,8 @@ import {
   type PermissionKey,
   type PermissionOverride,
 } from '../../types/domain';
-import { setSpaceOverrides } from '../../adapters/shell';
+import { PendingBar } from './PendingBar';
+import { useOverrideDraft } from './useOverrideDraft';
 import { Chip, Modal } from '../ui/primitives';
 import './settings.css';
 
@@ -155,15 +155,30 @@ export function ShortcutsModal({ onClose }: { onClose: () => void }) {
  * so rather than presenting a flat list that hides where a value came from.
  */
 export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClose: () => void }) {
-  const { state, dispatch, reload } = useStore();
+  const { state, dispatch } = useStore();
   const space = spaceById(spaceId);
   const permissions = usePermissions(spaceId);
   const roles = rolesForServer(state.activeServerId);
-  const [saving, setSaving] = useState(false);
+  const draft = useOverrideDraft();
 
   if (!space) return null;
 
   const mayEdit = permissions.can('manage.spaces');
+  // Everything below reads the staged overrides, so the grid answers to the
+  // clicks made in it rather than to what has been written so far.
+  const staged = draft.overridesFor(space);
+
+  // Closing with edits in hand throws them away, so it says so rather than
+  // letting them vanish quietly.
+  const closeAndSay = () => {
+    if (draft.pending > 0) {
+      dispatch({
+        type: 'push-toast',
+        toast: { title: 'Unsaved permission changes discarded', tone: 'info' },
+      });
+    }
+    onClose();
+  };
 
   /**
    * An override cycles inherit → allow → deny → inherit. Three states in one
@@ -171,10 +186,8 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
    * about a permission, or it says one specific thing.
    */
   const cycle = (permission: PermissionKey, roleId: ID | null) => {
-    const current = space.permissionOverrides.find(
-      (o) => o.permission === permission && o.roleId === roleId,
-    );
-    const rest = space.permissionOverrides.filter(
+    const current = staged.find((o) => o.permission === permission && o.roleId === roleId);
+    const rest = staged.filter(
       (o) => !(o.permission === permission && o.roleId === roleId),
     );
     const next: PermissionOverride[] =
@@ -184,31 +197,17 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
           ? [...rest, { permission, roleId, effect: 'deny' }]
           : rest;
 
-    setSaving(true);
-    void setSpaceOverrides(space.id, next)
-      .then(() => reload())
-      .catch((error: unknown) => {
-        dispatch({
-          type: 'push-toast',
-          toast: {
-            title: 'Could not save the override',
-            detail: error instanceof Error ? error.message : undefined,
-            tone: 'warning',
-          },
-        });
-      })
-      .finally(() => setSaving(false));
+    draft.stage(space, next);
   };
 
   const effectFor = (permission: PermissionKey, roleId: ID | null) =>
-    space.permissionOverrides.find((o) => o.permission === permission && o.roleId === roleId)
-      ?.effect ?? 'inherit';
+    staged.find((o) => o.permission === permission && o.roleId === roleId)?.effect ?? 'inherit';
 
   return (
     <Modal
       title={`Permissions in ${space.name}`}
       description="Permissions inherit from the server. A space overrides only what it needs to, and everything else follows the server."
-      onClose={onClose}
+      onClose={closeAndSay}
       width={860}
     >
       <table className="permtable">
@@ -266,11 +265,11 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
           <p className="settings__hint">
             Click a cell to cycle it: inherited, allowed, denied. @everyone applies first and a
             higher role wins, so denying everyone and re-allowing one role is how a read-only space
-            is built.
+            is built. Nothing is written until you save.
           </p>
 
           <div className="overrides__scroll">
-            <table className="permtable overrides__table" aria-busy={saving}>
+            <table className="permtable overrides__table" aria-busy={draft.saving}>
               <thead>
                 <tr>
                   <th>Permission</th>
@@ -292,7 +291,7 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
                             type="button"
                             className="overrides__cell"
                             data-effect={effect}
-                            disabled={saving}
+                            disabled={draft.saving}
                             aria-label={`${PERMISSION_LABELS[permission]} for ${
                               roleId ? (roles.find((r) => r.id === roleId)?.name ?? 'role') : 'everyone'
                             }: ${effect}`}
@@ -308,6 +307,8 @@ export function SpacePermissionsModal({ spaceId, onClose }: { spaceId: ID; onClo
               </tbody>
             </table>
           </div>
+
+          <PendingBar draft={draft} />
         </section>
       )}
     </Modal>

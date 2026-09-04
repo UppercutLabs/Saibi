@@ -69,9 +69,14 @@ export function CloseServer({ server }: { server: Server }) {
           }}
         >
           <label className="field">
-            <span className="field__label">
-              Type <strong>{server.name}</strong> to confirm
-            </span>
+            {/*
+              The name is rendered outside `field__label` on purpose: that class
+              uppercases its contents, so a server called "Hermes Labs" was asked
+              for as "HERMES LABS" and the confirmation could never be satisfied
+              by typing back what it showed.
+            */}
+            <span className="field__label">Type the server name to confirm</span>
+            <span className="danger__name">{server.name}</span>
             <input
               className="field__input"
               value={typed}

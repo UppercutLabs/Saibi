@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { accessFor, isRestricted, rolesWithAccess, withAccess } from '../state/spaceAccess';
+import { initialState } from '../state/appState';
 import { resolvePermissions } from '../state/permissions';
+import { visibleSpaces } from '../state/selectors';
+import { roles as roleFixtures } from '../data/roles';
 import type {
   PermissionKey,
   PermissionOverride,
@@ -206,5 +209,30 @@ describe('what the resolver makes of what the matrix writes', () => {
     const roles = [role()];
     const locked = space([{ permission: 'space.view', roleId: null, effect: 'deny' }]);
     expect(resolve(locked, roles, 'owner').granted.has('space.view')).toBe(true);
+  });
+});
+
+/**
+ * The bug this guards against did not look like a permission bug from the
+ * inside. `space.view` became the permission that decides whether a space
+ * exists for you, and every role that existed at the time was granted it — but
+ * the role minted for each *new* server was not. The owner saw a complete
+ * server and everybody else saw an empty one, which is the hardest kind of
+ * fault to be told about.
+ */
+describe('an ordinary member', () => {
+  it('can see the spaces of a server they have just joined', () => {
+    const visible = visibleSpaces(initialState, 'srv-hermes');
+    expect(visible.length).toBeGreaterThan(0);
+  });
+
+  it('holds space.view on the role every member is given', () => {
+    // Whatever else a default role grants, without this one it grants nothing
+    // anybody can find.
+    const defaults = roleFixtures.filter((r) => r.isDefault);
+    expect(defaults.length).toBeGreaterThan(0);
+    for (const role of defaults) {
+      expect(role.permissions).toContain('space.view');
+    }
   });
 });

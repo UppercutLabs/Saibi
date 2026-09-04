@@ -17,6 +17,7 @@ export const roles: Role[] = [
     rank: 0,
     hoisted: true,
     permissions: [
+      'space.view',
       'manage.server',
       'manage.spaces',
       'manage.roles',
@@ -44,6 +45,7 @@ export const roles: Role[] = [
     hoisted: true,
     earnedBy: 'Invited by the founder after sustained work on the runtime.',
     permissions: [
+      'space.view',
       'manage.spaces',
       'manage.theme',
       'moderate.messages',
@@ -66,7 +68,7 @@ export const roles: Role[] = [
     rank: 2,
     hoisted: true,
     earnedBy: 'Runs a local chapter. Verified and briefed by the server team.',
-    permissions: ['events.approve', 'events.propose', 'live.openRoom', 'message.send', 'message.pin'],
+    permissions: ['space.view', 'events.approve', 'events.propose', 'live.openRoom', 'message.send', 'message.pin'],
   },
   {
     id: 'role-helper',
@@ -79,7 +81,7 @@ export const roles: Role[] = [
     hoisted: true,
     reputationThreshold: 750,
     earnedBy: 'Granted automatically at 750 reputation.',
-    permissions: ['solution.markAny', 'message.pin', 'events.propose', 'message.send'],
+    permissions: ['space.view', 'solution.markAny', 'message.pin', 'events.propose', 'message.send'],
   },
   {
     id: 'role-contributor',
@@ -90,7 +92,7 @@ export const roles: Role[] = [
     hoisted: false,
     reputationThreshold: 250,
     earnedBy: 'Granted automatically at 250 reputation.',
-    permissions: ['events.propose', 'message.send'],
+    permissions: ['space.view', 'events.propose', 'message.send'],
   },
   {
     id: 'role-member',
@@ -102,7 +104,7 @@ export const roles: Role[] = [
     hoisted: false,
     isDefault: true,
     earnedBy: 'Everyone who joins the server.',
-    permissions: ['message.send', 'message.react', 'live.connect', 'live.speak'],
+    permissions: ['space.view', 'message.send', 'message.react', 'live.connect', 'live.speak'],
   },
 
   /* Halyard runs a deliberately flatter hierarchy, to show that role sets are
@@ -117,6 +119,7 @@ export const roles: Role[] = [
     rank: 0,
     hoisted: true,
     permissions: [
+      'space.view',
       'manage.server',
       'manage.spaces',
       'manage.roles',
@@ -141,7 +144,7 @@ export const roles: Role[] = [
     rank: 9,
     hoisted: false,
     isDefault: true,
-    permissions: ['message.send', 'events.propose', 'message.react'],
+    permissions: ['space.view', 'message.send', 'events.propose', 'message.react'],
   },
 ];
 

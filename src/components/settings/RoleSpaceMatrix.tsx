@@ -1,21 +1,19 @@
-import { useState } from 'react';
 import { LockSimpleIcon } from '@phosphor-icons/react';
 
-import { setSpaceOverrides } from '../../adapters/shell';
-import { patchSpace } from '../../data/servers';
 import { accessFor, withAccess } from '../../state/spaceAccess';
 import { useStore } from '../../state/store';
 import { visibleSpaces } from '../../state/selectors';
 import {
   SPACE_ACCESS_HINTS,
   SPACE_ACCESS_LABELS,
-  type ID,
   type Role,
   type Space,
   type SpaceAccess,
 } from '../../types/domain';
 import { SpaceIcon } from '../shell/spaceIcon';
 import { Chip } from '../ui/primitives';
+import { PendingBar } from './PendingBar';
+import { useOverrideDraft } from './useOverrideDraft';
 import './settings.css';
 
 const STATES: SpaceAccess[] = ['none', 'read', 'write'];
@@ -27,41 +25,23 @@ const STATES: SpaceAccess[] = ['none', 'read', 'write'];
  * which is where somebody who has just created a role actually is. Nothing new
  * is stored: each choice writes `space.view` and `message.send` overrides onto
  * that space, so this and the per-space editor are two views of one thing.
+ *
+ * Clicks are staged rather than written. Setting up a role means moving several
+ * switches in a row, and a write per click meant a full re-hydrate per click.
  */
 export function RoleSpaceMatrix({ role, editable }: { role: Role; editable: boolean }) {
-  const { state, dispatch, reload } = useStore();
-  const [busyId, setBusyId] = useState<ID | null>(null);
+  const { state } = useStore();
+  const draft = useOverrideDraft();
 
   // Only spaces the editor can see themselves. Handing somebody a switch for a
   // space that is private to a role above them would be a way to read its name.
   const spaces = visibleSpaces(state, role.serverId);
 
-  const set = async (space: Space, access: SpaceAccess) => {
-    if (!editable || accessFor(space, role) === access) return;
-    const next = withAccess(space, role, access);
-
-    setBusyId(space.id);
-    // Applied locally first so the row does not sit still while it lands; the
-    // reload below is what makes it true for everybody else.
-    patchSpace(space.id, { permissionOverrides: next });
-    dispatch({ type: 'revise' });
-
-    try {
-      await setSpaceOverrides(space.id, next);
-      reload();
-    } catch (error) {
-      patchSpace(space.id, { permissionOverrides: space.permissionOverrides });
-      dispatch({
-        type: 'push-toast',
-        toast: {
-          title: `Could not change access to ${space.name}`,
-          detail: error instanceof Error ? error.message : undefined,
-          tone: 'warning',
-        },
-      });
-    } finally {
-      setBusyId(null);
-    }
+  const set = (space: Space, access: SpaceAccess) => {
+    if (!editable) return;
+    const staged = { permissionOverrides: draft.overridesFor(space) };
+    if (accessFor(staged, role) === access) return;
+    draft.stage(space, withAccess(staged, role, access));
   };
 
   return (
@@ -74,9 +54,9 @@ export function RoleSpaceMatrix({ role, editable }: { role: Role; editable: bool
 
       <ul className="spacematrix">
         {spaces.map((space) => {
-          const current = accessFor(space, role);
+          const current = accessFor({ permissionOverrides: draft.overridesFor(space) }, role);
           return (
-            <li key={space.id} className="spacematrix__row" data-busy={busyId === space.id || undefined}>
+            <li key={space.id} className="spacematrix__row">
               <span className="spacematrix__space">
                 <span className="spacematrix__icon" aria-hidden="true">
                   <SpaceIcon type={space.type} size={14} />
@@ -102,9 +82,9 @@ export function RoleSpaceMatrix({ role, editable }: { role: Role; editable: bool
                     aria-checked={current === access}
                     className="spacematrix__state"
                     data-active={current === access || undefined}
-                    disabled={!editable || busyId !== null}
+                    disabled={!editable || draft.saving}
                     title={SPACE_ACCESS_HINTS[access]}
-                    onClick={() => void set(space, access)}
+                    onClick={() => set(space, access)}
                   >
                     {SPACE_ACCESS_LABELS[access]}
                   </button>
@@ -123,6 +103,8 @@ export function RoleSpaceMatrix({ role, editable }: { role: Role; editable: bool
         A member holds several roles at once, and the highest-ranked one decides. Setting a role to
         no access does not hide a space from somebody who also holds a role that can see it.
       </p>
+
+      <PendingBar draft={draft} />
     </div>
   );
 }

@@ -641,3 +641,36 @@
   gap: var(--space-3);
   justify-content: flex-end;
 }
+
+/* The name to be typed back. Deliberately not a `field__label`, which
+   uppercases — the string has to be shown exactly as it must be typed. */
+.danger__name {
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: var(--text-primary);
+  text-transform: none;
+  user-select: all;
+}
+
+/* ----------------------------------------------------------- pending bar */
+
+.pendingbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-raised);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.pendingbar__count {
+  flex: 1;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
