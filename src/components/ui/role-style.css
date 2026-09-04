@@ -49,8 +49,8 @@
     #ff5f6d 100%
   );
   background-size: 400% 100%;
-  animation: rolename-drift 9s linear infinite;
-  /* the gradient's first and last stop match, so 0%→100% loops without a jump */
+  /* reverses rather than wrapping; see the note on the keyframes */
+  animation: rolename-drift 9s ease-in-out infinite alternate;
 }
 
 /* -------------------------------------------------------------- chrome */
@@ -82,7 +82,7 @@
     var(--role-color) 100%
   );
   background-size: 300% 100%;
-  animation: rolename-sweep 5.5s ease-in-out infinite;
+  animation: rolename-sweep 5s ease-in-out infinite alternate;
 }
 
 /* --------------------------------------------------------------- prism */
@@ -123,7 +123,7 @@
       var(--role-color) 100%
     );
   background-size: 8px 100%, 320% 100%;
-  animation: rolename-holo 6.5s linear infinite;
+  animation: rolename-holo 6.5s ease-in-out infinite alternate;
 }
 
 /* The grating brightens on hover, which is the one interactive part of the
@@ -159,6 +159,23 @@
   }
 }
 
+/*
+ * Every fill below travels between two positions rather than wrapping, and
+ * every one of them runs `alternate`.
+ *
+ * Wrapping was the obvious way to write these and it is the wrong one. A
+ * gradient whose first and last stop match still does not wrap: at 400%
+ * background-size the fill only travels three box widths, which is three
+ * quarters of the image, so the colour under the glyphs at 100% is not the
+ * colour at 0% and the loop lands as a snap. Running the same keyframes
+ * backwards has no such seam — the animation turns around at the exact frame it
+ * arrived on.
+ *
+ * The turn is only invisible if the fill is not moving when it happens, so
+ * these are all eased rather than linear: `ease-in-out` brings the travel to a
+ * stop at each end and takes it back up the other way. `alternate` with a
+ * linear curve reverses at full speed, which reads as a flick.
+ */
 @keyframes rolename-drift {
   0% {
     background-position: 0% 50%;
@@ -169,21 +186,28 @@
 }
 
 /*
- * The shine passes, then rests. Both ends stay inside 0%–100%: at 300%
- * background-size a position in that range always covers the box, and anything
- * outside it slides the fill off the glyphs, which — with `no-repeat` — would
- * leave the tail of a long name unpainted and therefore invisible.
+ * The shine passes, then rests. The rest sits at both ends rather than only at
+ * the start, so under `alternate` the turn happens mid-pause and the shine
+ * reads as one stroke across and one stroke back with a beat between them.
+ *
+ * Both ends stay inside 0%–100%: at 300% background-size a position in that
+ * range always covers the box, and anything outside it slides the fill off the
+ * glyphs, which — with `no-repeat` — would leave the tail of a long name
+ * unpainted and therefore invisible.
  */
 @keyframes rolename-sweep {
   0%,
-  58% {
+  30% {
     background-position: 100% 50%;
   }
+  70%,
   100% {
     background-position: 0% 50%;
   }
 }
 
+/* The one fill that genuinely does wrap: 360 degrees of hue is where it
+ * started, so prism runs forwards for ever and is left alone. */
 @keyframes rolename-spin {
   0% {
     filter: hue-rotate(0deg);
