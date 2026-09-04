@@ -19,6 +19,7 @@ import { membershipOf, reputationOf } from '../../state/selectors';
 import type { AchievementIcon, ID } from '../../types/domain';
 import { REPUTATION_REASON_LABELS } from '../../types/domain';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
+import { PassportSection } from '../passport/PassportSection';
 import { ServerMark } from '../shell/ServerMark';
 import { Avatar } from '../ui/Avatar';
 import { EditProfile } from './EditProfile';
@@ -156,6 +157,8 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
             alone.
           </p>
         </section>
+
+        <PassportSection memberId={memberId} />
 
         <section className="profile__section">
           <h3>Achievements</h3>

@@ -27,9 +27,10 @@ import {
   setRoomState,
   setRsvp,
 } from '../adapters/community-objects';
+import { setShowcase, updateStamp } from '../adapters/passport';
 import { toggleReaction } from '../adapters/presence';
 import type { Action, AppState } from './appState';
-import type { ID } from '../types/domain';
+import { SHOWCASE_LIMIT, type ID } from '../types/domain';
 
 export interface PersistContext {
   /** state as it was *before* the reducer ran, which is what a toggle needs */
@@ -134,6 +135,34 @@ export function persistAction(action: Action, ctx: PersistContext): void {
       );
       return;
     }
+
+    // Awarding a stamp is deliberately absent here: it goes through
+    // `check_in_attendee`, which returns the stamp it awarded, so the door
+    // dispatches only after the write it depends on has landed.
+    case 'toggle-showcase-stamp': {
+      const current = ctx.before.showcase;
+      const on = current.includes(action.stampId);
+      if (!on && current.length >= SHOWCASE_LIMIT) return;
+      const next = on
+        ? current.filter((id) => id !== action.stampId)
+        : [...current, action.stampId];
+      void setShowcase(ctx.before.currentMemberId, next).catch(
+        fail('Could not update your showcase'),
+      );
+      return;
+    }
+
+    case 'upsert-stamp':
+      void updateStamp(action.stamp.id, {
+        name: action.stamp.name,
+        place: action.stamp.place,
+        glyph: action.stamp.glyph,
+        shape: action.stamp.shape,
+        mark: action.stamp.mark,
+        ink: action.stamp.ink,
+        inkSoft: action.stamp.inkSoft,
+      }).catch(fail('Could not save the stamp'));
+      return;
 
     case 'acquire-cosmetic':
       void acquireCosmetic(ctx.before.currentMemberId, action.cosmeticId).catch(

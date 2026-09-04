@@ -3,6 +3,7 @@ import type { CommunitySnapshot } from '../adapters/communityMap';
 import type { DirectSnapshot } from '../adapters/direct';
 import { cosmetics as cosmeticCatalogue } from '../data/cosmetics';
 import { chapters as chapterFixtures, events as eventFixtures, projects as projectFixtures } from '../data/events';
+import { passport as passportFixtures, stamps as stampFixtures } from '../data/passport';
 import { repositories as repositoryFixtures } from '../data/repositories';
 import { themes as themeFixtures } from '../data/themes';
 import { CURRENT_MEMBER_ID, members } from '../data/members';
@@ -22,6 +23,7 @@ import type {
   LiveRoom,
   Message,
   MessageReaction,
+  PassportEntry,
   PresenceState,
   Project,
   Repository,
@@ -29,10 +31,12 @@ import type {
   RsvpState,
   ServerTheme,
   Space,
+  Stamp,
   SupportAnswer,
   SupportQuestion,
   UnreadState,
 } from '../types/domain';
+import { SHOWCASE_LIMIT } from '../types/domain';
 import type { Award } from './reputation';
 
 /* ------------------------------------------------------------------ overlay */
@@ -52,6 +56,7 @@ export type Overlay =
   | { kind: 'space-editor'; spaceId: ID | null; categoryId: ID | null }
   | { kind: 'ask-question'; spaceId: ID }
   | { kind: 'event-editor'; eventId: ID | null }
+  | { kind: 'event-door'; eventId: ID }
   | { kind: 'link-repository'; spaceId: ID }
   | { kind: 'new-conversation' };
 
@@ -92,6 +97,18 @@ export interface AppState {
 
   rsvps: Record<ID, RsvpState>;
   eventStatus: Record<ID, EventProposalStatus>;
+
+  /**
+   * Pass[port]. `stamps` is the catalogue of designs — including designs for
+   * events nobody here has attended, because an event shows the stamp before it
+   * is earned. `passport` is who holds what, keyed by member so somebody else's
+   * profile can render without a second fetch. `showcase` is only the signed-in
+   * member's choice; everyone else's rides on `Member.showcaseStampIds`, the
+   * same split the equipped cosmetics use.
+   */
+  stamps: Stamp[];
+  passport: Record<ID, PassportEntry[]>;
+  showcase: ID[];
 
   rooms: Record<ID, LiveRoom>;
   /** the space whose room the member is currently in, if any */
@@ -185,6 +202,10 @@ export const initialState: AppState = {
   },
   eventStatus: Object.fromEntries(eventFixtures.map((e) => [e.id, e.proposalStatus])),
 
+  stamps: stampFixtures,
+  passport: passportFixtures,
+  showcase: ['stp-hermes-dayone', 'stp-halyard-founders', 'stp-hermes-summit', 'stp-run-club'],
+
   rooms: initialRooms(),
   joinedRoomSpaceId: null,
 
@@ -232,6 +253,9 @@ export type Action =
   | { type: 'accept-solutions'; questionId: ID; answerIds: ID[]; awards: Award[] }
   | { type: 'promote-article'; questionId: ID; answerId: ID }
   | { type: 'set-rsvp'; eventId: ID; state: RsvpState }
+  | { type: 'set-attendance'; eventId: ID; memberId: ID; stampId: ID; attended: boolean }
+  | { type: 'toggle-showcase-stamp'; stampId: ID }
+  | { type: 'upsert-stamp'; stamp: Stamp }
   | { type: 'set-event-status'; eventId: ID; status: EventProposalStatus }
   | { type: 'set-room-state'; spaceId: ID; state: 'open' | 'closed'; byMemberId: ID }
   | { type: 'join-room'; spaceId: ID }
@@ -537,6 +561,78 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'set-event-status':
       return { ...state, eventStatus: { ...state.eventStatus, [action.eventId]: action.status } };
 
+    /* ---------------------------------------------------------- passport */
+
+    // Registering somebody at the door does three things at once, and they have
+    // to move together: they are marked attended, they are counted as having
+    // come (a waitlisted arrival who walks in was there), and the stamp lands
+    // in their passport.
+    case 'set-attendance': {
+      const held = state.passport[action.memberId] ?? [];
+      const passport = { ...state.passport };
+      if (action.attended) {
+        passport[action.memberId] = held.some((entry) => entry.stampId === action.stampId)
+          ? held
+          : [
+              {
+                stampId: action.stampId,
+                memberId: action.memberId,
+                eventId: action.eventId,
+                awardedAt: new Date().toISOString(),
+                awardedById: state.currentMemberId,
+              },
+              ...held,
+            ];
+      } else {
+        passport[action.memberId] = held.filter((entry) => entry.stampId !== action.stampId);
+      }
+
+      return {
+        ...state,
+        passport,
+        events: state.events.map((event) => {
+          if (event.id !== action.eventId) return event;
+          const attendedIds = action.attended
+            ? [...new Set([...event.attendedIds, action.memberId])]
+            : event.attendedIds.filter((id) => id !== action.memberId);
+          return {
+            ...event,
+            attendedIds,
+            attendeeIds: action.attended
+              ? [...new Set([...event.attendeeIds, action.memberId])]
+              : event.attendeeIds,
+            waitlistIds: action.attended
+              ? event.waitlistIds.filter((id) => id !== action.memberId)
+              : event.waitlistIds,
+          };
+        }),
+      };
+    }
+
+    // Five is the display, so five is the rule. A sixth is not silently swapped
+    // in for something else: the member takes one off first, which is the only
+    // way the order stays theirs.
+    case 'toggle-showcase-stamp': {
+      const on = state.showcase.includes(action.stampId);
+      if (!on && state.showcase.length >= SHOWCASE_LIMIT) return state;
+      return {
+        ...state,
+        showcase: on
+          ? state.showcase.filter((id) => id !== action.stampId)
+          : [...state.showcase, action.stampId],
+      };
+    }
+
+    case 'upsert-stamp': {
+      const known = state.stamps.some((stamp) => stamp.id === action.stamp.id);
+      return {
+        ...state,
+        stamps: known
+          ? state.stamps.map((stamp) => (stamp.id === action.stamp.id ? action.stamp : stamp))
+          : [...state.stamps, action.stamp],
+      };
+    }
+
     case 'set-room-state': {
       const room = state.rooms[action.spaceId];
       if (!room) return state;
@@ -695,6 +791,9 @@ export function reducer(state: AppState, action: Action): AppState {
         rooms: snapshot.rooms,
         rsvps: snapshot.rsvps,
         agents: snapshot.agents ?? {},
+        stamps: snapshot.stamps ?? [],
+        passport: snapshot.passport ?? {},
+        showcase: snapshot.showcaseStampIds ?? [],
         eventStatus: Object.fromEntries(snapshot.events.map((e) => [e.id, e.proposalStatus])),
         equipped: snapshot.equipped,
         presence: {},

@@ -1,0 +1,422 @@
+/* ------------------------------------------------------------------ stamp */
+
+.stamp {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--stamp-size);
+  height: var(--stamp-size);
+  color: var(--stamp-ink);
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.stamp__ink {
+  display: block;
+  /* The impression is pressed by a hand, so it never lands square. */
+  transform: rotate(var(--stamp-tilt));
+  /* Ink soaks into paper: a hair of bleed under every line. */
+  filter: drop-shadow(0 0 0.6px color-mix(in srgb, var(--stamp-ink) 55%, transparent));
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    filter var(--dur-base) var(--ease-out);
+}
+
+/* Not earned yet. The design is still legible — that is the point of showing
+   it before the night — but it is plainly an empty page. */
+.stamp:not([data-earned]) .stamp__ink {
+  color: var(--text-muted);
+  opacity: 0.34;
+  filter: none;
+}
+
+.stamp:not([data-earned]) .stamp__rules {
+  stroke-dasharray: 3 2.5;
+}
+
+.stamp__name {
+  font-family: var(--font-ui);
+  font-weight: 680;
+  text-transform: uppercase;
+}
+
+.stamp__glyph {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.stamp__place {
+  font-family: var(--font-ui);
+  font-weight: 560;
+}
+
+.stamp__date {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  opacity: 0.86;
+}
+
+/* ---------------------------------------------------------------- pressed */
+
+.stamp--button {
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+
+.stamp--button:hover .stamp__ink,
+.stamp--button:focus-visible .stamp__ink {
+  transform: rotate(calc(var(--stamp-tilt) * 0.35)) scale(1.06);
+}
+
+.stamp--button:active .stamp__ink {
+  transform: rotate(var(--stamp-tilt)) scale(0.94);
+  transition-duration: var(--dur-fast);
+}
+
+.stamp--button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* On show. The ring is the only chrome any stamp gets; everything else is ink. */
+.stamp[data-selected]::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1px solid color-mix(in srgb, var(--stamp-ink) 70%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--stamp-ink) 9%, transparent);
+}
+
+/* ---------------------------------------------------------------- tooltip */
+
+.stamp__tip {
+  position: absolute;
+  bottom: calc(100% - 2px);
+  left: 50%;
+  z-index: 40;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  max-width: 190px;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-primary);
+  text-align: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+
+.stamp:hover .stamp__tip,
+.stamp:focus-visible .stamp__tip,
+.stamp--button:focus-visible .stamp__tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.stamp__tipname {
+  font-size: var(--text-sm);
+  font-weight: 620;
+  line-height: var(--leading-tight);
+}
+
+.stamp__tipdetail {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------- wordmark */
+
+.passportword {
+  font-weight: 640;
+  letter-spacing: -0.01em;
+}
+
+.passportword__bracket {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+.passportword__suffix {
+  color: var(--text-secondary);
+  font-weight: 560;
+}
+
+/* ------------------------------------------------------------- the page */
+
+.passport {
+  --passport-line: color-mix(in srgb, var(--border-subtle) 70%, transparent);
+  position: relative;
+  padding: var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  /* A passport page: ruled, and stitched down the left edge. */
+  background:
+    linear-gradient(90deg, transparent 15px, var(--passport-line) 15px, transparent 16px),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 21px,
+      var(--passport-line) 21px 22px
+    ),
+    var(--surface-content);
+}
+
+.passport__grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-5);
+  padding-left: var(--space-5);
+}
+
+.passport__cell {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 104px;
+}
+
+.passport__caption {
+  /* Two lines' worth whatever the caption says, so a row of stamps does not
+     jog up and down as they go on and off show. */
+  min-height: 2.6em;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  text-align: center;
+  line-height: var(--leading-tight);
+}
+
+.passport__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.passport__count {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.passport__count[data-full] {
+  color: var(--warning);
+}
+
+.passport__empty {
+  padding: var(--space-7) var(--space-5);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------- showcase */
+
+.showcase {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.showcase--card {
+  position: relative;
+  gap: var(--space-3);
+}
+
+/* Inside the compact profile card there is not room for a tooltip to float
+   over each stamp without being clipped by the card's own scroll box, so the
+   label takes one shared slot above the row instead. Only ever one is visible:
+   the pointer can only be on one stamp. */
+.showcase--card .stamp {
+  position: static;
+}
+
+.showcase--card .stamp__tip {
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  transform: translateY(4px);
+}
+
+.showcase--card .stamp:hover .stamp__tip,
+.showcase--card .stamp:focus-visible .stamp__tip {
+  transform: translateY(0);
+}
+
+.showcase__blank {
+  width: 44px;
+  height: 44px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+/* ------------------------------------------------------------- the door */
+
+.door__lead {
+  display: flex;
+  gap: var(--space-7);
+  align-items: center;
+  padding: var(--space-6);
+  background: var(--surface-content);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.door__leadtext {
+  min-width: 0;
+}
+
+.door__title {
+  font-size: var(--text-md);
+  font-weight: 620;
+}
+
+.door__sub {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  line-height: var(--leading-normal);
+}
+
+.door__tally {
+  margin-top: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  color: var(--text-primary);
+}
+
+.door__tally span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.door__search {
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+.door__list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: var(--space-2);
+}
+
+.door__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-content);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.door__row[data-stamped] {
+  border-color: color-mix(in srgb, var(--positive) 40%, transparent);
+  background: color-mix(in srgb, var(--positive) 8%, var(--surface-content));
+}
+
+.door__who {
+  min-width: 0;
+  flex: 1;
+}
+
+.door__name {
+  font-size: var(--text-base);
+  font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.door__state {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.door__design {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin-top: var(--space-5);
+}
+
+.door__shapes {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.door__shape {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--text-secondary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.door__shape[data-active] {
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.door__shape svg {
+  width: 16px;
+  height: 16px;
+}
+
+.door__ink {
+  width: 34px;
+  height: 30px;
+  padding: 2px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------- on an event card */
+
+.event__stamp {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding-top: var(--space-4);
+}
+
+.event__stamptext {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: var(--leading-normal);
+}
+
+.event__stamptext strong {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: 560;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp__ink,
+  .stamp__tip {
+    transition: none;
+  }
+}

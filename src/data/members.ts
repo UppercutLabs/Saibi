@@ -39,6 +39,7 @@ export const members: Member[] = [
         icon: 'event',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-tessel'],
   },
   {
@@ -74,6 +75,7 @@ export const members: Member[] = [
         icon: 'repo',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-halyard', 'srv-bramble'],
   },
   {
@@ -101,6 +103,7 @@ export const members: Member[] = [
         icon: 'repo',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -118,6 +121,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: ['repo-hermes-core'],
     cosmetics: { frameId: 'cos-frame-notch', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -145,6 +149,7 @@ export const members: Member[] = [
         icon: 'chapter',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -171,6 +176,7 @@ export const members: Member[] = [
         icon: 'event',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-tessel'],
   },
   {
@@ -197,6 +203,7 @@ export const members: Member[] = [
         icon: 'solution',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-bramble'],
   },
   {
@@ -214,6 +221,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: 'cos-frame-ring', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -231,6 +239,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: ['repo-hermes-eval'],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-tessel'],
   },
   {
@@ -248,6 +257,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: ['repo-halyard'],
     cosmetics: { frameId: 'cos-frame-notch', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-halyard'],
   },
   {
@@ -266,6 +276,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: ['repo-hermes-eval'],
     cosmetics: { frameId: 'cos-frame-orbit', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -282,6 +293,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -298,6 +310,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: 'cos-frame-ring', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -314,6 +327,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -331,6 +345,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -347,6 +362,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: 'cos-frame-dual', bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-tessel'],
   },
   {
@@ -373,6 +389,7 @@ export const members: Member[] = [
         icon: 'founder',
       },
     ],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-halyard', 'srv-hermes'],
   },
   {
@@ -389,6 +406,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -405,6 +423,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes'],
   },
   {
@@ -421,6 +440,7 @@ export const members: Member[] = [
     pinnedRepositoryIds: [],
     cosmetics: { frameId: 'cos-frame-orbit', bannerId: 'cos-banner-tessel', badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: ['srv-hermes', 'srv-tessel'],
   },
 ];
@@ -463,6 +483,7 @@ function unknownMember(id: string): Member {
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: [],
   };
 }
@@ -496,6 +517,7 @@ export function agentAsMember(agent: {
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: [],
     visibleServerIds: [agent.serverId],
   };
 }

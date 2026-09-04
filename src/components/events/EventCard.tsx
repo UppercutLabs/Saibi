@@ -10,8 +10,10 @@ import { memberById } from '../../data/members';
 import { repositoryById } from '../../data/repositories';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatCountdown, formatDuration, formatEventTime } from '../../lib/time';
+import { passportOf, stampForEvent } from '../../state/selectors';
 import { useStore } from '../../state/store';
 import type { CommunityEvent, RsvpState } from '../../types/domain';
+import { Stamp } from '../passport/Stamp';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip } from '../ui/primitives';
 import './events.css';
@@ -50,6 +52,18 @@ export function EventCard({
   const unique = [...new Set(attendees)];
   const full = unique.length >= event.capacity;
   const approved = status === 'approved';
+
+  // The stamp is shown before it is earned. Knowing what turning up is worth is
+  // most of the reason to turn up.
+  const stamp = stampForEvent(state, event.id);
+  const collected =
+    !!stamp && passportOf(state, state.currentMemberId).some((e) => e.stampId === stamp.id);
+  const mayRunDoor =
+    approved &&
+    (event.hostId === state.currentMemberId ||
+      event.proposedById === state.currentMemberId ||
+      permissions.can('events.checkIn') ||
+      permissions.can('events.approve'));
 
   const setRsvp = (next: RsvpState) => {
     dispatch({ type: 'set-rsvp', eventId: event.id, state: next });
@@ -140,6 +154,23 @@ export function EventCard({
           )}
         </dl>
 
+        {stamp && !compact && (
+          <div className="event__stamp">
+            <Stamp
+              stamp={stamp}
+              size={62}
+              earned={collected}
+              detail={collected ? 'In your passport' : 'Not collected yet'}
+            />
+            <p className="event__stamptext">
+              <strong>{stamp.name}</strong>
+              {collected
+                ? 'Collected. It is in your passport.'
+                : 'Turn up and whoever runs the door stamps you in.'}
+            </p>
+          </div>
+        )}
+
         <footer className="event__foot">
           <div className="event__people">
             <div className="event__host">
@@ -161,6 +192,20 @@ export function EventCard({
           </div>
 
           <div className="event__actions">
+            {mayRunDoor && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  dispatch({
+                    type: 'set-overlay',
+                    overlay: { kind: 'event-door', eventId: event.id },
+                  })
+                }
+              >
+                Run the door
+              </Button>
+            )}
             {status === 'awaiting-approval' ? (
               permissions.can('events.approve') ? (
                 <>

@@ -17,6 +17,7 @@ import { markRead, subscribePresence } from '../adapters/presence';
 import { useAuth } from '../auth/AuthContext';
 import { replaceCosmetics } from '../data/cosmetics';
 import { replaceChapters, replaceEvents, replaceProjects } from '../data/events';
+import { replaceStamps } from '../data/passport';
 import { mergeMembers, replaceMembers } from '../data/members';
 import { replaceRepositories } from '../data/repositories';
 import { replaceMemberships, replaceRoles } from '../data/roles';
@@ -97,6 +98,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         replaceChapters(snapshot.chapters);
         replaceEvents(snapshot.events);
         replaceProjects(snapshot.projects);
+        replaceStamps(snapshot.stamps ?? []);
         replaceRepositories(snapshot.repositories);
         replaceCosmetics(snapshot.cosmetics);
         replaceThemes(snapshot.themes);

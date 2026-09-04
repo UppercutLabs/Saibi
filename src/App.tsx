@@ -14,6 +14,7 @@ import { NewConversationModal } from './components/direct/NewConversationModal';
 import { InventoryModal } from './components/cosmetics/InventoryModal';
 import { ChapterSpace } from './components/events/ChapterSpace';
 import { EventSpace } from './components/events/EventSpace';
+import { DoorModal } from './components/passport/DoorModal';
 import { ProjectSpace } from './components/events/ProjectSpace';
 import { AskQuestionModal } from './components/forum/AskQuestionModal';
 import { ForumSpace } from './components/forum/ForumSpace';
@@ -174,6 +175,9 @@ function Shell() {
       )}
       {state.overlay?.kind === 'event-editor' && (
         <EventEditor eventId={state.overlay.eventId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'event-door' && (
+        <DoorModal eventId={state.overlay.eventId} onClose={closeOverlay} />
       )}
       {state.overlay?.kind === 'link-repository' && (
         <LinkRepositoryModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />

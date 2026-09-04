@@ -51,6 +51,12 @@ export interface Member {
   cosmetics: EquippedCosmetics;
   /** achievements stay visible globally even though reputation does not */
   achievements: Achievement[];
+  /**
+   * The up-to-five stamps this member has chosen to show on their mini profile,
+   * in the order they chose. The passport behind it is not on `Member`: it is
+   * awarded data, held in state and keyed by member id.
+   */
+  showcaseStampIds: ID[];
   /** servers this member has chosen to show publicly */
   visibleServerIds: ID[];
 }
@@ -214,6 +220,7 @@ export type PermissionKey =
   | 'events.propose'
   | 'events.approve'
   | 'events.manageHosts'
+  | 'events.checkIn'
   /* live rooms */
   | 'live.connect'
   | 'live.speak'
@@ -298,7 +305,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     id: 'events',
     label: 'Events and chapters',
     description: 'Proposing, approving and staffing what happens in person.',
-    permissions: ['events.propose', 'events.approve', 'events.manageHosts'],
+    permissions: ['events.propose', 'events.approve', 'events.manageHosts', 'events.checkIn'],
   },
   {
     id: 'live',
@@ -348,6 +355,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'events.approve': 'Approve proposed events',
   'events.propose': 'Propose events',
   'events.manageHosts': 'Verify hosts and ambassadors',
+  'events.checkIn': 'Run the door and award stamps',
   'live.connect': 'Join live rooms',
   'live.speak': 'Speak in live rooms',
   'live.video': 'Share camera and screen',
@@ -780,6 +788,8 @@ export interface CommunityEvent {
   capacity: number;
   attendeeIds: ID[];
   waitlistIds: ID[];
+  /** who was registered at the door as actually turning up, and so stamped */
+  attendedIds: ID[];
   /** members propose, the server team approves */
   proposalStatus: EventProposalStatus;
   proposedById: ID;
@@ -795,6 +805,55 @@ export interface CommunityEvent {
 }
 
 export type RsvpState = 'going' | 'waitlisted' | 'not-going';
+
+/* --------------------------------------------------------------- passport */
+
+/**
+ * Pass[port].
+ *
+ * A stamp is the design; a `PassportEntry` is somebody holding one. They are
+ * separate because the design belongs to the event and is visible before
+ * anybody has earned it — an event shows the stamp you would get for turning
+ * up, which is most of the reason to turn up.
+ *
+ * Stamps travel the way identity does. Reputation stops at the edge of the
+ * server that granted it; a stamp does not, because being somewhere happened
+ * whoever is looking.
+ */
+export type StampShape = 'round' | 'oval' | 'shield' | 'hex' | 'diamond';
+
+/** The device inked in the middle. Mirrors the event blueprints, plus a plain seal. */
+export type StampMark = CommunityEvent['blueprint'] | 'seal';
+
+export interface Stamp {
+  id: ID;
+  serverId: ID;
+  /** the event this was issued for; absent for a stamp cut by hand */
+  eventId?: ID;
+  name: string;
+  /** where it was earned, inked under the mark */
+  place: string;
+  /** optional short monogram, at most four characters */
+  glyph: string;
+  shape: StampShape;
+  mark: StampMark;
+  ink: string;
+  inkSoft: string;
+  issuedOn: string;
+}
+
+/** One stamp in one member's passport. */
+export interface PassportEntry {
+  stampId: ID;
+  memberId: ID;
+  eventId?: ID;
+  awardedAt: string;
+  /** who ran the door; a stamp is never self-awarded */
+  awardedById?: ID;
+}
+
+/** The mini profile shows five. Everything else counts up to it. */
+export const SHOWCASE_LIMIT = 5;
 
 /* ------------------------------------------------------------------- live */
 

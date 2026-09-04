@@ -5,7 +5,7 @@ import { memberships, roles } from '../data/roles';
 import { spaces as spaceFixtures } from '../data/servers';
 import { serverById } from '../data/servers';
 import { displayRole, effectiveRoleIds, resolvePermissions } from './permissions';
-import type { Conversation, ID, PresenceState, Space } from '../types/domain';
+import type { Conversation, ID, PassportEntry, PresenceState, Space, Stamp } from '../types/domain';
 import type { AppState } from './appState';
 
 /** Derived reads over app state. Kept apart from the reducer so both stay small. */
@@ -59,6 +59,38 @@ export const presenceOf = (state: AppState, memberId: ID): PresenceState =>
 
 export const reputationOf = (state: AppState, memberId: ID, serverId = state.activeServerId): number =>
   state.reputation[serverId]?.[memberId] ?? 0;
+
+/* ------------------------------------------------------------- passport */
+
+export const stampById = (state: AppState, id: ID | undefined): Stamp | undefined =>
+  id ? state.stamps.find((stamp) => stamp.id === id) : undefined;
+
+export const stampForEvent = (state: AppState, eventId: ID): Stamp | undefined =>
+  state.stamps.find((stamp) => stamp.eventId === eventId);
+
+/** Somebody's collected stamps, newest first. */
+export const passportOf = (state: AppState, memberId: ID): PassportEntry[] =>
+  state.passport[memberId] ?? [];
+
+/**
+ * The stamps a member has put on show.
+ *
+ * The signed-in member's choice lives in state so an edit is immediate;
+ * everybody else's rides on their profile. Entries are filtered against what
+ * they actually hold, so a stamp that was revoked stops being displayed rather
+ * than rendering as a hole.
+ */
+export function showcaseOf(state: AppState, memberId: ID): Stamp[] {
+  const chosen =
+    memberId === state.currentMemberId
+      ? state.showcase
+      : (memberById(memberId).showcaseStampIds ?? []);
+  const held = new Set(passportOf(state, memberId).map((entry) => entry.stampId));
+  return chosen
+    .filter((id) => held.has(id))
+    .map((id) => stampById(state, id))
+    .filter((stamp): stamp is Stamp => Boolean(stamp));
+}
 
 export const membershipOf = (memberId: ID, serverId: ID) =>
   memberships.find((m) => m.memberId === memberId && m.serverId === serverId);

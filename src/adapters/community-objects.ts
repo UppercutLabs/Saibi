@@ -80,6 +80,8 @@ interface AttendeeRow {
   event_id: string;
   user_id: string;
   state: string;
+  /** null until somebody registers them at the door; absent before the passport migration */
+  attended_at?: string | null;
 }
 
 const BLUEPRINTS: CommunityEvent['blueprint'][] = [
@@ -110,6 +112,7 @@ export function mapEvent(row: EventRow, attendees: AttendeeRow[]): CommunityEven
     capacity: row.capacity,
     attendeeIds: forEvent.filter((a) => a.state === 'going').map((a) => a.user_id),
     waitlistIds: forEvent.filter((a) => a.state === 'waitlisted').map((a) => a.user_id),
+    attendedIds: forEvent.filter((a) => a.attended_at).map((a) => a.user_id),
     proposalStatus: row.proposal_status as CommunityEvent['proposalStatus'],
     proposedById: row.proposed_by ?? '',
     approvedById: row.approved_by ?? undefined,

@@ -23,6 +23,8 @@ export interface ProfileRow {
   bio: string | null;
   pronouns?: string | null;
   location?: string | null;
+  /** absent until the passport migration lands, so it is optional here */
+  showcase_stamp_ids?: string[] | null;
   created_at: string;
 }
 
@@ -144,6 +146,7 @@ export function mapMember(row: ProfileRow, serverIds: ID[]): Member {
     pinnedRepositoryIds: [],
     cosmetics: { frameId: null, bannerId: null, badgeIds: [] },
     achievements: [],
+    showcaseStampIds: (row.showcase_stamp_ids ?? []) as ID[],
     visibleServerIds: serverIds,
   };
 }
@@ -325,5 +328,11 @@ export interface CommunitySnapshot {
   rsvps: Record<ID, import('../types/domain').RsvpState>;
   /** one support agent per server; independent of every other server's */
   agents: Record<ID, import('../types/domain').ServerAgent>;
+  /** every stamp design in reach: issued by these servers, or held by these members */
+  stamps: import('../types/domain').Stamp[];
+  /** awarded stamps, keyed by member id */
+  passport: Record<ID, import('../types/domain').PassportEntry[]>;
+  /** the signed-in member's own showcase, which the mini profile renders */
+  showcaseStampIds: ID[];
   equipped: import('../types/domain').EquippedCosmetics;
 }

@@ -13,6 +13,7 @@ import type { ID } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, ReputationBadge, RoleBadge } from '../ui/primitives';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
+import { PassportShowcase } from '../passport/PassportSection';
 import { useAnchoredCard } from './useAnchoredCard';
 import './profile.css';
 
@@ -113,6 +114,8 @@ export function MemberPopover({
           </div>
           <p className="profilecard__note">Earned here. It does not carry to another server.</p>
         </div>
+
+        <PassportShowcase memberId={memberId} />
 
         {pinned.length > 0 && (
           <div className="profilecard__section">

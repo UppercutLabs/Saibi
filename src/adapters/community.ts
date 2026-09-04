@@ -13,6 +13,7 @@ import type {
 } from '../types/domain';
 import { themes as themeFixtures } from '../data/themes';
 import { loadObjects, type ObjectsSnapshot } from './community-objects';
+import { loadPassport } from './passport';
 import { deriveUnread, loadReactions, loadReads } from './presence';
 import { loadSupport } from './support';
 import {
@@ -97,6 +98,9 @@ function emptySnapshot(user: User): CommunitySnapshot {
     rooms: {},
     rsvps: {},
     agents: {},
+    stamps: [],
+    passport: {},
+    showcaseStampIds: [],
     equipped: { frameId: null, bannerId: null, badgeIds: [] },
   };
 }
@@ -257,6 +261,11 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     handle: me?.handle ?? 'member',
   });
 
+  // Stamps ride the same hydrate as everything else, but they are the one set
+  // that reaches outside the member's own servers: a passport shows what was
+  // earned anywhere.
+  const passport = await loadPassport(serverIds, memberIds);
+
   // A ledger the profile can actually explain a score with.
   const ledgerRes = await supabase
     .from('reputation_ledger')
@@ -294,6 +303,9 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     rooms: objects.rooms,
     rsvps: objects.rsvps,
     agents: objects.agents,
+    stamps: passport.stamps,
+    passport: passport.passport,
+    showcaseStampIds: (me2(profiles, user.id)?.showcase_stamp_ids as ID[] | null) ?? [],
     equipped: {
       frameId: (me2(profiles, user.id)?.equipped_frame_id as ID | null) ?? null,
       bannerId: (me2(profiles, user.id)?.equipped_banner_id as ID | null) ?? null,
