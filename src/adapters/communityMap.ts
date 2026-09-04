@@ -303,5 +303,7 @@ export interface CommunitySnapshot {
   themes: import('../types/domain').ServerTheme[];
   rooms: Record<ID, import('../types/domain').LiveRoom>;
   rsvps: Record<ID, import('../types/domain').RsvpState>;
+  /** one support agent per server; independent of every other server's */
+  agents: Record<ID, import('../types/domain').ServerAgent>;
   equipped: import('../types/domain').EquippedCosmetics;
 }

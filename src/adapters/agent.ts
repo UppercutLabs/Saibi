@@ -1,0 +1,177 @@
+/**
+ * The in-server support agent.
+ *
+ * Nothing here talks to Google. The client asks the `agent` Edge Function,
+ * which holds the API key and — more importantly — decides which knowledge base
+ * the question is answered from. Putting that decision in the browser would
+ * make the isolation between servers a client-side promise; a member of two
+ * communities would be running the code that chooses whether their questions
+ * cross over.
+ *
+ * See `supabase/functions/agent/index.ts`.
+ */
+
+import { supabase } from '../lib/supabase';
+import type { AgentConfidence, ID, ServerAgent, SupportAnswer } from '../types/domain';
+import { mapAnswer, type AnswerRow } from './support';
+
+export interface ServerAgentRow {
+  server_id: string;
+  enabled: boolean;
+  name: string;
+  persona: string;
+  answer_mode: string;
+  confidence_floor: string;
+  hourly_limit: number;
+  updated_at: string;
+}
+
+export function mapServerAgent(row: ServerAgentRow): ServerAgent {
+  return {
+    serverId: row.server_id,
+    enabled: row.enabled,
+    name: row.name || 'Support agent',
+    persona: row.persona ?? '',
+    answerMode: row.answer_mode === 'automatic' ? 'automatic' : 'on-request',
+    confidenceFloor: (['low', 'medium', 'high'].includes(row.confidence_floor)
+      ? row.confidence_floor
+      : 'medium') as AgentConfidence,
+    hourlyLimit: row.hourly_limit,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function loadServerAgents(serverIds: ID[]): Promise<Record<ID, ServerAgent>> {
+  if (serverIds.length === 0) return {};
+  const { data, error } = await supabase
+    .from('server_agents')
+    .select('*')
+    .in('server_id', serverIds);
+  if (error) throw error;
+  return Object.fromEntries(
+    ((data ?? []) as ServerAgentRow[]).map((row) => [row.server_id, mapServerAgent(row)]),
+  );
+}
+
+export async function updateServerAgent(
+  serverId: ID,
+  patch: Partial<Pick<ServerAgent, 'enabled' | 'name' | 'persona' | 'answerMode' | 'confidenceFloor' | 'hourlyLimit'>>,
+): Promise<ServerAgent> {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.enabled !== undefined) row.enabled = patch.enabled;
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.persona !== undefined) row.persona = patch.persona;
+  if (patch.answerMode !== undefined) row.answer_mode = patch.answerMode;
+  if (patch.confidenceFloor !== undefined) row.confidence_floor = patch.confidenceFloor;
+  if (patch.hourlyLimit !== undefined) row.hourly_limit = patch.hourlyLimit;
+
+  const { data, error } = await supabase
+    .from('server_agents')
+    .update(row)
+    .eq('server_id', serverId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapServerAgent(data as ServerAgentRow);
+}
+
+/* -------------------------------------------------------------- asking it */
+
+/**
+ * An Edge Function reports a refusal as a 4xx with a message rather than as a
+ * thrown transport error, so the body is read either way and the message the
+ * database wrote — "this server has reached its hourly limit", "asking the
+ * agent needs the Ask the agent permission" — is what reaches the member.
+ */
+async function invoke<T>(payload: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('agent', { body: payload });
+
+  if (error) {
+    // supabase-js hides the response body behind the error for non-2xx, so it
+    // is pulled back out; otherwise every failure reads "Edge Function returned
+    // a non-2xx status code", which tells nobody anything.
+    const context = (error as { context?: Response }).context;
+    if (context && typeof context.json === 'function') {
+      try {
+        const body = await context.json();
+        if (body?.error) throw new Error(body.error);
+      } catch (parsed) {
+        if (parsed instanceof Error && parsed.message !== 'Unexpected end of JSON input') {
+          throw parsed;
+        }
+      }
+    }
+    throw error;
+  }
+
+  if (data && typeof data === 'object' && 'error' in data) {
+    throw new Error(String((data as { error: unknown }).error));
+  }
+  return data as T;
+}
+
+export interface AnswerResult {
+  answered: boolean;
+  confidence: AgentConfidence;
+  /** present when it answered; already persisted as an agent answer row */
+  answer?: SupportAnswer;
+  /** present when it declined */
+  reason?: string;
+}
+
+/**
+ * Asks the server's agent to answer a question.
+ *
+ * When it answers, the row is already written — by the Edge Function, as the
+ * caller, under the same policy a member's answer uses — so the thread only has
+ * to render what comes back. When it declines, nothing is written: a thread
+ * with no answer is more honest than one carrying a shrug.
+ */
+export async function askAgentForAnswer(input: {
+  serverId: ID;
+  questionId: ID;
+}): Promise<AnswerResult> {
+  const result = await invoke<{
+    answered: boolean;
+    confidence: AgentConfidence;
+    answer?: AnswerRow;
+    reason?: string;
+  }>({
+    serverId: input.serverId,
+    kind: 'answer-question',
+    questionId: input.questionId,
+  });
+
+  return {
+    answered: result.answered,
+    confidence: result.confidence,
+    reason: result.reason,
+    answer: result.answer ? mapAnswer(result.answer, []) : undefined,
+  };
+}
+
+/** Inline "Ask the agent" on a code block. Nothing is written for this one. */
+export async function askAgentAboutCode(input: {
+  serverId: ID;
+  code: string;
+  language: string;
+  lines?: [number, number];
+}): Promise<{ body: string; confidence: AgentConfidence; articleIds: ID[] }> {
+  const result = await invoke<{
+    body: string;
+    confidence: AgentConfidence;
+    articleIds: ID[];
+  }>({
+    serverId: input.serverId,
+    kind: 'explain-code',
+    code: input.code,
+    language: input.language,
+    lines: input.lines,
+  });
+
+  return {
+    body: result.body,
+    confidence: result.confidence,
+    articleIds: result.articleIds ?? [],
+  };
+}

@@ -10,6 +10,7 @@ import {
   WarningDiamondIcon,
 } from '@phosphor-icons/react';
 
+import { askAgentForAnswer } from '../../adapters/agent';
 import { acceptSolutions, postAnswer, promoteAnswer, setHelpful } from '../../adapters/support';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
@@ -25,7 +26,7 @@ import {
 } from '../../state/reputation';
 import { useStore } from '../../state/store';
 import { membershipOf, reputationOf, rolesForServer } from '../../state/selectors';
-import type { ID, SupportAnswer, SupportQuestion } from '../../types/domain';
+import type { ID, KnowledgeArticle, SupportAnswer, SupportQuestion } from '../../types/domain';
 import { CodeBlock } from '../repo/CodeBlock';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, IconButton, RoleBadge } from '../ui/primitives';
@@ -259,22 +260,142 @@ export function QuestionThread({
         ))}
       </ol>
 
-      {question.answers.length === 0 && (
-        <div className="thread__waiting">
-          <SparkleIcon size={16} />
-          <div>
-            <p>
-              Nobody has answered yet. The support agent searched the knowledge base and did not find
-              a confident match, so it has left this one to people.
-            </p>
-            <p className="thread__waitingnote">
-              The agent answers only when it is confident, and always says when it is the one talking.
-            </p>
-          </div>
-        </div>
-      )}
+      <AgentPrompt question={question} />
 
       <AnswerComposer question={question} />
+    </div>
+  );
+}
+
+/**
+ * Asking the server's agent.
+ *
+ * Never automatic from the client: the agent runs because somebody asked it to,
+ * or because the server set its answer mode to automatic — and either way the
+ * decision is the server's, checked in `claim_agent_run` against the asker's
+ * `agent.ask` permission and the server's hourly limit. Nothing is written when
+ * it declines, because a thread with no answer says more than one carrying a
+ * shrug.
+ */
+function AgentPrompt({ question }: { question: SupportQuestion }) {
+  const { state, dispatch, reload } = useStore();
+  const permissions = usePermissions();
+  const server = serverById(state.activeServerId);
+  const agent = state.agents[server.id];
+
+  const [busy, setBusy] = useState(false);
+  const [declined, setDeclined] = useState<string | null>(null);
+
+  const alreadyAnswered = question.answers.some((answer) => answer.agent);
+  const mayAsk = permissions.can('agent.ask');
+
+  // Once it has spoken, or the thread is settled, it has nothing to add.
+  if (alreadyAnswered || question.status === 'solved') return null;
+
+  if (!agent?.enabled) {
+    // Only worth saying when there is nothing else on the thread at all.
+    if (question.answers.length > 0) return null;
+    return (
+      <div className="thread__waiting">
+        <SparkleIcon size={16} />
+        <div>
+          <p>Nobody has answered yet.</p>
+          <p className="thread__waitingnote">
+            This server has not turned its support agent on. An agent answers from the server's own
+            knowledge base, so it is worth having one written first.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const ask = async () => {
+    setBusy(true);
+    setDeclined(null);
+    try {
+      const result = await askAgentForAnswer({ serverId: server.id, questionId: question.id });
+      if (result.answered && result.answer) {
+        dispatch({ type: 'add-answer', questionId: question.id, answer: result.answer });
+        reload();
+      } else {
+        setDeclined(result.reason ?? 'The agent did not find an answer.');
+      }
+    } catch (error) {
+      setDeclined(error instanceof Error ? error.message : 'The agent could not be reached.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="thread__waiting">
+      <SparkleIcon size={16} />
+      <div>
+        <p>
+          {question.answers.length === 0
+            ? `Nobody has answered yet. ${agent.name} can look through this server's knowledge base.`
+            : `${agent.name} has not looked at this one yet.`}
+        </p>
+        <p className="thread__waitingnote">
+          It reads only {server.name}'s approved knowledge base — nothing from any other community —
+          cites what it used, and says so when it does not know. Its answer is labelled and can
+          never be accepted as the fix.
+        </p>
+        {declined && <p className="thread__declined">{declined}</p>}
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={busy}
+          disabled={!mayAsk || busy}
+          title={mayAsk ? undefined : 'Asking the agent needs the Ask the support agent permission.'}
+          icon={<SparkleIcon size={13} weight="fill" />}
+          style={{ marginTop: 'var(--space-4)' }}
+          onClick={() => void ask()}
+        >
+          Ask {agent.name}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What an agent answer drew on.
+ *
+ * Named articles rather than a count, because "drawn from 3 articles" is not
+ * checkable and the whole point of restricting the agent to one server's
+ * knowledge base is that its work can be checked.
+ */
+function AgentSources({ answer }: { answer: SupportAnswer }) {
+  const { state } = useStore();
+  const ids = answer.agent?.sourceArticleIds ?? [];
+  const cited = ids
+    .map((id) => state.articles.find((article) => article.id === id))
+    .filter((article): article is KnowledgeArticle => Boolean(article));
+
+  return (
+    <div className="answer__sources">
+      {cited.length > 0 ? (
+        <p>
+          Drawn from{' '}
+          {cited.map((article, index) => (
+            <span key={article.id}>
+              {index > 0 && (index === cited.length - 1 ? ' and ' : ', ')}
+              <em title={article.summary}>{article.title}</em>
+            </span>
+          ))}
+          , in this server's knowledge base.
+        </p>
+      ) : (
+        <p>
+          The agent cited no article. Treat it as a starting point rather than an answer from the
+          knowledge base.
+        </p>
+      )}
+      <p>
+        The agent cannot accept its own answer, and nothing reaches the knowledge base without a
+        moderator.
+      </p>
     </div>
   );
 }
@@ -448,7 +569,12 @@ function AnswerCard({
               <SparkleIcon size={16} weight="fill" />
             </span>
             <div className="answer__identity">
-              <span className="answer__name">{answer.agent?.name}</span>
+              {/* The display name is the server's live agent name, so renaming
+                * it renames it on every answer it has written rather than only
+                * on the next one. */}
+              <span className="answer__name">
+                {state.agents[server.id]?.name ?? answer.agent?.name}
+              </span>
               <span className="answer__when">
                 Suggested answer · {answer.agent?.confidence} confidence ·{' '}
                 {formatRelative(answer.createdAt)}
@@ -482,13 +608,7 @@ function AnswerCard({
       <div className="answer__body">{renderRichText(answer.body, state.currentMemberId)}</div>
       {answer.code && <CodeBlock attachment={answer.code} />}
 
-      {isAgent && (
-        <p className="answer__sources">
-          Drawn from {answer.agent?.sourceArticleIds.length ?? 0} knowledge base{' '}
-          {answer.agent?.sourceArticleIds.length === 1 ? 'article' : 'articles'}. The agent cannot
-          accept its own answer, and nothing is added to the knowledge base without a moderator.
-        </p>
-      )}
+      {isAgent && <AgentSources answer={answer} />}
 
       <footer className="answer__foot">
         <button

@@ -10,6 +10,7 @@ import {
 
 import { agentAdapter } from '../../adapters';
 import { highlightLines, languageLabel } from '../../lib/highlight';
+import { useStore } from '../../state/store';
 import type { CodeAttachment } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import type { MenuSpec } from '../menu/types';
@@ -34,11 +35,17 @@ interface CodeBlockProps {
  */
 export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCreateIssue }: CodeBlockProps) {
   const { handler, open } = useContextMenu();
+  const { state } = useStore();
   const [expanded, setExpanded] = useState(density === 'full');
   const [copied, setCopied] = useState(false);
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+
+  // The agent belongs to the server the block is being read in. There is no
+  // global agent to fall back on, which is why an explanation is unavailable
+  // until this server turns one on.
+  const agent = state.agents[state.activeServerId];
 
   const lines = useMemo(
     () => highlightLines(attachment.code, attachment.language),
@@ -61,13 +68,24 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
   const askAgent = async (lineRange?: [number, number]) => {
     setAsking(true);
     setExplanation(null);
-    const answer = await agentAdapter.explainCode({
-      code: attachment.code,
-      language: attachment.language,
-      lines: lineRange,
-    });
-    setExplanation(answer);
-    setAsking(false);
+    try {
+      const answer = await agentAdapter.explainCode({
+        serverId: state.activeServerId,
+        code: attachment.code,
+        language: attachment.language,
+        lines: lineRange,
+      });
+      setExplanation(answer.body);
+    } catch (error) {
+      // The reason is the useful part — "this server has not turned its agent
+      // on", "hourly limit reached" — so it is shown where the answer would be
+      // rather than swallowed into a generic failure.
+      setExplanation(
+        error instanceof Error ? error.message : 'The agent could not be reached.',
+      );
+    } finally {
+      setAsking(false);
+    }
   };
 
   const lineNumberOf = (index: number) => attachment.startLine + index;
@@ -98,8 +116,12 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
         { kind: 'separator' as const, id: 'sep-1' },
         {
           id: 'explain',
-          label: lineNumber ? 'Explain this line' : 'Explain this block',
+          label: lineNumber
+            ? `Ask ${agent?.name ?? 'the agent'} about this line`
+            : `Ask ${agent?.name ?? 'the agent'} about this block`,
           icon: <SparkleIcon />,
+          disabled: !agent?.enabled,
+          disabledReason: 'This server has not turned its support agent on.',
           onSelect: () => askAgent(lineNumber ? [lineNumber, lineNumber] : undefined),
         },
         {
@@ -195,7 +217,7 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
       {(asking || explanation) && (
         <div className="code__agent">
           <Chip tone="agent">
-            <SparkleIcon size={11} weight="fill" /> Agent
+            <SparkleIcon size={11} weight="fill" /> {agent?.name ?? 'Agent'}
           </Chip>
           {asking ? (
             <p className="code__agent-text code__agent-text--pending">Reading the block</p>
@@ -207,7 +229,8 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
                 </p>
               ))}
               <p className="code__agent-note">
-                Suggested by the support agent. Check it before relying on it.
+                Suggested by this server's support agent, from its knowledge base only. Check it
+                before relying on it.
               </p>
             </div>
           )}

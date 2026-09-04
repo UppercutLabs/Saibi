@@ -1,0 +1,329 @@
+/**
+ * The in-server support agent.
+ *
+ * This runs on Supabase Edge Functions rather than in the browser, for two
+ * reasons that are not really about convenience:
+ *
+ *   1. `GOOGLE_API_KEY` is a secret. A Vite client bundles every `VITE_`
+ *      variable into `dist/`, so a key shipped that way is public the moment the
+ *      app is deployed, and anybody who opens the page can spend the
+ *      community's quota. The key is set with `supabase secrets set` and never
+ *      leaves this process.
+ *
+ *   2. The isolation between servers has to be enforced somewhere the client
+ *      cannot reach. If the browser chose which knowledge articles went into the
+ *      prompt, then a member of two servers would have a client capable of
+ *      mixing them — by bug or by tampering. Here the server id is a parameter
+ *      to `agent_corpus()`, a definer function that filters every row on it, so
+ *      there is no request that reaches another server's knowledge base.
+ *
+ * Everything this function does with the database, it does as the caller: the
+ * Supabase client is built from their Authorization header, so RLS applies to
+ * it exactly as it would in the browser. The function holds one capability the
+ * caller does not — the API key — and nothing else.
+ */
+
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+
+import {
+  corpusBlock,
+  meetsFloor,
+  parseSuggestion,
+  RESPONSE_SCHEMA,
+  selectArticles,
+  systemInstruction,
+  verifyCitations,
+  fence,
+  type Article,
+  type Suggestion,
+} from './corpus.ts';
+
+const MODEL = 'gemini-3.8-flash';
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+interface AskBody {
+  serverId: string;
+  kind: 'answer-question' | 'explain-code';
+  questionId?: string;
+  /** for explain-code */
+  code?: string;
+  language?: string;
+  lines?: [number, number];
+}
+
+interface GeminiResult {
+  suggestion: Suggestion;
+  promptTokens: number;
+  responseTokens: number;
+}
+
+async function callGemini(input: {
+  apiKey: string;
+  system: string;
+  prompt: string;
+}): Promise<GeminiResult> {
+  const response = await fetch(GEMINI_URL, {
+    method: 'POST',
+    headers: {
+      'x-goog-api-key': input.apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: input.system }] },
+      contents: [{ role: 'user', parts: [{ text: input.prompt }] }],
+      generationConfig: {
+        // Gemini 3 replaced thinking_budget with a level, and rejects
+        // temperature/top_p/top_k outright, so neither is sent.
+        thinkingConfig: { thinkingLevel: 'low' },
+        responseMimeType: 'application/json',
+        responseSchema: RESPONSE_SCHEMA,
+        maxOutputTokens: 2048,
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Gemini returned ${response.status}: ${detail.slice(0, 300)}`);
+  }
+
+  const payload = await response.json();
+  const blocked = payload?.promptFeedback?.blockReason;
+  if (blocked) throw new Error(`Gemini declined the request: ${blocked}`);
+
+  const text: string = (payload?.candidates?.[0]?.content?.parts ?? [])
+    .map((part: { text?: string }) => part.text ?? '')
+    .join('')
+    .trim();
+
+  if (!text) throw new Error('Gemini returned an empty response.');
+
+  return {
+    suggestion: parseSuggestion(text),
+    promptTokens: payload?.usageMetadata?.promptTokenCount ?? 0,
+    responseTokens: payload?.usageMetadata?.candidatesTokenCount ?? 0,
+  };
+}
+
+/* ------------------------------------------------------------------ serve */
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const apiKey = Deno.env.get('GOOGLE_API_KEY');
+  if (!apiKey) {
+    return json(
+      { error: 'The agent is not configured. GOOGLE_API_KEY is not set on this project.' },
+      500,
+    );
+  }
+
+  const authorization = request.headers.get('Authorization');
+  if (!authorization) return json({ error: 'Not signed in' }, 401);
+
+  // Everything below runs as the caller. This function deliberately never
+  // constructs a service-role client: it must not be able to read anything the
+  // member could not read for themselves.
+  // The anon/publishable key only identifies the project; the caller's
+  // Authorization header is what decides what may be read.
+  const supabase: SupabaseClient = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? '',
+    { global: { headers: { Authorization: authorization } } },
+  );
+
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth?.user) return json({ error: 'Not signed in' }, 401);
+
+  let body: AskBody;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Malformed request' }, 400);
+  }
+
+  const { serverId, kind } = body;
+  if (!serverId || (kind !== 'answer-question' && kind !== 'explain-code')) {
+    return json({ error: 'serverId and a known kind are required' }, 400);
+  }
+
+  // The config, read under RLS: a server the caller is not in returns nothing.
+  const { data: agent, error: agentError } = await supabase
+    .from('server_agents')
+    .select('*')
+    .eq('server_id', serverId)
+    .maybeSingle();
+  if (agentError) return json({ error: agentError.message }, 400);
+  if (!agent) return json({ error: 'No agent for that server' }, 404);
+  if (!agent.enabled) return json({ error: 'This server has not turned its agent on' }, 409);
+
+  const { data: server } = await supabase
+    .from('servers')
+    .select('name')
+    .eq('id', serverId)
+    .maybeSingle();
+
+  // The question, if there is one. Bound to this server, so the answer cannot
+  // be written onto a thread in a different one.
+  let question: { id: string; title: string; body: string; code: unknown } | null = null;
+  if (kind === 'answer-question') {
+    if (!body.questionId) return json({ error: 'questionId is required' }, 400);
+    const { data } = await supabase
+      .from('support_questions')
+      .select('id, title, body, code')
+      .eq('id', body.questionId)
+      .eq('server_id', serverId)
+      .maybeSingle();
+    if (!data) return json({ error: 'That question is not in this server' }, 404);
+    question = data;
+  }
+
+  // Claims the rate-limit slot and checks the permission before anything is
+  // spent. It raises rather than returning false, so the message is the
+  // database's own.
+  const { data: runId, error: claimError } = await supabase.rpc('claim_agent_run', {
+    p_server: serverId,
+    p_kind: kind,
+    p_question: question?.id ?? null,
+  });
+  if (claimError) return json({ error: claimError.message }, 429);
+
+  const finish = (fields: Record<string, unknown>) =>
+    supabase.rpc('finish_agent_run', { p_run: runId, ...fields });
+
+  try {
+    const { data: corpus, error: corpusError } = await supabase.rpc('agent_corpus', {
+      p_server: serverId,
+      p_limit: 60,
+    });
+    if (corpusError) throw new Error(corpusError.message);
+
+    const articles = (corpus ?? []) as Article[];
+
+    const query =
+      kind === 'answer-question'
+        ? `${question?.title ?? ''} ${question?.body ?? ''}`
+        : `${body.language ?? ''} ${body.code ?? ''}`;
+    const chosen = selectArticles(articles, query);
+
+    const prompt =
+      kind === 'answer-question'
+        ? [
+            corpusBlock(chosen),
+            '',
+            'A member of this community asked:',
+            '',
+            // The question is member-written too, so it is fenced for the same
+            // reason the articles are: nothing a member types is an instruction.
+            `<question>`,
+            `<title>${fence(question?.title ?? '')}</title>`,
+            `<body>${fence(question?.body ?? '')}</body>`,
+            question?.code
+              ? `<code>${fence(JSON.stringify(question.code).slice(0, 4000))}</code>`
+              : '',
+            `</question>`,
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : [
+            corpusBlock(chosen),
+            '',
+            'A member asked what this code does. Explain it, using the knowledge base',
+            'above wherever it is relevant to how this community\'s software behaves.',
+            '',
+            `<code language="${fence(body.language ?? 'text')}"${
+              body.lines ? ` lines="${Number(body.lines[0])}-${Number(body.lines[1])}"` : ''
+            }>`,
+            fence((body.code ?? '').slice(0, 8000)),
+            '</code>',
+          ].join('\n');
+
+    const { suggestion, promptTokens, responseTokens } = await callGemini({
+      apiKey,
+      system: systemInstruction(agent.name, agent.persona ?? '', server?.name ?? 'this community'),
+      prompt,
+    });
+
+    // Checked against what was actually put in front of the model, not the
+    // whole corpus: "drawn from these articles" has to mean the ones it saw.
+    const cited = verifyCitations(suggestion.article_ids, chosen);
+    const willAnswer = suggestion.answered && meetsFloor(suggestion.confidence, agent.confidence_floor);
+
+    await finish({
+      p_model: MODEL,
+      p_article_ids: cited,
+      p_confidence: suggestion.confidence,
+      p_answered: willAnswer,
+      p_prompt_tokens: promptTokens,
+      p_response_tokens: responseTokens,
+      p_error: null,
+    });
+
+    if (kind === 'explain-code') {
+      return json({
+        answered: willAnswer,
+        confidence: suggestion.confidence,
+        body: suggestion.body,
+        articleIds: cited,
+      });
+    }
+
+    if (!willAnswer) {
+      return json({
+        answered: false,
+        confidence: suggestion.confidence,
+        reason:
+          articles.length === 0
+            ? 'This server\'s knowledge base is empty, so the agent has nothing to answer from.'
+            : suggestion.answered
+              ? `The agent was only ${suggestion.confidence} confident, and this server asks for ${agent.confidence_floor}.`
+              : 'The agent searched the knowledge base and did not find an answer.',
+      });
+    }
+
+    // Written as the caller, under the same policy a member's answer uses. The
+    // row is flagged as agent output, which is what stops `accept_solutions`
+    // from ever letting it be marked as the fix.
+    const { data: answer, error: answerError } = await supabase
+      .from('support_answers')
+      .insert({
+        question_id: question?.id,
+        author_id: null,
+        body: suggestion.body,
+        is_agent: true,
+        agent_kind: 'support',
+        agent_confidence: suggestion.confidence,
+        source_article_ids: cited,
+      })
+      .select('*')
+      .single();
+    if (answerError) throw new Error(answerError.message);
+
+    return json({ answered: true, confidence: suggestion.confidence, answer });
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : 'The agent failed.';
+    await finish({
+      p_model: MODEL,
+      p_article_ids: [],
+      p_confidence: null,
+      p_answered: false,
+      p_prompt_tokens: 0,
+      p_response_tokens: 0,
+      p_error: message.slice(0, 500),
+    });
+    return json({ error: message }, 502);
+  }
+});

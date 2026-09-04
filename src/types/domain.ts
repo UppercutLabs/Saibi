@@ -189,6 +189,7 @@ export type PermissionKey =
   | 'manage.invites'
   | 'manage.cosmetics'
   | 'manage.terminology'
+  | 'manage.agent'
   /* moderation */
   | 'moderate.messages'
   | 'moderate.members'
@@ -206,6 +207,7 @@ export type PermissionKey =
   | 'knowledge.promote'
   | 'knowledge.edit'
   | 'solution.markAny'
+  | 'agent.ask'
   /* events */
   | 'events.propose'
   | 'events.approve'
@@ -249,6 +251,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       'manage.roles',
       'manage.invites',
       'manage.cosmetics',
+      'manage.agent',
     ],
   },
   {
@@ -280,7 +283,13 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     id: 'support',
     label: 'Support and knowledge',
     description: 'The question, solution and knowledge-base loop.',
-    permissions: ['solution.markAny', 'knowledge.promote', 'knowledge.edit', 'reputation.award'],
+    permissions: [
+      'solution.markAny',
+      'knowledge.promote',
+      'knowledge.edit',
+      'agent.ask',
+      'reputation.award',
+    ],
   },
   {
     id: 'events',
@@ -316,6 +325,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'manage.invites': 'Manage invites',
   'manage.cosmetics': 'Create cosmetics',
   'manage.terminology': 'Rename platform terms',
+  'manage.agent': 'Configure the support agent',
   'moderate.messages': 'Delete and moderate messages',
   'moderate.members': 'Time members out',
   'moderate.nicknames': 'Change nicknames',
@@ -330,6 +340,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'knowledge.promote': 'Promote to knowledge base',
   'knowledge.edit': 'Edit knowledge articles',
   'solution.markAny': "Mark solutions on others' questions",
+  'agent.ask': 'Ask the support agent',
   'events.approve': 'Approve proposed events',
   'events.propose': 'Propose events',
   'events.manageHosts': 'Verify hosts and ambassadors',
@@ -950,6 +961,46 @@ export const THEME_TOKEN_KEYS = [
   'code-punctuation',
   'code-type',
 ] as const satisfies readonly (keyof ThemeTokens)[];
+
+/* ------------------------------------------------------------- the agent */
+
+export type AgentConfidence = 'high' | 'medium' | 'low';
+
+/**
+ * A server's support agent.
+ *
+ * One per server and independent of every other: it reads that server's
+ * approved knowledge base and nothing else, so a member of two communities gets
+ * two agents that know nothing about each other. The isolation lives in the
+ * database — `agent_corpus()` filters on the server id — rather than in
+ * whatever prompt the client happens to assemble.
+ */
+export interface ServerAgent {
+  serverId: ID;
+  /** off until somebody turns it on; an empty knowledge base has nothing to say */
+  enabled: boolean;
+  name: string;
+  /** owner guidance on tone and scope; it cannot widen what the agent may read */
+  persona: string;
+  /** whether it answers when asked, or on every new question */
+  answerMode: 'on-request' | 'automatic';
+  /** below this the agent says it does not know rather than guessing */
+  confidenceFloor: AgentConfidence;
+  /** runs per hour across the whole server, because the API key is a shared cost */
+  hourlyLimit: number;
+  updatedAt: string;
+}
+
+/** What the agent did with one request, whether or not it produced an answer. */
+export interface AgentOutcome {
+  answered: boolean;
+  confidence: AgentConfidence;
+  /** the answer, when it answered */
+  body?: string;
+  /** why it did not, when it did not */
+  reason?: string;
+  articleIds: ID[];
+}
 
 /* ------------------------------------------------------- reputation ledger */
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { askAgentForAnswer } from '../../adapters/agent';
 import { askQuestion } from '../../adapters/support';
 import { serverById, spaceById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -38,7 +39,7 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
     setBusy(true);
     setError(null);
     try {
-      await askQuestion({
+      const question = await askQuestion({
         spaceId,
         serverId: space.serverId,
         authorId: state.currentMemberId,
@@ -53,6 +54,23 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
       });
       onClose();
       reload();
+
+      // A server that set its agent to answer every question gets that here.
+      // It is not awaited: the question is already posted, and a slow or
+      // rate-limited agent should not hold the modal open. The run is still
+      // permission-checked and counted server-side, so firing it from the
+      // client buys nobody anything they did not already have.
+      const agent = state.agents[space.serverId];
+      if (agent?.enabled && agent.answerMode === 'automatic') {
+        void askAgentForAnswer({ serverId: space.serverId, questionId: question.id })
+          .then((result) => {
+            if (result.answered) reload();
+          })
+          .catch(() => {
+            // Declining, or being over the hourly limit, is not the asker's
+            // problem: the thread is open and people can answer it.
+          });
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not post the question.');
     } finally {

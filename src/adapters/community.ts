@@ -96,6 +96,7 @@ function emptySnapshot(user: User): CommunitySnapshot {
     themes: [],
     rooms: {},
     rsvps: {},
+    agents: {},
     equipped: { frameId: null, bannerId: null, badgeIds: [] },
   };
 }
@@ -230,6 +231,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
         themes: [],
         rooms: {},
         rsvps: {},
+        agents: {},
       }),
     ),
   ]);
@@ -288,6 +290,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     themes: objects.themes,
     rooms: objects.rooms,
     rsvps: objects.rsvps,
+    agents: objects.agents,
     equipped: {
       frameId: (me2(profiles, user.id)?.equipped_frame_id as ID | null) ?? null,
       bannerId: (me2(profiles, user.id)?.equipped_banner_id as ID | null) ?? null,

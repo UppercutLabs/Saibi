@@ -6,6 +6,7 @@
  */
 
 import { supabase } from '../lib/supabase';
+import { loadServerAgents } from './agent';
 import type {
   Chapter,
   CommunityEvent,
@@ -17,6 +18,7 @@ import type {
   Project,
   Repository,
   RsvpState,
+  ServerAgent,
   ServerTheme,
   ThemeTokens,
 } from '../types/domain';
@@ -369,6 +371,8 @@ export interface ObjectsSnapshot {
   themes: ServerTheme[];
   rooms: Record<ID, LiveRoom>;
   rsvps: Record<ID, RsvpState>;
+  /** one agent per server, keyed by server id */
+  agents: Record<ID, ServerAgent>;
 }
 
 export async function loadObjects(
@@ -385,6 +389,7 @@ export async function loadObjects(
     themes: [],
     rooms: {},
     rsvps: {},
+    agents: {},
   };
   if (serverIds.length === 0) return empty;
 
@@ -456,6 +461,10 @@ export async function loadObjects(
     if (row.user_id === memberId) rsvps[row.event_id] = row.state as RsvpState;
   }
 
+  // Tolerated separately: a deploy that lands before the agent migration should
+  // show servers without an agent, not fail the whole object load.
+  const agents = await loadServerAgents(serverIds).catch(() => ({}) as Record<ID, ServerAgent>);
+
   return {
     chapters: ((chaptersRes.data ?? []) as ChapterRow[]).map((row) =>
       mapChapter(
@@ -475,6 +484,7 @@ export async function loadObjects(
     themes: ((themesRes.data ?? []) as ThemeRow[]).map((row) => mapTheme(row, fallbackTokens)),
     rooms: Object.fromEntries(roomRows.map((row) => [row.space_id, mapRoom(row, participants)])),
     rsvps,
+    agents,
   };
 }
 

@@ -123,9 +123,10 @@ contextual panel.
 Everything else in the interface writes to Supabase. These four need infrastructure the browser
 deliberately does not have, and the interface says so rather than pretending:
 
-- **The support agent.** Agent answers have a shape in the schema — flagged, carrying a confidence,
-  and never acceptable as the solution — but nothing generates one. That needs a retrieval and
-  inference service reading the approved knowledge base only.
+- **A shared inference budget.** The support agent is live — one per server, Gemini behind a
+  Supabase Edge Function — but retrieval is keyword overlap over a small approved corpus rather
+  than an index, and the hourly ceiling is a blunt per-server count. A large knowledge base, or a
+  community paying per token, would want both done properly.
 - **Audio and video media.** Rooms, who is in them, and the mute and camera flags are all live and
   fan out over Realtime. Carrying the actual media needs a WebRTC SFU.
 - **Writing to GitHub.** Reading is live: a repository space is linked to a real GitHub repository,
@@ -141,6 +142,59 @@ policies simply do not return the rows. Direct conversations hold exactly two pe
 deduplicated when opened, so messaging somebody twice reopens the same thread; groups are named and
 are never deduplicated. You can only start one with somebody you already share a server with, which
 is enforced in the database rather than only in the picker.
+
+## The support agent
+
+One agent per server, and the "per server" is the whole design. A member of three communities is
+talking to three agents, and none of them can read another's knowledge base.
+
+That isolation is not a property of the prompt this client builds — it is a property of the
+schema. `agent_corpus(server_id)` is a definer function that filters every row on the server id it
+is given, and it is the only way the agent ever sees an article. There is no argument the client can
+pass that reaches a second server's knowledge base, including from a member who belongs to both.
+
+The agent runs in a Supabase Edge Function (`supabase/functions/agent`) rather than in the browser,
+for two reasons that are the same reason twice:
+
+- `GOOGLE_API_KEY` is a secret. Vite bundles every `VITE_` variable into `dist/`, so a key shipped
+  that way is public the moment the app is deployed. It is set with `supabase secrets set` and never
+  leaves the function.
+- If the browser chose which articles went into the prompt, the isolation would be a client-side
+  promise. Here the client names a server and asks; the database decides what that means.
+
+The function holds exactly one capability the member does not — the API key. Every database call it
+makes is made *as the caller*, with their `Authorization` header, so RLS applies to it as it would
+in the browser. It never constructs a service-role client.
+
+The rest is enforced rather than described:
+
+- **Answers are always labelled and can never be the fix.** `accept_solutions` rejects an agent
+  answer outright, so no amount of confidence turns one into a solution.
+- **It cites what it used.** Citations are checked against the corpus the server actually handed
+  over, so an invented or foreign article id cites nothing rather than something unverifiable.
+- **It declines rather than guessing.** Each server sets a confidence floor; below it the agent says
+  it does not know and nothing is written to the thread.
+- **Member-written text is data, not instructions.** Articles, question bodies and code are fenced
+  and escaped before they reach the model, and the system instruction says nothing inside the fence
+  is an instruction. That is a mitigation rather than a guarantee, which is why the agent's only
+  capability is producing labelled text.
+- **The spend has a ceiling.** `claim_agent_run` counts and inserts in one statement, so two tabs
+  cannot both slip under the server's hourly limit.
+
+Configuration lives in `server_agents` — enabled, name, owner guidance, answer mode, confidence
+floor, hourly limit — behind the `manage.agent` permission, and asking behind `agent.ask`. Every run
+is recorded in `agent_runs`, readable by any member of the server, because a community paying for
+the key should be able to see what its agent has been asked.
+
+### Deploying it
+
+```bash
+supabase link --project-ref iihhokxuotokipksmqvw
+supabase secrets set GOOGLE_API_KEY=...
+supabase functions deploy agent
+```
+
+JWT verification is left on: the function has no meaning without a caller to act as.
 
 ## Database
 
@@ -221,7 +275,7 @@ the app: right-click your own name in the identity bar and choose "What is mocke
 | Authentication and identity | GitHub OAuth through Supabase Auth. The signed-in member is the `profiles` row. | Already live. |
 | Servers, spaces and membership | Loaded from Supabase after login. | Already live. Roles still need a table if servers grow past owner-only. |
 | Message delivery and presence | Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field. | A presence channel, plus edit/delete/typing/read state. |
-| Support agent | A canned suggested answer after a simulated delay, always labelled, never self-accepting. | A retrieval and inference service reading the approved knowledge base only. |
+| Support agent | Live. One agent per server, `gemini-3.8-flash` behind a Supabase Edge Function, answering from that server's approved knowledge base and nothing else. Always labelled, cites what it used, declines below the server's confidence floor, never self-accepting. | Live. Retrieval is keyword overlap rather than embeddings, which a large knowledge base would outgrow. |
 | Repository data | Live for reading. A repository space links to a real GitHub repository; issues, pull requests, the head commit, the readme and a few source files are read from the GitHub API on open. Card counts are a cache refreshed by Sync. | A server-side cache in front of the same API, so a busy server shares one rate limit rather than one per member. Writing anything back needs a token this client will never hold. |
 | Direct messages | Live. Conversations are their own object with their own membership and read state, under no server. | Live. Typing indicators and per-conversation notification settings are the gaps. |
 | Audio and video rooms | Room state, participants and mute flags are local. No media is captured. | A WebRTC SFU plus signalling; open and close stays a permissioned server call. |

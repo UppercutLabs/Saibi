@@ -11,13 +11,8 @@
  * the same descriptions, so the two cannot drift.
  */
 
-import type {
-  AgentAuthor,
-  CodeAttachment,
-  ID,
-  Message,
-  SupportAnswer,
-} from '../types/domain';
+import { askAgentAboutCode, askAgentForAnswer, type AnswerResult } from './agent';
+import type { ID, Message } from '../types/domain';
 
 export interface MockBoundary {
   id: string;
@@ -60,9 +55,9 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'agent',
     label: 'Support agent',
     today:
-      'Not built. Agent answers have a shape in the schema — they are flagged, carry a confidence, and can never be accepted as the solution — but nothing generates one.',
+      'Live. One agent per server, running Gemini behind a Supabase Edge Function. It reads that server\'s approved knowledge base and nothing else — the corpus is chosen by a database function keyed on the server id, so a member of two communities cannot make one answer from the other\'s articles. It cites the articles it used, declines below the confidence floor the server sets, and its answers are labelled and can never be accepted as the solution.',
     replacement:
-      'A retrieval and inference service reading the approved knowledge base only, answering when confident and routing the rest to people.',
+      'Live. Retrieval is keyword overlap over a small approved corpus rather than embeddings; a large knowledge base would want an index.',
   },
   {
     id: 'events',
@@ -150,45 +145,34 @@ export const messagingAdapter: MessagingAdapter = {
 
 /* -------------------------------------------------------------------- agent */
 
+/**
+ * The support agent.
+ *
+ * Both calls go to the `agent` Edge Function, which holds the Google API key
+ * and decides which server's knowledge base the answer comes from. The server
+ * id is required on every call for exactly that reason: there is no ambient
+ * "current agent", because a member in several communities is talking to
+ * several agents that must not share anything.
+ */
 export interface AgentAdapter {
   /**
-   * Ask the support agent for a suggested answer. The result is always marked
-   * as agent output and can never be accepted as a solution by the agent
-   * itself; only the asker or a moderator may accept anything.
+   * Ask the support agent to answer a question. Agent output is always labelled
+   * and can never be accepted as a solution by anybody, including the agent —
+   * `accept_solutions` rejects an agent answer outright.
    */
-  suggest(input: { questionTitle: string; questionBody: string; code?: CodeAttachment }): Promise<SupportAnswer>;
+  suggest(input: { serverId: ID; questionId: ID }): Promise<AnswerResult>;
   /** Inline "Ask agent" on a code block or a line range. */
-  explainCode(input: { code: string; language: string; lines?: [number, number] }): Promise<string>;
+  explainCode(input: {
+    serverId: ID;
+    code: string;
+    language: string;
+    lines?: [number, number];
+  }): Promise<{ body: string; confidence: 'high' | 'medium' | 'low'; articleIds: ID[] }>;
 }
 
-const AGENT_AUTHOR: AgentAuthor = {
-  kind: 'support',
-  name: 'Hermes Support',
-  confidence: 'medium',
-  sourceArticleIds: ['kb-replay', 'kb-partial-output'],
-};
-
 export const agentAdapter: AgentAdapter = {
-  async suggest({ questionTitle }) {
-    await latency(1100);
-    return {
-      id: nextId('ans'),
-      questionId: '',
-      authorId: null,
-      agent: { ...AGENT_AUTHOR, confidence: 'low' },
-      createdAt: new Date().toISOString(),
-      body: `I found two knowledge base articles that touch on "${questionTitle}" but neither answers it directly, so I am not confident enough to suggest a fix.\n\nThe closest match is "Replaying a failed run from its trace". A human answer is likely to be better here, and I have flagged the thread for helpers.`,
-      helpfulMemberIds: [],
-      markedAsSolution: false,
-      awardedReputation: 0,
-    };
-  },
-
-  async explainCode({ lines }) {
-    await latency(900);
-    const where = lines ? `lines ${lines[0]} to ${lines[1]}` : 'this block';
-    return `In ${where}, the schema snapshot is taken once and reused for every attempt in the loop. That is what keeps a retry from showing the model a different tool description than the first attempt did.\n\nThe worker is acquired with completion capacity reserved, so a tool result always has somewhere to land even when the pool is saturated.`;
-  },
+  suggest: (input) => askAgentForAnswer(input),
+  explainCode: (input) => askAgentAboutCode(input),
 };
 
 /* ------------------------------------------------------------------- upload */

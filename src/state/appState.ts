@@ -15,6 +15,7 @@ import type {
   CommunityEvent,
   Conversation,
   Cosmetic,
+  ServerAgent,
   EventProposalStatus,
   ID,
   KnowledgeArticle,
@@ -38,7 +39,10 @@ import type { Award } from './reputation';
 
 export type Overlay =
   | { kind: 'profile'; memberId: ID }
-  | { kind: 'server-settings'; tab: 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' }
+  | {
+      kind: 'server-settings';
+      tab: 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' | 'agent';
+    }
   | { kind: 'inventory' }
   | { kind: 'boundaries' }
   | { kind: 'shortcuts' }
@@ -102,6 +106,12 @@ export interface AppState {
   projects: Project[];
   repositories: Repository[];
   themes: ServerTheme[];
+  /**
+   * One support agent per server, keyed by server id. Deliberately a map rather
+   * than a single agent: they are independent, and nothing in the interface may
+   * assume the agent it is looking at is the only one.
+   */
+  agents: Record<ID, ServerAgent>;
   /** last-read timestamp per space; unread is derived from it, never stored */
   reads: Record<ID, string>;
   /** private conversations, which belong to no server */
@@ -190,6 +200,7 @@ export const initialState: AppState = {
   projects: projectFixtures,
   repositories: repositoryFixtures,
   themes: themeFixtures,
+  agents: {},
   reads: {},
   conversations: [],
   activeConversationId: null,
@@ -266,7 +277,8 @@ export type Action =
   | { type: 'select-conversation'; conversationId: ID }
   | { type: 'upsert-conversation'; conversation: Conversation }
   | { type: 'remove-conversation'; conversationId: ID }
-  | { type: 'mark-conversation-read'; conversationId: ID; at: string };
+  | { type: 'mark-conversation-read'; conversationId: ID; at: string }
+  | { type: 'set-server-agent'; agent: ServerAgent };
 
 /* ------------------------------------------------------------------ reducer */
 
@@ -682,6 +694,7 @@ export function reducer(state: AppState, action: Action): AppState {
         themes: snapshot.themes,
         rooms: snapshot.rooms,
         rsvps: snapshot.rsvps,
+        agents: snapshot.agents ?? {},
         eventStatus: Object.fromEntries(snapshot.events.map((e) => [e.id, e.proposalStatus])),
         equipped: snapshot.equipped,
         presence: {},
@@ -738,6 +751,12 @@ export function reducer(state: AppState, action: Action): AppState {
           state.activeConversationId === action.conversationId
             ? (state.conversations.find((c) => c.id !== action.conversationId)?.id ?? null)
             : state.activeConversationId,
+      };
+
+    case 'set-server-agent':
+      return {
+        ...state,
+        agents: { ...state.agents, [action.agent.serverId]: action.agent },
       };
 
     case 'mark-conversation-read':

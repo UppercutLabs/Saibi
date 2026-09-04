@@ -45,6 +45,8 @@ export interface AnswerRow {
   awarded_reputation: number;
   corrects_answer_id: string | null;
   code: CodeAttachment | null;
+  /** knowledge-base articles an agent answer drew on; empty for a person */
+  source_article_ids?: string[] | null;
   created_at: string;
 }
 
@@ -55,6 +57,13 @@ export interface HelpfulRow {
 
 const STATUSES: QuestionStatus[] = ['open', 'answered', 'solved'];
 
+/**
+ * The agent behind an answer.
+ *
+ * `name` is the generic fallback: the display name is the server's own
+ * `server_agents.name`, which the thread resolves live so renaming the agent
+ * renames it on every answer it has ever written rather than only on new ones.
+ */
 function mapAgent(row: AnswerRow): AgentAuthor | undefined {
   if (!row.is_agent) return undefined;
   const kind = row.agent_kind ?? 'support';
@@ -67,7 +76,7 @@ function mapAgent(row: AnswerRow): AgentAuthor | undefined {
     confidence: (['high', 'medium', 'low'].includes(confidence)
       ? confidence
       : 'medium') as AgentAuthor['confidence'],
-    sourceArticleIds: [],
+    sourceArticleIds: row.source_article_ids ?? [],
   };
 }
 
