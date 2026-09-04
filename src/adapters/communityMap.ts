@@ -57,6 +57,9 @@ export interface SpaceRow {
   topic: string;
   position: number;
   permission_overrides: PermissionOverride[];
+  repository_id?: string | null;
+  chapter_id?: string | null;
+  archived?: boolean | null;
 }
 
 export interface MembershipRow {
@@ -89,12 +92,15 @@ export interface MemberRoleRow {
 
 export interface MessageRow {
   id: string;
-  space_id: string;
+  /** null for a message in a private conversation */
+  space_id: string | null;
+  conversation_id?: string | null;
   author_id: string;
   body: string;
   reply_to_id: string | null;
   sent_at: string;
   edited_at: string | null;
+  pinned?: boolean;
 }
 
 const SPACE_TYPES: SpaceType[] = [
@@ -147,6 +153,12 @@ export function mapSpace(row: SpaceRow): Space {
     name: row.name,
     topic: row.topic || undefined,
     permissionOverrides: Array.isArray(row.permission_overrides) ? row.permission_overrides : [],
+    // The repository a repo-backed space points at. It was never read out of
+    // the row, which is why a repository space could be created and then had no
+    // way to ever show a repository.
+    repositoryId: row.repository_id ?? undefined,
+    chapterId: row.chapter_id ?? undefined,
+    archived: row.archived ?? false,
     unread: { hasUnread: false, mentions: 0, count: 0 },
   };
 }
@@ -240,7 +252,9 @@ export function mapRole(row: RoleRow): Role {
 export function mapMessage(row: MessageRow): Message {
   return {
     id: row.id,
-    spaceId: row.space_id,
+    spaceId: row.space_id ?? null,
+    conversationId: row.conversation_id ?? undefined,
+    pinned: row.pinned ?? false,
     authorId: row.author_id,
     body: row.body,
     sentAt: row.sent_at,

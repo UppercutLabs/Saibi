@@ -46,8 +46,10 @@ export function persistAction(action: Action, ctx: PersistContext): void {
     case 'toggle-reaction': {
       const message = ctx.before.messages.find((m) => m.id === action.messageId);
       if (!message) return;
-      const serverId = ctx.serverIdForSpace(message.spaceId);
-      if (!serverId) return;
+      // A reaction in a private conversation has no server; the column is null
+      // there and membership is what the policy checks instead.
+      const serverId = message.spaceId ? ctx.serverIdForSpace(message.spaceId) : null;
+      if (message.spaceId && !serverId) return;
 
       // Whether this is an add or a remove is decided from the pre-reducer
       // state, so the write always matches what the click meant.
@@ -56,7 +58,7 @@ export function persistAction(action: Action, ctx: PersistContext): void {
 
       void toggleReaction({
         messageId: action.messageId,
-        serverId,
+        serverId: serverId ?? null,
         memberId: ctx.before.currentMemberId,
         emoji: action.emoji,
         on,

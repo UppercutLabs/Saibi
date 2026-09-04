@@ -1,0 +1,244 @@
+/* Private conversations.
+ *
+ * The inbox borrows the sidebar chrome so the shell does not visibly change
+ * shape when the scope does; what differs is inside the list, where a
+ * conversation is a person rather than a channel and so leads with a face. */
+
+.dm__banner {
+  --banner-from: var(--surface-raised);
+  --banner-to: var(--surface-sidebar);
+}
+
+.dm__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.dm__empty {
+  padding: var(--space-6) var(--space-5);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.dmrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-muted);
+  text-align: left;
+  border-radius: var(--radius-md);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.dmrow:hover {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+
+.dmrow[data-active] {
+  background: var(--surface-active);
+  color: var(--text-primary);
+}
+
+.dmrow[data-unread] {
+  color: var(--text-primary);
+}
+
+/* Unread carries a dot as well as weight, so it is never colour or weight
+ * alone that says a conversation is waiting. */
+.dmrow[data-unread]::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  width: 4px;
+  height: 4px;
+  background: var(--text-primary);
+  border-radius: var(--radius-full);
+}
+
+.dmrow__avatar {
+  display: flex;
+  flex: none;
+}
+
+.dmrow__group {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--radius-full);
+}
+
+.dmrow__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dmrow__title {
+  font-size: var(--text-sm);
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dmrow[data-unread] .dmrow__title {
+  font-weight: 640;
+}
+
+.dmrow__preview {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dmrow__when {
+  flex: none;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.dmrow__unread {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 640;
+  line-height: 18px;
+  text-align: center;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: var(--radius-full);
+}
+
+/* ------------------------------------------------------------- the thread */
+
+.dm__intro h2 {
+  font-size: var(--text-lg);
+}
+
+.dm__privacy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.dm__faces {
+  display: flex;
+  align-items: center;
+}
+
+.dm__faces li + li {
+  margin-left: -8px;
+}
+
+.dm__faces button {
+  display: flex;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--surface-content);
+}
+
+/* ----------------------------------------------------------- new conversation */
+
+.newdm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.newdm__search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.newdm__search svg {
+  position: absolute;
+  left: var(--space-4);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.newdm__search .field__input {
+  padding-left: 32px;
+}
+
+.newdm__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.newdm__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-secondary);
+  text-align: left;
+  border-radius: var(--radius-md);
+}
+
+.newdm__row:hover {
+  background: var(--surface-hover);
+}
+
+.newdm__row[data-on] {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.newdm__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.newdm__name {
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+.newdm__handle {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.newdm__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent-contrast);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.newdm__row[data-on] .newdm__check {
+  background: var(--accent);
+  border-color: var(--accent);
+}

@@ -311,3 +311,188 @@
 .repolist__reviewers li + li {
   margin-left: -6px;
 }
+
+/* ------------------------------------------------------- linking a repo */
+
+.linkrepo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.linkrepo__search {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.linkrepo__field {
+  position: relative;
+  flex: 1;
+}
+
+.linkrepo__field svg {
+  position: absolute;
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.linkrepo__field .field__input {
+  padding-left: 32px;
+}
+
+.linkrepo__connect {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.linkrepo__connect span {
+  flex: 1;
+}
+
+.linkrepo__inline {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.linkrepo__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.linkrepo__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.linkrepo__row:hover {
+  background: var(--surface-hover);
+}
+
+.linkrepo__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.linkrepo__name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.linkrepo__owner {
+  font-weight: 450;
+  color: var(--text-muted);
+}
+
+.linkrepo__private,
+.repocard__private {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 550;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.linkrepo__desc {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkrepo__meta {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.linkrepo__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+/* -------------------------------------------------- live repository space */
+
+.repospace__readme-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.repospace__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.repospace__external {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.repospace__external:hover {
+  color: var(--accent-text);
+}
+
+.repospace__synced {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.repospace__error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.repolist__login {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.repolist__title a:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

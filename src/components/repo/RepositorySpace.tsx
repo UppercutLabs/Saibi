@@ -1,42 +1,132 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowClockwiseIcon,
+  ArrowSquareOutIcon,
   ChatTeardropTextIcon,
   FileCodeIcon,
   GitPullRequestIcon,
+  LinkSimpleIcon,
+  LockSimpleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react';
 
+import {
+  GitHubError,
+  fetchFiles,
+  fetchIssues,
+  fetchLastCommit,
+  fetchPullRequests,
+  fetchReadme,
+  fetchRepository,
+  repoToRow,
+} from '../../adapters/github';
+import { attachRepositoryToSpace, syncRepository } from '../../adapters/community-objects';
+import { PRIVATE_REPO_SCOPES, useAuth } from '../../auth/AuthContext';
 import { memberById } from '../../data/members';
 import { repositoryById } from '../../data/repositories';
+import { usePermissions } from '../../hooks/usePermissions';
 import { formatRelative } from '../../lib/time';
 import { useStore } from '../../state/store';
-import type { CodeAttachment, Space } from '../../types/domain';
+import type { CodeAttachment, Repository, Space } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
-import { Chip, EmptyState, Tabs } from '../ui/primitives';
+import { Button, Chip, EmptyState, Skeleton, Tabs } from '../ui/primitives';
 import { CodeBlock } from './CodeBlock';
 import { RepoCard } from './RepoCard';
 import './repo.css';
 
 type Tab = 'code' | 'issues' | 'pulls';
 
+/** What GitHub returned for this repository in this session. */
+interface Live {
+  issues: Repository['issues'];
+  pulls: Repository['pullRequests'];
+  files: CodeAttachment[];
+  readme: string;
+  lastCommit: Repository['lastCommit'] | null;
+}
+
 /**
  * A repository space leads with the repository, not with a generic dashboard.
- * Code, issues and pull requests each get their own view, and every code block
- * carries the same line-level actions as one pasted into chat.
+ *
+ * The row in the database holds what a community needs to *talk* about a
+ * repository — name, description, language, counts. Everything that changes by
+ * the hour is read straight from GitHub when the space is opened, using the
+ * member's own token when they have one and anonymously when they do not, and
+ * is never written back except when somebody presses Sync.
  */
 export function RepositorySpace({ space }: { space: Space }) {
-  const { dispatch } = useStore();
+  const { dispatch, reload } = useStore();
+  const { githubConnected, signInWithGitHub } = useAuth();
+  const permissions = usePermissions(space.id);
+
   const [tab, setTab] = useState<Tab>('code');
   const [file, setFile] = useState(0);
+  const [live, setLive] = useState<Live | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<GitHubError | Error | null>(null);
+  const [syncing, setSyncing] = useState(false);
 
   const repository = space.repositoryId ? repositoryById(space.repositoryId) : undefined;
+  const owner = repository?.owner;
+  const name = repository?.name;
+  const branch = repository?.defaultBranch ?? 'main';
+
+  const load = useCallback(async () => {
+    if (!owner || !name) return;
+    setLoading(true);
+    setError(null);
+    try {
+      // Issues, pulls, the head commit, the readme and a handful of files, in
+      // parallel. Any one of them failing on its own leaves the rest readable.
+      const [issues, pulls, lastCommit, readme, files] = await Promise.all([
+        fetchIssues(owner, name).catch(() => []),
+        fetchPullRequests(owner, name).catch(() => []),
+        fetchLastCommit(owner, name).catch(() => null),
+        fetchReadme(owner, name).catch(() => ''),
+        fetchFiles(owner, name, branch).catch(() => []),
+      ]);
+      setLive({ issues, pulls, lastCommit, readme, files });
+      setFile(0);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause : new Error('GitHub could not be reached.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [owner, name, branch]);
+
+  useEffect(() => {
+    setLive(null);
+    void load();
+  }, [load]);
 
   if (!repository) {
+    const canLink = permissions.can('repo.link');
     return (
       <EmptyState
         icon={<FileCodeIcon />}
-        title="No repository attached"
-        body="This space is repository-backed but nothing is linked to it yet."
+        title="No repository linked"
+        body={
+          canLink
+            ? 'This space is repository-backed. Link the GitHub repository it is about and its code, issues and pull requests appear here.'
+            : 'This space is repository-backed but nothing is linked to it yet. Linking one needs the Link repositories permission.'
+        }
+        action={
+          canLink ? (
+            <Button
+              type="button"
+              variant="primary"
+              icon={<LinkSimpleIcon size={13} />}
+              onClick={() =>
+                dispatch({
+                  type: 'set-overlay',
+                  overlay: { kind: 'link-repository', spaceId: space.id },
+                })
+              }
+            >
+              Link a repository
+            </Button>
+          ) : undefined
+        }
       />
     );
   }
@@ -56,44 +146,174 @@ export function RepositorySpace({ space }: { space: Space }) {
       type: 'push-toast',
       toast: {
         title: 'Draft issue created',
-        detail: `From ${attachment.filename}. Writing to GitHub needs a server-side token exchange, which the browser deliberately does not have.`,
+        detail: `From ${attachment.filename}. Opening it on GitHub needs a write token, which this client never holds.`,
         tone: 'info',
       },
     });
 
+  /** Writes the current GitHub counts back onto the row everybody else reads. */
+  const sync = async () => {
+    if (!owner || !name) return;
+    setSyncing(true);
+    try {
+      const fresh = await fetchRepository(owner, name);
+      const readme = await fetchReadme(owner, name).catch(() => '');
+      const updated = await syncRepository(repository.id, repoToRow(fresh), readme.slice(0, 600));
+      dispatch({ type: 'upsert-repository', repository: updated });
+      dispatch({
+        type: 'push-toast',
+        toast: { title: `${owner}/${name} synced`, tone: 'success' },
+      });
+      await load();
+      reload();
+    } catch (cause) {
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'Sync failed',
+          detail: cause instanceof Error ? cause.message : undefined,
+          tone: 'warning',
+        },
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const unlink = async () => {
+    try {
+      await attachRepositoryToSpace(space.id, null);
+      dispatch({
+        type: 'push-toast',
+        toast: { title: `${repository.name} detached from this space`, tone: 'info' },
+      });
+      reload();
+    } catch (cause) {
+      dispatch({
+        type: 'push-toast',
+        toast: {
+          title: 'Could not detach',
+          detail: cause instanceof Error ? cause.message : undefined,
+          tone: 'warning',
+        },
+      });
+    }
+  };
+
+  const issues = live?.issues ?? [];
+  const pulls = live?.pulls ?? [];
+  const files = live?.files ?? [];
+  const readme = live?.readme || repository.readmeExcerpt;
+  const needsConnect = error instanceof GitHubError && error.needsAuth;
+
   return (
     <div className="repospace">
       <div className="repospace__lead">
-        <RepoCard repository={repository} onOpenIssues={() => setTab('issues')} />
+        <RepoCard
+          repository={{ ...repository, lastCommit: live?.lastCommit ?? repository.lastCommit }}
+          onOpenIssues={() => setTab('issues')}
+        />
         <div className="repospace__readme">
-          <h3>Readme</h3>
-          <p>{repository.readmeExcerpt}</p>
+          <div className="repospace__readme-head">
+            <h3>Readme</h3>
+            <div className="repospace__actions">
+              {repository.htmlUrl && (
+                <a
+                  className="repospace__external"
+                  href={repository.htmlUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  <ArrowSquareOutIcon size={13} />
+                  Open on GitHub
+                </a>
+              )}
+              {permissions.can('repo.link') && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    loading={syncing}
+                    icon={<ArrowClockwiseIcon size={13} />}
+                    onClick={() => void sync()}
+                  >
+                    Sync
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => void unlink()}>
+                    Detach
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+          {repository.syncedAt && (
+            <p className="repospace__synced">
+              Counts last synced {formatRelative(repository.syncedAt)}. Issues, pull requests and
+              files below are read live.
+            </p>
+          )}
+          <p>{readme ? readme.slice(0, 600) : 'This repository has no readme.'}</p>
         </div>
       </div>
+
+      {error && (
+        <p className="repospace__error">
+          {error.message}
+          {needsConnect && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="linkrepo__inline"
+                onClick={() => void signInWithGitHub(PRIVATE_REPO_SCOPES)}
+              >
+                Connect GitHub
+              </button>
+            </>
+          )}
+        </p>
+      )}
+
+      {repository.visibility === 'private' && !githubConnected && !error && (
+        <p className="repospace__error">
+          <LockSimpleIcon size={13} weight="fill" /> This repository is private. Connect GitHub to
+          load its code, issues and pull requests.{' '}
+          <button
+            type="button"
+            className="linkrepo__inline"
+            onClick={() => void signInWithGitHub(PRIVATE_REPO_SCOPES)}
+          >
+            Connect GitHub
+          </button>
+        </p>
+      )}
 
       <Tabs
         label="Repository views"
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'code', label: 'Code', count: repository.files.length },
-          { id: 'issues', label: 'Issues', count: repository.openIssues },
-          { id: 'pulls', label: 'Pull requests', count: repository.openPullRequests },
+          { id: 'code', label: 'Code', count: files.length },
+          { id: 'issues', label: 'Issues', count: issues.length || repository.openIssues },
+          { id: 'pulls', label: 'Pull requests', count: pulls.length || repository.openPullRequests },
         ]}
       />
 
       <div className="repospace__panel" id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === 'code' &&
-          (repository.files.length === 0 ? (
+        {loading && <Skeleton lines={6} />}
+
+        {!loading && tab === 'code' &&
+          (files.length === 0 ? (
             <EmptyState
               icon={<FileCodeIcon />}
-              title="No files mirrored yet"
-              body="File contents come from the repository adapter, which is mocked in this prototype. Only a couple of files are mirrored."
+              title="No files mirrored"
+              body="Source files are read from the default branch when the space opens. Nothing small enough to render came back — or GitHub refused the read."
             />
           ) : (
             <div className="repospace__code">
               <nav className="repospace__files" aria-label="Files">
-                {repository.files.map((entry, index) => (
+                {files.map((entry, index) => (
                   <button
                     key={entry.filename}
                     type="button"
@@ -106,7 +326,7 @@ export function RepositorySpace({ space }: { space: Space }) {
                 ))}
               </nav>
               <CodeBlock
-                attachment={repository.files[file]}
+                attachment={files[Math.min(file, files.length - 1)]}
                 density="full"
                 onDiscussLine={discussLine}
                 onCreateIssue={createIssue}
@@ -114,9 +334,9 @@ export function RepositorySpace({ space }: { space: Space }) {
             </div>
           ))}
 
-        {tab === 'issues' && (
+        {!loading && tab === 'issues' && (
           <ul className="repolist">
-            {repository.issues.map((issue) => (
+            {issues.map((issue) => (
               <li key={issue.id} className="repolist__row">
                 <WarningCircleIcon
                   size={16}
@@ -124,10 +344,18 @@ export function RepositorySpace({ space }: { space: Space }) {
                   weight={issue.state === 'open' ? 'regular' : 'fill'}
                 />
                 <div className="repolist__text">
-                  <p className="repolist__title">{issue.title}</p>
+                  <p className="repolist__title">
+                    {issue.url ? (
+                      <a href={issue.url} target="_blank" rel="noreferrer noopener">
+                        {issue.title}
+                      </a>
+                    ) : (
+                      issue.title
+                    )}
+                  </p>
                   <p className="repolist__meta">
                     #{issue.number} opened {formatRelative(issue.openedAt)} by{' '}
-                    {memberById(issue.authorId).displayName}
+                    {authorName(issue.authorId, issue.authorLogin)}
                   </p>
                 </div>
                 <ul className="repolist__labels">
@@ -147,39 +375,52 @@ export function RepositorySpace({ space }: { space: Space }) {
                 </span>
               </li>
             ))}
-            {repository.issues.length === 0 && (
-              <EmptyState title="No issues mirrored" body="Issue data comes from the mocked repository adapter." />
+            {issues.length === 0 && (
+              <EmptyState title="No open issues" body="Nothing is open on GitHub right now." />
             )}
           </ul>
         )}
 
-        {tab === 'pulls' && (
+        {!loading && tab === 'pulls' && (
           <ul className="repolist">
-            {repository.pullRequests.map((pull) => (
+            {pulls.map((pull) => (
               <li key={pull.id} className="repolist__row">
                 <GitPullRequestIcon size={16} className={`repolist__${pull.state}`} />
                 <div className="repolist__text">
-                  <p className="repolist__title">{pull.title}</p>
+                  <p className="repolist__title">
+                    {pull.url ? (
+                      <a href={pull.url} target="_blank" rel="noreferrer noopener">
+                        {pull.title}
+                      </a>
+                    ) : (
+                      pull.title
+                    )}
+                  </p>
                   <p className="repolist__meta">
-                    #{pull.number} by {memberById(pull.authorId).displayName},{' '}
-                    {formatRelative(pull.openedAt)} · {pull.filesChanged} files
-                    <span className="repolist__add"> +{pull.additions}</span>
-                    <span className="repolist__del"> -{pull.deletions}</span>
+                    #{pull.number} by {authorName(pull.authorId, pull.authorLogin)},{' '}
+                    {formatRelative(pull.openedAt)}
                   </p>
                 </div>
                 <Chip tone={pull.state === 'merged' ? 'accent' : pull.state === 'draft' ? 'neutral' : 'positive'}>
                   {pull.state}
                 </Chip>
                 <ul className="repolist__reviewers">
+                  {/* A reviewer with a Saibi account gets their avatar; a GitHub
+                    * account we know nothing about gets their login. */}
                   {pull.reviewers.map((id) => (
                     <li key={id} title={`${memberById(id).displayName} is reviewing`}>
                       <Avatar member={memberById(id)} size={20} presence={false} />
                     </li>
                   ))}
+                  {(pull.reviewerLogins ?? []).map((login) => (
+                    <li key={login} className="repolist__login" title={`${login} is reviewing`}>
+                      @{login}
+                    </li>
+                  ))}
                 </ul>
               </li>
             ))}
-            {repository.pullRequests.length === 0 && (
+            {pulls.length === 0 && (
               <EmptyState title="No open pull requests" body="Nothing is waiting for review right now." />
             )}
           </ul>
@@ -187,4 +428,10 @@ export function RepositorySpace({ space }: { space: Space }) {
       </div>
     </div>
   );
+}
+
+/** A Saibi member if we have one, otherwise the GitHub login, otherwise nobody. */
+function authorName(authorId: string, login?: string): string {
+  if (authorId) return memberById(authorId).displayName;
+  return login ? `@${login}` : 'someone';
 }

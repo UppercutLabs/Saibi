@@ -75,9 +75,9 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'repositories',
     label: 'Repository data',
     today:
-      'Half live. A repository is a real row that can be linked to a space, project or event. Issues, pull requests, commits and file contents are not fetched.',
+      'Live for reading. A repository space is linked to a real GitHub repository, and issues, pull requests, the head commit, the readme and a handful of source files are read from the GitHub API when the space opens. Reads use the member\'s own OAuth token when they have one, so private repositories work for the people GitHub already lets in. Counts on the card are a cache refreshed by Sync.',
     replacement:
-      'The GitHub API behind a server-side cache, so tokens never reach the browser. The link model does not need to change for it.',
+      'A server-side cache in front of the same API, so a busy server shares one rate limit instead of one per member. Writing anything back — opening an issue, commenting on a line — needs a token this client will never hold.',
   },
   {
     id: 'live',
@@ -103,8 +103,9 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
   {
     id: 'dm',
     label: 'Direct messages',
-    today: 'Not built. Saibi has no private conversation model: every message belongs to a space.',
-    replacement: 'A conversation object that is not a space, with its own membership and read state.',
+    today:
+      'Live. A conversation is its own object with its own membership and read state, and it belongs to no server — so no owner or moderator can reach one. Direct conversations are deduplicated on open; groups are not. You can only message somebody you already share a server with.',
+    replacement: 'Live. Typing indicators and per-conversation notification settings are the gaps.',
   },
   {
     id: 'search',

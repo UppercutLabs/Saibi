@@ -1,5 +1,6 @@
 import { nextId } from '../adapters';
 import type { CommunitySnapshot } from '../adapters/communityMap';
+import type { DirectSnapshot } from '../adapters/direct';
 import { cosmetics as cosmeticCatalogue } from '../data/cosmetics';
 import { chapters as chapterFixtures, events as eventFixtures, projects as projectFixtures } from '../data/events';
 import { repositories as repositoryFixtures } from '../data/repositories';
@@ -12,6 +13,7 @@ import { knowledgeArticles, supportQuestions } from '../data/support';
 import type {
   Chapter,
   CommunityEvent,
+  Conversation,
   Cosmetic,
   EventProposalStatus,
   ID,
@@ -45,7 +47,9 @@ export type Overlay =
   | { kind: 'add-server' }
   | { kind: 'space-editor'; spaceId: ID | null; categoryId: ID | null }
   | { kind: 'ask-question'; spaceId: ID }
-  | { kind: 'event-editor'; eventId: ID | null };
+  | { kind: 'event-editor'; eventId: ID | null }
+  | { kind: 'link-repository'; spaceId: ID }
+  | { kind: 'new-conversation' };
 
 export interface Toast {
   id: string;
@@ -58,6 +62,12 @@ export interface Toast {
 
 export interface AppState {
   currentMemberId: ID;
+  /**
+   * Which half of the app is on screen. Private conversations are not a server,
+   * so they cannot be selected through `activeServerId`; the last server stays
+   * selected underneath so switching back lands where it left off.
+   */
+  scope: 'server' | 'direct';
   /** the server the member was last in; the app opens straight into it */
   activeServerId: ID;
   activeSpaceIdByServer: Record<ID, ID>;
@@ -94,6 +104,10 @@ export interface AppState {
   themes: ServerTheme[];
   /** last-read timestamp per space; unread is derived from it, never stored */
   reads: Record<ID, string>;
+  /** private conversations, which belong to no server */
+  conversations: Conversation[];
+  activeConversationId: ID | null;
+  directHydrated: boolean;
   /** presence from the Realtime channel, keyed by member id */
   presence: Record<ID, PresenceState>;
 
@@ -129,6 +143,7 @@ const initialReputation = (): Record<ID, Record<ID, number>> => {
 
 export const initialState: AppState = {
   currentMemberId: CURRENT_MEMBER_ID,
+  scope: 'server',
   // "Opens to the member's most recently visited server." In the prototype the
   // last session is a constant; a real client would read it from the profile.
   activeServerId: 'srv-hermes',
@@ -176,6 +191,9 @@ export const initialState: AppState = {
   repositories: repositoryFixtures,
   themes: themeFixtures,
   reads: {},
+  conversations: [],
+  activeConversationId: null,
+  directHydrated: false,
   presence: {},
 
   overlay: null,
@@ -241,7 +259,14 @@ export type Action =
   | { type: 'upsert-repository'; repository: Repository }
   | { type: 'remove-repository'; repositoryId: ID }
   | { type: 'set-room'; spaceId: ID; room: LiveRoom }
-  | { type: 'set-equipped'; equipped: { frameId: ID | null; bannerId: ID | null; badgeIds: ID[] } };
+  | { type: 'set-equipped'; equipped: { frameId: ID | null; bannerId: ID | null; badgeIds: ID[] } }
+  /* private conversations */
+  | { type: 'set-scope'; scope: 'server' | 'direct' }
+  | { type: 'hydrate-direct'; snapshot: DirectSnapshot }
+  | { type: 'select-conversation'; conversationId: ID }
+  | { type: 'upsert-conversation'; conversation: Conversation }
+  | { type: 'remove-conversation'; conversationId: ID }
+  | { type: 'mark-conversation-read'; conversationId: ID; at: string };
 
 /* ------------------------------------------------------------------ reducer */
 
@@ -278,6 +303,7 @@ export function reducer(state: AppState, action: Action): AppState {
       const spaceId = state.activeSpaceIdByServer[action.serverId];
       return {
         ...state,
+        scope: 'server',
         activeServerId: action.serverId,
         unread: spaceId ? { ...state.unread, [spaceId]: cleared } : state.unread,
       };
@@ -286,6 +312,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'select-space':
       return {
         ...state,
+        scope: 'server',
         activeSpaceIdByServer: {
           ...state.activeSpaceIdByServer,
           [state.activeServerId]: action.spaceId,
@@ -313,10 +340,13 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'send-message': {
       const exists = state.messages.some((message) => message.id === action.message.id);
+      // A message clears the draft of whichever home it belongs to; a
+      // conversation keys its draft the same way a space does.
+      const home = action.message.spaceId ?? action.message.conversationId;
       return {
         ...state,
         messages: exists ? state.messages : [...state.messages, action.message],
-        drafts: { ...state.drafts, [action.message.spaceId]: '' },
+        drafts: home ? { ...state.drafts, [home]: '' } : state.drafts,
       };
     }
 
@@ -660,6 +690,63 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'hydrate-failed':
       return { ...state, communityHydrated: false, communityError: action.error };
+
+    /* ------------------------------------------- private conversations */
+
+    case 'set-scope':
+      return { ...state, scope: action.scope };
+
+    case 'hydrate-direct': {
+      // Conversation messages live in the same list as space messages, so the
+      // previous set is dropped by home rather than wholesale: a re-hydrate of
+      // one half must not delete the other.
+      const withoutConversations = state.messages.filter((message) => !message.conversationId);
+      const active =
+        action.snapshot.conversations.find((c) => c.id === state.activeConversationId)?.id ??
+        action.snapshot.conversations[0]?.id ??
+        null;
+      return {
+        ...state,
+        directHydrated: true,
+        conversations: action.snapshot.conversations,
+        activeConversationId: active,
+        messages: [...withoutConversations, ...action.snapshot.messages],
+      };
+    }
+
+    case 'select-conversation':
+      return { ...state, scope: 'direct', activeConversationId: action.conversationId };
+
+    case 'upsert-conversation': {
+      const exists = state.conversations.some((c) => c.id === action.conversation.id);
+      return {
+        ...state,
+        conversations: exists
+          ? state.conversations.map((c) =>
+              c.id === action.conversation.id ? action.conversation : c,
+            )
+          : [action.conversation, ...state.conversations],
+      };
+    }
+
+    case 'remove-conversation':
+      return {
+        ...state,
+        conversations: state.conversations.filter((c) => c.id !== action.conversationId),
+        messages: state.messages.filter((m) => m.conversationId !== action.conversationId),
+        activeConversationId:
+          state.activeConversationId === action.conversationId
+            ? (state.conversations.find((c) => c.id !== action.conversationId)?.id ?? null)
+            : state.activeConversationId,
+      };
+
+    case 'mark-conversation-read':
+      return {
+        ...state,
+        conversations: state.conversations.map((c) =>
+          c.id === action.conversationId ? { ...c, lastReadAt: action.at } : c,
+        ),
+      };
 
     case 'revise':
       return { ...state };

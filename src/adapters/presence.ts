@@ -15,7 +15,8 @@ export interface ReactionRow {
   message_id: string;
   user_id: string;
   emoji: string;
-  server_id: string;
+  /** null for a reaction on a message in a private conversation */
+  server_id: string | null;
 }
 
 export function groupReactions(rows: ReactionRow[]): Map<ID, MessageReaction[]> {
@@ -58,7 +59,7 @@ export async function loadReactions(messageIds: ID[]): Promise<Map<ID, MessageRe
 
 export async function toggleReaction(input: {
   messageId: ID;
-  serverId: ID;
+  serverId: ID | null;
   memberId: ID;
   emoji: string;
   on: boolean;

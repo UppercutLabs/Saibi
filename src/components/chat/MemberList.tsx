@@ -7,6 +7,7 @@ import { effectiveRoleIds, hoistedRole } from '../../state/permissions';
 import { useStore } from '../../state/store';
 import { membershipOf, presenceOf, reputationOf, rolesForServer } from '../../state/selectors';
 import type { ID, Member, Role } from '../../types/domain';
+import { startDirectConversation } from '../direct/openConversation';
 import { useContextMenu } from '../menu/ContextMenu';
 import { memberMenu } from '../menu/menus';
 import { MemberPopover } from '../profile/MemberPopover';
@@ -30,7 +31,7 @@ interface Group {
  * systems stay visibly separate.
  */
 export function MemberList({ onMention }: { onMention: (member: Member) => void }) {
-  const { state, dispatch, reload } = useStore();
+  const { state, dispatch, reload, reloadDirect } = useStore();
   const { handler } = useContextMenu();
   const permissions = usePermissions();
   const [popover, setPopover] = useState<{ memberId: ID; anchor: DOMRect } | null>(null);
@@ -121,6 +122,8 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                         serverId: state.activeServerId,
                         currentMemberId: state.currentMemberId,
                         reload,
+                        onMessage: () =>
+                          void startDirectConversation(member.id, dispatch, reloadDirect),
                       }),
                     )}
                   >

@@ -128,13 +128,19 @@ deliberately does not have, and the interface says so rather than pretending:
   inference service reading the approved knowledge base only.
 - **Audio and video media.** Rooms, who is in them, and the mute and camera flags are all live and
   fan out over Realtime. Carrying the actual media needs a WebRTC SFU.
-- **GitHub sync.** A repository is a real row that links to spaces, projects and events. Issues,
-  pull requests and file contents need a server-side token exchange.
+- **Writing to GitHub.** Reading is live: a repository space is linked to a real GitHub repository,
+  and issues, pull requests, the head commit, the readme and a handful of source files are read from
+  the GitHub API when the space opens, using the member's own OAuth token where they have one.
+  Opening an issue or commenting on a line needs a write token, which this client never holds.
 - **Payments.** Creating, acquiring and equipping a cosmetic all persist, and entitlements are global
   to the member. No money moves.
 
-Direct messages are also absent, but that is a product decision rather than a missing service: Saibi
-has no private conversation model, and every message belongs to a space.
+Private conversations are live. A conversation is deliberately not a space: it has its own
+membership and read state, belongs to no server, and no owner or moderator can reach one — the
+policies simply do not return the rows. Direct conversations hold exactly two people and are
+deduplicated when opened, so messaging somebody twice reopens the same thread; groups are named and
+are never deduplicated. You can only start one with somebody you already share a server with, which
+is enforced in the database rather than only in the picker.
 
 ## Database
 
@@ -216,7 +222,8 @@ the app: right-click your own name in the identity bar and choose "What is mocke
 | Servers, spaces and membership | Loaded from Supabase after login. | Already live. Roles still need a table if servers grow past owner-only. |
 | Message delivery and presence | Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field. | A presence channel, plus edit/delete/typing/read state. |
 | Support agent | A canned suggested answer after a simulated delay, always labelled, never self-accepting. | A retrieval and inference service reading the approved knowledge base only. |
-| Repository data | Fixture repositories, issues, pull requests and file contents. | The GitHub API behind a server-side cache, so tokens never reach the browser. |
+| Repository data | Live for reading. A repository space links to a real GitHub repository; issues, pull requests, the head commit, the readme and a few source files are read from the GitHub API on open. Card counts are a cache refreshed by Sync. | A server-side cache in front of the same API, so a busy server shares one rate limit rather than one per member. Writing anything back needs a token this client will never hold. |
+| Direct messages | Live. Conversations are their own object with their own membership and read state, under no server. | Live. Typing indicators and per-conversation notification settings are the gaps. |
 | Audio and video rooms | Room state, participants and mute flags are local. No media is captured. | A WebRTC SFU plus signalling; open and close stays a permissioned server call. |
 | Reputation and role grants | Awards mutate local state and append to an in-memory ledger. | A server-authoritative ledger. Award and threshold evaluation must not be client-trusted. |
 | Knowledge base promotion | Promotion appends an article locally, always as an explicit moderator action. | A content service with revisions and an audit trail of who promoted what. |
@@ -311,6 +318,6 @@ cosmetic studio, a compact profile card, and the layout at a narrow desktop widt
 
 ## What is deliberately not here
 
-Direct messages, onboarding and server discovery, message editing and deletion, notification
-settings, the connector, host and insights agents, and any mobile navigation. The canvas describes
-all of them; none is needed to judge whether this shape works.
+Onboarding and server discovery, notification settings, typing indicators, the connector, host and
+insights agents, and any mobile navigation. The canvas describes all of them; none is needed to
+judge whether this shape works.

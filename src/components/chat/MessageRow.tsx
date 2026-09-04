@@ -18,6 +18,7 @@ import { renderRichText } from '../../lib/richText';
 import { formatTime } from '../../lib/time';
 import { useStore } from '../../state/store';
 import type { Member, Message } from '../../types/domain';
+import { startDirectConversation } from '../direct/openConversation';
 import { useContextMenu } from '../menu/ContextMenu';
 import { memberMenu, messageMenu } from '../menu/menus';
 import { MemberPopover } from '../profile/MemberPopover';
@@ -37,13 +38,31 @@ interface MessageRowProps {
   onReply: () => void;
   onQuote: () => void;
   onMention: (member: Member) => void;
+  /**
+   * Rendered inside a private conversation. Everything server-shaped —
+   * reputation, custom server emoji, the moderator half of the menu — comes off,
+   * because a conversation has no server for any of it to resolve against.
+   */
+  dm?: boolean;
 }
 
-export function MessageRow({ message, author, grouped, onReply, onQuote, onMention }: MessageRowProps) {
-  const { state, dispatch, reload } = useStore();
+export function MessageRow({
+  message,
+  author,
+  grouped,
+  onReply,
+  onQuote,
+  onMention,
+  dm = false,
+}: MessageRowProps) {
+  const { state, dispatch, reload, reloadDirect } = useStore();
   const { handler, open } = useContextMenu();
   const permissions = usePermissions();
+  // A role is a server fact. Inside a conversation the author is just a person,
+  // so their name is painted the default way rather than in a colour that
+  // belongs to whichever server happens to be selected behind the inbox.
   const standing = useMemberStanding(author.id);
+  const displayRole = dm ? undefined : standing.displayRole;
   const [popover, setPopover] = useState<DOMRect | null>(null);
   const [playingRep, setPlayingRep] = useState(false);
   const [repBusy, setRepBusy] = useState(false);
@@ -130,6 +149,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
       onAward: toggleRep,
       onEdit: beginEdit,
       isOwn,
+      dm,
     }),
   );
 
@@ -181,31 +201,31 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
               type="button"
               className="msg__author"
               style={roleStyleVars(
-                standing.displayRole?.color ?? 'var(--text-primary)',
-                standing.displayRole?.colorSecondary,
+                displayRole?.color ?? 'var(--text-primary)',
+                displayRole?.colorSecondary,
               )}
               onClick={(e) => setPopover(e.currentTarget.getBoundingClientRect())}
               onContextMenu={handler(() =>
                 memberMenu(author, dispatch, permissions, {
                   onMention: () => onMention(author),
                   isSelf: isOwn,
-                  serverId: state.activeServerId,
+                  serverId: dm ? undefined : state.activeServerId,
                   currentMemberId: state.currentMemberId,
                   reload,
+                  onMessage: () =>
+                    void startDirectConversation(author.id, dispatch, reloadDirect),
                 }),
               )}
             >
               <RoleName
                 name={author.displayName}
-                color={standing.displayRole?.color ?? 'var(--text-primary)'}
-                colorSecondary={standing.displayRole?.colorSecondary}
-                style={standing.displayRole?.style ?? 'flat'}
+                color={displayRole?.color ?? 'var(--text-primary)'}
+                colorSecondary={displayRole?.colorSecondary}
+                style={displayRole?.style ?? 'flat'}
               />
             </button>
             {/* Only the highest role held is shown beside a name. */}
-            {standing.displayRole && standing.displayRole.color && (
-              <RoleBadge role={standing.displayRole} size="sm" />
-            )}
+            {displayRole && displayRole.color && <RoleBadge role={displayRole} size="sm" />}
             {message.agent && (
               <Chip tone="agent">
                 <SparkleIcon size={11} weight="fill" /> {message.agent.name}
@@ -214,7 +234,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
             <time className="msg__time" dateTime={message.sentAt}>
               {formatTime(message.sentAt)}
             </time>
-            {message.pinned && (
+            {message.pinned && !dm && (
               <span className="msg__pinned" title="Pinned in this space">
                 <PushPinIcon size={12} weight="fill" />
               </span>
@@ -300,7 +320,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
             </span>
           </IconButton>
         ))}
-        {serverEmoji(state.activeServerId)[0] && (
+        {!dm && serverEmoji(state.activeServerId)[0] && (
           <IconButton
             label={`React with :${serverEmoji(state.activeServerId)[0].name}:`}
             className="msg__tool"
@@ -324,7 +344,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
         <IconButton label="Reply" className="msg__tool" onClick={onReply}>
           <ArrowBendUpLeftIcon size={16} />
         </IconButton>
-        {!message.agent && (
+        {!message.agent && !dm && (
           <button
             type="button"
             className="msg__rep"
@@ -352,6 +372,7 @@ export function MessageRow({ message, author, grouped, onReply, onQuote, onMenti
               onAward: toggleRep,
               onEdit: beginEdit,
               isOwn,
+              dm,
             });
             open(spec, { x: rect.left - 180, y: rect.bottom + 4 }, event.currentTarget);
           }}

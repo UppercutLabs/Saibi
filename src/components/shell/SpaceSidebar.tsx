@@ -3,7 +3,6 @@ import {
   CaretDownIcon,
   CodeIcon,
   GearSixIcon,
-  GithubLogoIcon,
   HeadphonesIcon,
   LifebuoyIcon,
   MicrophoneIcon,
@@ -11,12 +10,10 @@ import {
   PhoneDisconnectIcon,
   PlusIcon,
   RocketLaunchIcon,
-  SignOutIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 
-import { useAuth } from '../../auth/AuthContext';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -27,6 +24,7 @@ import { useContextMenu } from '../menu/ContextMenu';
 import { spaceMenu } from '../menu/menus';
 import { Avatar } from '../ui/Avatar';
 import { IconButton } from '../ui/primitives';
+import { AccountFooter } from './AccountFooter';
 import { SpaceIcon } from './spaceIcon';
 
 const PRIMARY_ACTION_ICON: Record<PrimaryAction['icon'], ReactNode> = {
@@ -39,17 +37,11 @@ const PRIMARY_ACTION_ICON: Record<PrimaryAction['icon'], ReactNode> = {
 
 export function SpaceSidebar() {
   const { state, dispatch } = useStore();
-  const { user, pending: authPending, signOut } = useAuth();
-  const { handler } = useContextMenu();
   const permissions = usePermissions();
 
   const server = serverById(state.activeServerId);
   const currentSpaceId = activeSpaceId(state);
   const spaces = spacesForServer(server.id);
-  const me = memberById(state.currentMemberId);
-  const accountName = me.displayName;
-  const githubHandle = (user?.user_metadata.user_name as string | undefined) ?? me.githubHandle;
-  const avatarUrl = me.avatarUrl ?? (user?.user_metadata.avatar_url as string | undefined);
 
   const joinedRoom = state.joinedRoomSpaceId ? state.rooms[state.joinedRoomSpaceId] : null;
   const joinedSpace = spaces.find((s) => s.id === state.joinedRoomSpaceId);
@@ -190,70 +182,7 @@ export function SpaceSidebar() {
         </div>
       )}
 
-      <footer className="sidebar__me">
-        <div
-          className="sidebar__me-identity"
-          role="button"
-          tabIndex={0}
-          aria-label={`Edit profile, ${accountName}`}
-          title="Edit your profile"
-          onClick={() =>
-            dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: state.currentMemberId } })
-          }
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: state.currentMemberId } });
-            }
-          }}
-          onContextMenu={handler(() => ({
-            title: accountName,
-            items: [
-              {
-                id: 'inventory',
-                label: 'Cosmetic inventory',
-                onSelect: () => dispatch({ type: 'set-overlay', overlay: { kind: 'inventory' } }),
-              },
-              { kind: 'separator', id: 'sep' },
-              {
-                id: 'shortcuts',
-                label: 'Keyboard shortcuts',
-                shortcut: '⌘/',
-                onSelect: () => dispatch({ type: 'set-overlay', overlay: { kind: 'shortcuts' } }),
-              },
-              {
-                id: 'boundaries',
-                label: 'What is mocked in this prototype',
-                onSelect: () => dispatch({ type: 'set-overlay', overlay: { kind: 'boundaries' } }),
-              },
-            ],
-          }))}
-        >
-          {avatarUrl ? (
-            <img className="sidebar__account-avatar" src={avatarUrl} alt="" />
-          ) : (
-            <Avatar member={me} size={30} frameId={state.equipped.frameId} />
-          )}
-          <span className="sidebar__me-text">
-            <span className="sidebar__me-name">{accountName}</span>
-            <span className="sidebar__me-sub">
-              <span className="sidebar__github-handle">
-                <GithubLogoIcon size={12} weight="fill" />
-                {githubHandle ? `@${githubHandle}` : 'GitHub'}
-              </span>
-            </span>
-          </span>
-        </div>
-        <IconButton label="Sign out" disabled={authPending} onClick={() => void signOut()}>
-          <SignOutIcon size={16} />
-        </IconButton>
-        <IconButton
-          label="Cosmetics and inventory"
-          onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'inventory' } })}
-        >
-          <SparkleIcon size={16} />
-        </IconButton>
-      </footer>
+      <AccountFooter />
     </div>
   );
 }

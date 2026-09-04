@@ -174,6 +174,14 @@ interface RepositoryRow {
   forks: number;
   open_issues: number;
   open_pull_requests: number;
+  github_id?: number | null;
+  html_url?: string | null;
+  homepage?: string | null;
+  visibility?: string | null;
+  license?: string | null;
+  watchers?: number | null;
+  pushed_at?: string | null;
+  synced_at?: string | null;
 }
 
 /**
@@ -195,6 +203,14 @@ export function mapRepository(row: RepositoryRow): Repository {
     openIssues: row.open_issues,
     openPullRequests: row.open_pull_requests,
     defaultBranch: row.default_branch,
+    githubId: row.github_id ?? undefined,
+    htmlUrl: row.html_url || `https://github.com/${row.owner}/${row.name}`,
+    homepage: row.homepage || undefined,
+    visibility: (row.visibility as Repository['visibility']) ?? 'public',
+    license: row.license || undefined,
+    watchers: row.watchers ?? undefined,
+    pushedAt: row.pushed_at ?? undefined,
+    syncedAt: row.synced_at ?? undefined,
     lastCommit: { message: '', authorId: '', sha: '', at: new Date().toISOString() },
     topics: row.topics ?? [],
     contributors: [],
@@ -613,28 +629,68 @@ export async function joinProject(projectId: ID, memberId: ID, leave = false): P
   if (error) throw error;
 }
 
+/**
+ * Records a GitHub repository against a server.
+ *
+ * `fields` is whatever `repoToRow` produced from the GitHub API, so this stays
+ * ignorant of GitHub's shape: the caller maps, this one writes. Linking the
+ * same repository twice updates the row rather than adding a second card, which
+ * is what the unique index on (server_id, github_id) is for.
+ */
 export async function linkRepository(input: {
   serverId: ID;
-  owner: string;
-  name: string;
-  description: string;
-  language: string;
+  fields: Record<string, unknown>;
+  readmeExcerpt?: string;
   linkedBy: ID;
 }): Promise<Repository> {
+  const row = {
+    ...input.fields,
+    server_id: input.serverId,
+    linked_by: input.linkedBy,
+    ...(input.readmeExcerpt !== undefined ? { readme_excerpt: input.readmeExcerpt } : {}),
+  };
+
   const { data, error } = await supabase
     .from('repositories')
-    .insert({
-      server_id: input.serverId,
-      owner: input.owner,
-      name: input.name,
-      description: input.description,
-      language: input.language,
-      linked_by: input.linkedBy,
-    })
+    .upsert(row, { onConflict: 'server_id,github_id' })
     .select('*')
     .single();
   if (error) throw error;
   return mapRepository(data as RepositoryRow);
+}
+
+/** Refreshes the cached counts and metadata from a fresh GitHub read. */
+export async function syncRepository(
+  repositoryId: ID,
+  fields: Record<string, unknown>,
+  readmeExcerpt?: string,
+): Promise<Repository> {
+  const { data, error } = await supabase
+    .from('repositories')
+    .update({
+      ...fields,
+      ...(readmeExcerpt !== undefined ? { readme_excerpt: readmeExcerpt } : {}),
+    })
+    .eq('id', repositoryId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return mapRepository(data as RepositoryRow);
+}
+
+/**
+ * Points a repository space at a repository. Passing null detaches it, which
+ * leaves the repository row alone — it may be linked elsewhere.
+ */
+export async function attachRepositoryToSpace(
+  spaceId: ID,
+  repositoryId: ID | null,
+): Promise<void> {
+  const { error } = await supabase
+    .from('spaces')
+    .update({ repository_id: repositoryId })
+    .eq('id', spaceId);
+  if (error) throw error;
 }
 
 export async function unlinkRepository(repositoryId: ID): Promise<void> {

@@ -4,10 +4,13 @@ import { useAuth } from './auth/AuthContext';
 import { spaceById } from './data/servers';
 import { useTheme } from './hooks/useTheme';
 import { useStore } from './state/store';
-import { activeSpaceId } from './state/selectors';
+import { activeConversation, activeSpaceId } from './state/selectors';
 import type { Member } from './types/domain';
 import { AuthGate } from './components/auth/AuthGate';
 import { ChatSpace } from './components/chat/ChatSpace';
+import { ConversationHeader, DirectSidebar } from './components/direct/DirectSidebar';
+import { ConversationSpace } from './components/direct/ConversationSpace';
+import { NewConversationModal } from './components/direct/NewConversationModal';
 import { InventoryModal } from './components/cosmetics/InventoryModal';
 import { ChapterSpace } from './components/events/ChapterSpace';
 import { EventSpace } from './components/events/EventSpace';
@@ -18,6 +21,7 @@ import { KnowledgeSpace } from './components/forum/KnowledgeSpace';
 import { LiveSpace } from './components/live/LiveSpace';
 import { ContextMenuProvider } from './components/menu/ContextMenu';
 import { ProfileModal } from './components/profile/ProfileModal';
+import { LinkRepositoryModal } from './components/repo/LinkRepositoryModal';
 import { RepositorySpace } from './components/repo/RepositorySpace';
 import { BoundariesModal, ShortcutsModal, SpacePermissionsModal } from './components/settings/Dialogs';
 import { EventEditor } from './components/events/EventEditor';
@@ -91,13 +95,32 @@ function Shell() {
     [dispatch],
   );
 
+  const conversation = activeConversation(state);
+  const direct = state.scope === 'direct';
+
   return (
     <div className="shell">
       <ServerRail />
-      <SpaceSidebar />
+      {direct ? <DirectSidebar /> : <SpaceSidebar />}
 
       <main className="shell__main" id="main">
-        {space ? (
+        {direct ? (
+          conversation ? (
+            <>
+              <ConversationHeader conversation={conversation} />
+              <div className="shell__body">
+                <div className="shell__content">
+                  <ConversationSpace conversation={conversation} />
+                </div>
+              </div>
+            </>
+          ) : (
+            <EmptyState
+              title="No conversation open"
+              body="Start one from the button in the sidebar, or from anybody in a member list. You can message anyone you share a server with."
+            />
+          )
+        ) : space ? (
           <>
             <SpaceHeader space={space} />
             <div className="shell__body">
@@ -141,6 +164,12 @@ function Shell() {
       )}
       {state.overlay?.kind === 'event-editor' && (
         <EventEditor eventId={state.overlay.eventId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'link-repository' && (
+        <LinkRepositoryModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
+      )}
+      {state.overlay?.kind === 'new-conversation' && (
+        <NewConversationModal onClose={closeOverlay} />
       )}
 
       <Toasts />

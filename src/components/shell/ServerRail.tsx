@@ -1,9 +1,10 @@
-import { CompassIcon, PlusIcon } from '@phosphor-icons/react';
+import { ChatCircleDotsIcon, CompassIcon, PlusIcon } from '@phosphor-icons/react';
 
 import { leaveServer } from '../../adapters/shell';
 import { servers, spaces } from '../../data/servers';
 import { useTheme } from '../../hooks/useTheme';
 import { useStore } from '../../state/store';
+import { directUnreadTotal } from '../../state/selectors';
 import { useContextMenu } from '../menu/ContextMenu';
 
 /**
@@ -18,6 +19,8 @@ export function ServerRail() {
   // The mark has a light and a dark cut; pick the one the active theme needs.
   const theme = useTheme();
   const mark = theme.appearance === 'light' ? '/saibi-icon-light.png' : '/saibi-icon-dark.png';
+
+  const directUnread = directUnreadTotal(state);
 
   const unreadFor = (serverId: string) => {
     const own = spaces.filter((s) => s.serverId === serverId);
@@ -38,11 +41,33 @@ export function ServerRail() {
         <img src={mark} alt="Saibi" width={28} height={19} />
       </a>
 
+      {/* Private conversations sit above the servers because they belong to
+        * none of them. Selecting one leaves the current server selected
+        * underneath, so coming back lands where it left off. */}
+      <button
+        type="button"
+        className="rail__utility rail__dm"
+        data-active={state.scope === 'direct' || undefined}
+        aria-current={state.scope === 'direct' ? 'true' : undefined}
+        aria-label={`Direct messages${directUnread > 0 ? `, ${directUnread} unread` : ''}`}
+        onClick={() => dispatch({ type: 'set-scope', scope: 'direct' })}
+      >
+        <ChatCircleDotsIcon size={18} weight={state.scope === 'direct' ? 'fill' : 'regular'} />
+        {directUnread > 0 && (
+          <span className="rail__mentions rail__mentions--dm" aria-hidden="true">
+            {directUnread}
+          </span>
+        )}
+        <span className="rail__tooltip" role="tooltip">
+          Direct messages
+        </span>
+      </button>
+
       <div className="rail__rule" role="presentation" />
 
       <ul className="rail__list">
         {servers.map((server) => {
-          const active = server.id === state.activeServerId;
+          const active = state.scope === 'server' && server.id === state.activeServerId;
           const { hasUnread, mentions } = unreadFor(server.id);
           return (
             <li key={server.id} className="rail__item">

@@ -4,11 +4,15 @@ import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIc
 import { MAX_ATTACHMENT_BYTES, attachmentPath, uploadPublicFile } from '../../adapters/assets';
 import { serverEmoji } from '../../data/cosmetics';
 import { useStore } from '../../state/store';
-import type { Space } from '../../types/domain';
 import { IconButton } from '../ui/primitives';
 
 interface ComposerProps {
-  space: Space;
+  /**
+   * What is being posted into. A space renders as `#name`; a conversation
+   * renders as the person or group's name, and hides the server emoji picker
+   * because a conversation has no server to draw emoji from.
+   */
+  target: { name: string; kind: 'space' | 'conversation' };
   value: string;
   onChange: (value: string) => void;
   onSend: (body: string) => Promise<void>;
@@ -16,7 +20,14 @@ interface ComposerProps {
   readOnlyReason: string;
 }
 
-export function Composer({ space, value, onChange, onSend, readOnly, readOnlyReason }: ComposerProps) {
+export function Composer({
+  target,
+  value,
+  onChange,
+  onSend,
+  readOnly,
+  readOnlyReason,
+}: ComposerProps) {
   const { state, dispatch } = useStore();
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -24,7 +35,8 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const emoji = serverEmoji(state.activeServerId);
+  const emoji = target.kind === 'space' ? serverEmoji(state.activeServerId) : [];
+  const label = target.kind === 'space' ? `#${target.name}` : target.name;
 
   if (readOnly) {
     return (
@@ -110,8 +122,8 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
           className="composer__input"
           rows={1}
           value={value}
-          placeholder={`Message #${space.name}`}
-          aria-label={`Message ${space.name}`}
+          placeholder={`Message ${label}`}
+          aria-label={`Message ${target.name}`}
           onChange={(event) => {
             onChange(event.target.value);
             const node = event.target;
@@ -133,6 +145,7 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
           >
             <CodeIcon size={18} />
           </IconButton>
+          {target.kind === 'space' && (
           <div className="composer__emoji-wrap">
             <IconButton
               label="Server emoji"
@@ -163,6 +176,7 @@ export function Composer({ space, value, onChange, onSend, readOnly, readOnlyRea
               </div>
             )}
           </div>
+          )}
           <IconButton label="Send message" disabled={!value.trim() || sending} onClick={submit}>
             <PaperPlaneRightIcon size={18} weight={value.trim() ? 'fill' : 'regular'} />
           </IconButton>

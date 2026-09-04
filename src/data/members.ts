@@ -433,6 +433,17 @@ export function replaceMembers(next: Member[], currentId: string) {
   CURRENT_MEMBER_ID = currentId;
 }
 
+/**
+ * Adds members the community hydrate did not already know about — the other
+ * side of a private conversation, who need not share a server with you any
+ * more. Existing rows win, because they came from the fuller server load.
+ */
+export function mergeMembers(next: Member[]) {
+  for (const member of next) {
+    if (!members.some((known) => known.id === member.id)) members.push(member);
+  }
+}
+
 export function patchMember(id: string, patch: Partial<Member>) {
   const index = members.findIndex((member) => member.id === id);
   if (index === -1) return;

@@ -125,7 +125,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
       )}
 
       <Composer
-        space={space}
+        target={{ name: space.name, kind: 'space' }}
         value={draft}
         onChange={setDraft}
         onSend={send}

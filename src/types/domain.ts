@@ -488,7 +488,13 @@ export interface CodeAttachment {
 
 export interface Message {
   id: ID;
-  spaceId: ID;
+  /**
+   * A message belongs to exactly one home. `spaceId` is set for everything
+   * posted in a server; `conversationId` is set for a private conversation,
+   * which is not a space and has no server, roles or moderation behind it.
+   */
+  spaceId: ID | null;
+  conversationId?: ID;
   authorId: ID;
   body: string;
   sentAt: string;
@@ -521,6 +527,33 @@ export interface AgentAuthor {
   confidence: 'high' | 'medium' | 'low';
   /** knowledge-base articles the answer drew on */
   sourceArticleIds: ID[];
+}
+
+/* --------------------------------------------------- private conversations */
+
+export type ConversationKind = 'direct' | 'group';
+
+/**
+ * A private conversation.
+ *
+ * Deliberately not a space: it carries its own membership and read state, sits
+ * under no server, and grants nobody — owner or moderator — a way in. A
+ * `direct` conversation is exactly two people and is deduplicated when opened,
+ * so messaging the same person twice reopens the same thread. A `group` is
+ * named and can hold any number of members.
+ */
+export interface Conversation {
+  id: ID;
+  kind: ConversationKind;
+  /** groups only; a direct conversation is named by whoever is in it */
+  title?: string;
+  memberIds: ID[];
+  createdBy: ID;
+  createdAt: string;
+  /** newest message, denormalised so the list sorts without loading messages */
+  lastMessageAt: string;
+  /** the signed-in member's own read receipt, which is what drives unread */
+  lastReadAt: string;
 }
 
 /* --------------------------------------------------------- support & forum */
@@ -596,9 +629,27 @@ export interface Repository {
   openIssues: number;
   openPullRequests: number;
   defaultBranch: string;
+  /** GitHub's own id, so a rename or transfer still resolves to the same repo */
+  githubId?: number;
+  htmlUrl?: string;
+  homepage?: string;
+  /**
+   * A private repository is linked by somebody who can see it. Everybody else
+   * in the server gets the card and no code, so the interface has to know.
+   */
+  visibility?: 'public' | 'private' | 'internal';
+  license?: string;
+  watchers?: number;
+  pushedAt?: string;
+  /** when the row was last refreshed from GitHub; unset means never */
+  syncedAt?: string;
   lastCommit: {
     message: string;
     authorId: ID;
+    /** GitHub login, for a committer who is not a Saibi member */
+    authorLogin?: string;
+    authorAvatarUrl?: string;
+    url?: string;
     sha: string;
     at: string;
   };
@@ -622,7 +673,11 @@ export interface RepoIssue {
   number: number;
   title: string;
   state: 'open' | 'closed';
+  /** empty when the author is a GitHub account with no Saibi member behind it */
   authorId: ID;
+  authorLogin?: string;
+  authorAvatarUrl?: string;
+  url?: string;
   labels: { name: string; color: string }[];
   comments: number;
   openedAt: string;
@@ -634,10 +689,15 @@ export interface RepoPullRequest {
   title: string;
   state: 'open' | 'merged' | 'draft';
   authorId: ID;
+  authorLogin?: string;
+  authorAvatarUrl?: string;
+  url?: string;
   additions: number;
   deletions: number;
   filesChanged: number;
   reviewers: ID[];
+  /** GitHub logins for reviewers with no Saibi member behind them */
+  reviewerLogins?: string[];
   openedAt: string;
 }
 

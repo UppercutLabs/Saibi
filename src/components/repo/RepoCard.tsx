@@ -1,4 +1,4 @@
-import { GitForkIcon, StarIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { GitForkIcon, LockSimpleIcon, StarIcon, WarningCircleIcon } from '@phosphor-icons/react';
 
 import { memberById } from '../../data/members';
 import { spaces } from '../../data/servers';
@@ -55,6 +55,11 @@ export function RepoCard({
           <span className="repocard__owner">{repository.owner}/</span>
           {repository.name}
         </button>
+        {repository.visibility === 'private' && (
+          <span className="repocard__private" title="Private on GitHub">
+            <LockSimpleIcon size={11} weight="fill" /> private
+          </span>
+        )}
         <span className="repocard__lang">
           <span
             className="repocard__langdot"
@@ -101,13 +106,24 @@ export function RepoCard({
         </div>
       </dl>
 
-      {!compact && (
+      {/* The head commit is read from GitHub when a repository space opens, so
+        * it is absent until that lands — and its author is usually a GitHub
+        * account with no Saibi member behind it. */}
+      {!compact && repository.lastCommit.sha && (
         <footer className="repocard__commit">
-          <code>{repository.lastCommit.sha}</code>
+          {repository.lastCommit.url ? (
+            <a href={repository.lastCommit.url} target="_blank" rel="noreferrer noopener">
+              <code>{repository.lastCommit.sha}</code>
+            </a>
+          ) : (
+            <code>{repository.lastCommit.sha}</code>
+          )}
           <span className="repocard__commit-msg">{repository.lastCommit.message}</span>
           <span className="repocard__commit-meta">
-            {memberById(repository.lastCommit.authorId).displayName},{' '}
-            {formatRelative(repository.lastCommit.at)}
+            {repository.lastCommit.authorId
+              ? memberById(repository.lastCommit.authorId).displayName
+              : (repository.lastCommit.authorLogin ?? 'unknown')}
+            , {formatRelative(repository.lastCommit.at)}
           </span>
         </footer>
       )}

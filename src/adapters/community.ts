@@ -242,7 +242,11 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
   const me = members.find((member) => member.id === user.id);
   const unread = deriveUnread({
     spaceIds: spaces.map((space) => space.id),
-    messages,
+    // Conversation messages share the array but belong to no space, so unread
+    // for a space is derived from space messages only.
+    messages: messages.filter(
+      (message): message is typeof message & { spaceId: ID } => message.spaceId !== null,
+    ),
     reads,
     memberId: user.id,
     handle: me?.handle ?? 'member',

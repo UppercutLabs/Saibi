@@ -9,7 +9,18 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 
+import { forgetGitHubToken, hasGitHubToken, rememberGitHubToken } from '../adapters/github-token';
 import { supabase } from '../lib/supabase';
+
+/**
+ * Signing in asks for the least GitHub can give: identity, and read access to
+ * public repositories, which needs no scope at all. Linking a private
+ * repository asks again with `repo`, so the wide scope is something a member
+ * opts into at the moment it buys them something rather than a condition of
+ * having an account.
+ */
+const BASE_SCOPES = 'read:user user:email';
+export const PRIVATE_REPO_SCOPES = `${BASE_SCOPES} repo`;
 
 interface AuthContextValue {
   session: Session | null;
@@ -17,7 +28,9 @@ interface AuthContextValue {
   loading: boolean;
   pending: boolean;
   error: string | null;
-  signInWithGitHub: () => Promise<void>;
+  /** whether this tab still holds a GitHub token it can read repositories with */
+  githubConnected: boolean;
+  signInWithGitHub: (scopes?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -28,12 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [githubConnected, setGithubConnected] = useState(hasGitHubToken);
 
   useEffect(() => {
     let active = true;
 
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
+      // The provider token is only ever on the session Supabase built from the
+      // OAuth callback, so it is copied out the moment it is seen.
+      rememberGitHubToken(data.session?.provider_token);
+      setGithubConnected(hasGitHubToken());
       setSession(data.session);
       setError(sessionError?.message ?? null);
       setLoading(false);
@@ -41,7 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      rememberGitHubToken(nextSession?.provider_token);
+      if (event === 'SIGNED_OUT') forgetGitHubToken();
+      setGithubConnected(hasGitHubToken());
       setSession(nextSession);
       setLoading(false);
       setPending(false);
@@ -57,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signInWithGitHub = useCallback(async () => {
+  const signInWithGitHub = useCallback(async (scopes: string = BASE_SCOPES) => {
     setPending(true);
     setError(null);
 
@@ -65,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       provider: 'github',
       options: {
         redirectTo: `${window.location.origin}/auth`,
+        scopes,
       },
     });
 
@@ -80,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) setError(signOutError.message);
+    forgetGitHubToken();
+    setGithubConnected(false);
     setPending(false);
   }, []);
 
@@ -90,10 +114,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       pending,
       error,
+      githubConnected,
       signInWithGitHub,
       signOut,
     }),
-    [error, loading, pending, session, signInWithGitHub, signOut],
+    [error, githubConnected, loading, pending, session, signInWithGitHub, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

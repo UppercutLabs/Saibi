@@ -1069,3 +1069,20 @@
 
 .rail__image { width: 44px; height: 44px; object-fit: cover; border-radius: inherit; }
 .sidebar__me-identity { cursor: pointer; }
+
+/* Direct messages sit on the rail above the servers, so the utility button gets
+ * the same active treatment a server does. */
+.rail__dm {
+  position: relative;
+}
+
+.rail__dm[data-active] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-radius: var(--radius-lg);
+}
+
+.rail__mentions--dm {
+  top: -2px;
+  right: -2px;
+}

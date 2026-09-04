@@ -52,8 +52,17 @@ export function messageMenu(
     onAward: () => void;
     onEdit: () => void;
     isOwn: boolean;
+    /**
+     * A private conversation has no server behind it, so everything that is
+     * really a server action — pinning, the knowledge base, reputation,
+     * reporting to a moderation team, moderator deletion — is absent rather
+     * than present and disabled. None of it would work if it were shown.
+     */
+    dm?: boolean;
   },
 ): MenuSpec {
+  const serverOnly = <T,>(items: T[]): T[] => (helpers.dm ? [] : items);
+
   return {
     title: `Message from ${author.displayName}`,
     items: [
@@ -71,7 +80,8 @@ export function messageMenu(
         icon: <LinkSimpleIcon />,
         onSelect: () => copy(`saibi.app/m/${message.id}`, dispatch, 'Link'),
       },
-      { kind: 'separator', id: 'sep-1' },
+      ...serverOnly([
+      { kind: 'separator', id: 'sep-1' } as const,
       {
         id: 'pin',
         label: message.pinned ? 'Unpin from this space' : 'Pin to this space',
@@ -117,6 +127,7 @@ export function messageMenu(
         icon: <MedalIcon />,
         onSelect: helpers.onAward,
       },
+      ]),
       { kind: 'separator', id: 'sep-2' },
       ...(helpers.isOwn
         ? [
@@ -128,20 +139,22 @@ export function messageMenu(
             } as const,
           ]
         : []),
-      {
-        id: 'report',
-        label: 'Report message',
-        icon: <FlagIcon />,
-        danger: true,
-        onSelect: () =>
-          dispatch({
-            type: 'push-toast',
-            toast: { title: 'Report sent to the moderation team', tone: 'success' },
-          }),
-      },
+      ...serverOnly([
+        {
+          id: 'report',
+          label: 'Report message',
+          icon: <FlagIcon />,
+          danger: true,
+          onSelect: () =>
+            dispatch({
+              type: 'push-toast',
+              toast: { title: 'Report sent to the moderation team', tone: 'success' },
+            }),
+        } as const,
+      ]),
       // Your own message, or anybody's if you moderate. RLS enforces the same
       // pair, so a menu item that shows here is one that will actually work.
-      ...(helpers.isOwn || permissions.can('moderate.messages')
+      ...(helpers.isOwn || (!helpers.dm && permissions.can('moderate.messages'))
         ? [
             {
               id: 'delete',
@@ -180,6 +193,8 @@ export function memberMenu(
     serverId?: ID;
     currentMemberId?: ID;
     reload?: () => void;
+    /** opens (or reopens) the private conversation with this member */
+    onMessage?: () => void;
   },
 ): MenuSpec {
   const moderate = (
@@ -216,18 +231,11 @@ export function memberMenu(
         id: 'message',
         label: 'Send a direct message',
         icon: <ChatTeardropTextIcon />,
-        disabled: helpers.isSelf,
-        disabledReason: 'This is you.',
-        onSelect: () =>
-          dispatch({
-            type: 'push-toast',
-            toast: {
-              title: 'Direct messages are not built yet',
-              detail:
-                'Saibi has no private conversation model yet — every message belongs to a space. Mention them instead.',
-              tone: 'info',
-            },
-          }),
+        disabled: helpers.isSelf || !helpers.onMessage,
+        disabledReason: helpers.isSelf
+          ? 'This is you.'
+          : 'Direct messages open from a member you share a server with.',
+        onSelect: () => helpers.onMessage?.(),
       },
       { id: 'mention', label: 'Mention in this space', icon: <AtIcon />, onSelect: helpers.onMention },
       {
@@ -346,6 +354,22 @@ export function spaceMenu(
         onSelect: () =>
           dispatch({ type: 'set-overlay', overlay: { kind: 'space-permissions', spaceId: space.id } }),
       },
+      ...(space.type === 'repository'
+        ? [
+            {
+              id: 'link-repo',
+              label: space.repositoryId ? 'Change the linked repository' : 'Link a repository',
+              icon: <GitBranchIcon />,
+              disabled: !permissions.can('repo.link'),
+              disabledReason: 'Linking a repository needs the Link repositories permission.',
+              onSelect: () =>
+                dispatch({
+                  type: 'set-overlay',
+                  overlay: { kind: 'link-repository', spaceId: space.id },
+                }),
+            } as const,
+          ]
+        : []),
       {
         id: 'event',
         label: 'Create an event here',

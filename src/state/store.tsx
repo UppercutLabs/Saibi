@@ -12,11 +12,12 @@ import {
 } from 'react';
 
 import { loadCommunity, subscribeMessages } from '../adapters/community';
+import { loadDirect, markConversationRead, subscribeConversations } from '../adapters/direct';
 import { markRead, subscribePresence } from '../adapters/presence';
 import { useAuth } from '../auth/AuthContext';
 import { replaceCosmetics } from '../data/cosmetics';
 import { replaceChapters, replaceEvents, replaceProjects } from '../data/events';
-import { replaceMembers } from '../data/members';
+import { mergeMembers, replaceMembers } from '../data/members';
 import { replaceRepositories } from '../data/repositories';
 import { replaceMemberships, replaceRoles } from '../data/roles';
 import { replaceServersAndSpaces } from '../data/servers';
@@ -35,6 +36,8 @@ interface StoreValue {
    * client already holds.
    */
   reload: () => void;
+  /** re-reads private conversations only, which no server reload touches */
+  reloadDirect: () => void;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -43,7 +46,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [state, rawDispatch] = useReducer(reducer, { ...initialState, communityHydrated: false });
   const [nonce, setNonce] = useState(0);
+  const [directNonce, setDirectNonce] = useState(0);
   const reload = useCallback(() => setNonce((value) => value + 1), []);
+  const reloadDirect = useCallback(() => setDirectNonce((value) => value + 1), []);
 
   // `state` is captured in a ref so the persist layer can read the pre-action
   // snapshot without `dispatch` changing identity on every render — a changing
@@ -113,6 +118,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, [user, nonce, dispatch]);
 
+  // Private conversations load on their own track. They belong to no server, so
+  // nothing about them changes when the member switches server, joins one or
+  // leaves one — and a failed community hydrate should not take the inbox down
+  // with it.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+
+    void loadDirect(user.id)
+      .then((snapshot) => {
+        if (cancelled) return;
+        // Somebody you share no server with can still be in a conversation with
+        // you, so their profile is merged in rather than assumed present.
+        mergeMembers(snapshot.participants);
+        dispatch({ type: 'hydrate-direct', snapshot });
+      })
+      .catch((error: unknown) => {
+        // Between shipping this client and applying the migration behind it,
+        // the tables are simply not there yet. An empty inbox is the honest
+        // answer; anything else is a real failure and worth saying out loud.
+        const code = (error as { code?: string } | null)?.code;
+        if (cancelled) return;
+        if (code === 'PGRST205' || code === '42P01' || code === '42703') return;
+        dispatch({
+          type: 'push-toast',
+          toast: {
+            title: 'Could not load your conversations',
+            detail: error instanceof Error ? error.message : undefined,
+            tone: 'warning',
+          },
+        });
+      });
+
+    // Somebody opening a conversation with you is a row you did not write, so
+    // the list has to be told rather than inferred.
+    const unsubscribe = subscribeConversations(user.id, reloadDirect);
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [user, directNonce, dispatch, reloadDirect]);
+
   // Presence is per server and ephemeral, so it rides a Realtime channel rather
   // than a table: no row to clean up when a tab closes.
   const activeServerId = state.activeServerId;
@@ -137,7 +185,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [user, spaceId, state.communityHydrated, dispatch]);
 
-  const value = useMemo(() => ({ state, dispatch, reload }), [state, dispatch, reload]);
+  // The same rule for conversations: opening one is what marks it read.
+  const conversationId = state.scope === 'direct' ? state.activeConversationId : null;
+  useEffect(() => {
+    if (!user || !conversationId) return;
+    const at = new Date();
+    dispatch({ type: 'mark-conversation-read', conversationId, at: at.toISOString() });
+    void markConversationRead(conversationId, user.id, at).catch(() => {
+      // Same as a space: a lost read receipt costs one stale badge, not a
+      // message, so it is not worth interrupting anybody over.
+    });
+  }, [user, conversationId, state.messages.length, dispatch]);
+
+  const value = useMemo(
+    () => ({ state, dispatch, reload, reloadDirect }),
+    [state, dispatch, reload, reloadDirect],
+  );
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
