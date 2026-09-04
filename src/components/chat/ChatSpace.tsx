@@ -144,8 +144,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
         {thinking && agent && (
           <p className="chat__thinking" role="status">
             <span className="chat__thinkingdot" aria-hidden="true" />
-            {agent.name} is reading {space.name === 'general' ? 'the' : "the server's"} knowledge
-            base…
+            {agent.name} is thinking…
           </p>
         )}
 

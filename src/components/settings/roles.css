@@ -453,3 +453,89 @@
     position: static;
   }
 }
+
+/* ------------------------------------------------------- space access */
+
+.spacematrix {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: var(--space-5) 0;
+}
+
+.spacematrix__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+}
+
+.spacematrix__row:hover {
+  background: var(--surface-hover);
+}
+
+.spacematrix__row[data-busy] {
+  opacity: 0.55;
+}
+
+.spacematrix__space {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.spacematrix__icon {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.spacematrix__name {
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Three states in a row rather than a dropdown: the whole point is seeing at a
+ * glance which spaces a role cannot reach. */
+.spacematrix__states {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.spacematrix__state {
+  padding: var(--space-2) var(--space-4);
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.spacematrix__state:hover:not(:disabled):not([data-active]) {
+  color: var(--text-secondary);
+}
+
+.spacematrix__state[data-active] {
+  color: var(--accent-contrast);
+  background: var(--accent);
+}
+
+.spacematrix__state:disabled {
+  cursor: default;
+}
+
+.spacematrix__row:has(.spacematrix__state[data-active]:first-child) .spacematrix__name {
+  color: var(--text-muted);
+}

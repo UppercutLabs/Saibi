@@ -379,6 +379,12 @@ export function replaceServersAndSpaces(nextServers: Server[], nextSpaces: Space
   spaces.splice(0, spaces.length, ...nextSpaces);
 }
 
+export function patchSpace(id: string, patch: Partial<Space>) {
+  const index = spaces.findIndex((space) => space.id === id);
+  if (index === -1) return;
+  spaces[index] = { ...spaces[index], ...patch };
+}
+
 export function patchServer(id: string, patch: Partial<Server>) {
   const index = servers.findIndex((server) => server.id === id);
   if (index === -1) return;

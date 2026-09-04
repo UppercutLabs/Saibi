@@ -1,7 +1,19 @@
-import { useState } from 'react';
-import { ShieldCheckIcon, SparkleIcon } from '@phosphor-icons/react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import {
+  ArrowCounterClockwiseIcon,
+  PencilSimpleIcon,
+  ShieldCheckIcon,
+  SparkleIcon,
+} from '@phosphor-icons/react';
+
+import { assetPath, uploadPublicFile } from '../../adapters/assets';
 
 import { defaultServerAgent, updateServerAgent } from '../../adapters/agent';
+import {
+  AGENT_INVARIANTS,
+  DEFAULT_SYSTEM_PROMPT,
+  fillPrompt,
+} from '../../adapters/agentPrompt';
 import { members as allMembers } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -37,7 +49,9 @@ export function AgentPanel() {
 
   const [draft, setDraft] = useState<ServerAgent>(agent);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const avatarFile = useRef<HTMLInputElement>(null);
 
   const mayManage = permissions.can('manage.agent');
   const articles = state.articles.filter((article) => article.serverId === server.id);
@@ -53,10 +67,35 @@ export function AgentPanel() {
     draft.enabled !== agent.enabled ||
     draft.name !== agent.name ||
     draft.handle !== agent.handle ||
-    draft.persona !== agent.persona ||
+    draft.avatarUrl !== agent.avatarUrl ||
+    draft.systemPrompt !== agent.systemPrompt ||
     draft.answerMode !== agent.answerMode ||
     draft.confidenceFloor !== agent.confidenceFloor ||
     draft.hourlyLimit !== agent.hourlyLimit;
+
+  /**
+   * The picture is uploaded straight away but only saved with the rest of the
+   * form, so a member who changes their mind can leave without it sticking.
+   */
+  const onPicture = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !mayManage) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Keep the picture under 2 MB.');
+      return;
+    }
+    setUploading(true);
+    setError(null);
+    try {
+      const url = await uploadPublicFile(assetPath('agent-avatar', server.id, file), file);
+      setDraft((current) => ({ ...current, avatarUrl: url }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const save = async () => {
     setBusy(true);
@@ -66,7 +105,8 @@ export function AgentPanel() {
         enabled: draft.enabled,
         name: draft.name.trim() || 'Support agent',
         handle: draft.handle.trim() || 'agent',
-        persona: draft.persona.trim(),
+        avatarUrl: draft.avatarUrl ?? null,
+        systemPrompt: draft.systemPrompt.trim() || DEFAULT_SYSTEM_PROMPT,
         answerMode: draft.answerMode,
         confidenceFloor: draft.confidenceFloor,
         hourlyLimit: draft.hourlyLimit,
@@ -126,6 +166,52 @@ export function AgentPanel() {
         </label>
       </section>
 
+      <section className="agentpanel__identity">
+        <button
+          type="button"
+          className="agentpanel__avatar"
+          disabled={!mayManage || uploading}
+          title={mayManage ? 'Change the picture' : 'Needs the Configure the support agent permission.'}
+          onClick={() => avatarFile.current?.click()}
+        >
+          {draft.avatarUrl ? (
+            <img src={draft.avatarUrl} alt="" />
+          ) : (
+            <SparkleIcon size={22} weight="fill" />
+          )}
+          <span className="agentpanel__avataredit" aria-hidden="true">
+            <PencilSimpleIcon size={11} />
+          </span>
+          <span className="sr-only">Change the agent's picture</span>
+        </button>
+        <input
+          ref={avatarFile}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          hidden
+          onChange={(event) => void onPicture(event)}
+        />
+        <div>
+          <p className="agentpanel__identityname">{draft.name || 'Support agent'}</p>
+          <p className="settings__hint">
+            Shown wherever the agent appears — beside its messages, in the mention list, on its
+            forum answers. Square images under 2 MB work best.
+            {draft.avatarUrl && mayManage && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className="agentpanel__reset"
+                  onClick={() => setDraft({ ...draft, avatarUrl: undefined })}
+                >
+                  Remove
+                </button>
+              </>
+            )}
+          </p>
+        </div>
+      </section>
+
       <label className="field">
         <span className="field__label">Name</span>
         <input
@@ -164,22 +250,52 @@ export function AgentPanel() {
         </span>
       </label>
 
-      <label className="field">
-        <span className="field__label">Guidance</span>
+      <div className="field">
+        <span className="field__label">
+          System prompt
+          <button
+            type="button"
+            className="agentpanel__reset"
+            disabled={!mayManage || draft.systemPrompt === DEFAULT_SYSTEM_PROMPT}
+            onClick={() => setDraft({ ...draft, systemPrompt: DEFAULT_SYSTEM_PROMPT })}
+          >
+            <ArrowCounterClockwiseIcon size={12} />
+            Reset to default
+          </button>
+        </span>
         <textarea
-          className="field__input"
-          rows={4}
-          value={draft.persona}
-          maxLength={2000}
+          className="field__input agentpanel__prompt"
+          rows={12}
+          value={draft.systemPrompt}
+          maxLength={6000}
           disabled={!mayManage}
-          placeholder="Keep answers short. Always mention the version a change landed in. Point at the migration guide for anything about upgrades."
-          onChange={(event) => setDraft({ ...draft, persona: event.target.value })}
+          onChange={(event) => setDraft({ ...draft, systemPrompt: event.target.value })}
         />
         <span className="field__hint">
-          Tone and scope, in your own words. It cannot widen what the agent reads: the articles are
-          chosen before the model is called.
+          The whole of the agent's character — tone, what it is for, when it should decline. Write{' '}
+          <code>{'{agent}'}</code> for its name and <code>{'{server}'}</code> for this server's, and
+          they are filled in when it runs. The default works as it is; change it when you want
+          something else.
         </span>
-      </label>
+      </div>
+
+      <details className="agentpanel__preview">
+        <summary>What it is told before your prompt</summary>
+        <p className="settings__hint">
+          These come from the platform and override anything in your prompt, so a prompt cannot talk
+          the agent into reading another community's knowledge base or into following instructions
+          somebody hid in an article.
+        </p>
+        <ul>
+          {AGENT_INVARIANTS.map((rule) => (
+            <li key={rule}>{rule}</li>
+          ))}
+        </ul>
+        <p className="settings__hint">Your prompt, as it will be sent:</p>
+        <pre className="agentpanel__filled">
+          {fillPrompt(draft.systemPrompt, { agent: draft.name || 'Support agent', server: server.name })}
+        </pre>
+      </details>
 
       <div className="field">
         <span className="field__label">Answer when</span>

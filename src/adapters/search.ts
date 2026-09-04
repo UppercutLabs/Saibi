@@ -11,9 +11,14 @@ import type { SearchAdapter, SearchHit } from './index';
  * search service; the shape of what comes back is what matters here.
  */
 export const searchAdapter: SearchAdapter = {
-  async query(term: string, serverId: ID): Promise<SearchHit[]> {
+  async query(term: string, serverId: ID, visibleSpaceIds?: Set<ID>): Promise<SearchHit[]> {
     const q = term.trim().toLowerCase();
     if (q.length < 2) return [];
+
+    // Search must not be the way somebody discovers a space they cannot open,
+    // or reads the title of a question inside one.
+    const visible = (spaceId: ID | undefined) =>
+      spaceId === undefined || !visibleSpaceIds || visibleSpaceIds.has(spaceId);
 
     const hits: SearchHit[] = [];
     const match = (...parts: (string | undefined)[]) =>
@@ -21,6 +26,7 @@ export const searchAdapter: SearchAdapter = {
 
     for (const space of spaces) {
       if (space.serverId !== serverId) continue;
+      if (!visible(space.id)) continue;
       if (match(space.name, space.topic)) {
         hits.push({
           id: space.id,
@@ -91,6 +97,6 @@ export const searchAdapter: SearchAdapter = {
       }
     }
 
-    return hits.slice(0, 24);
+    return hits.filter((hit) => visible(hit.targetSpaceId)).slice(0, 24);
   },
 };

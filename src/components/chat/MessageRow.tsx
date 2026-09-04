@@ -20,7 +20,8 @@ import { useStore } from '../../state/store';
 import type { Member, Message } from '../../types/domain';
 import { startDirectConversation } from '../direct/openConversation';
 import { useContextMenu } from '../menu/ContextMenu';
-import { memberMenu, messageMenu } from '../menu/menus';
+import { agentMenu, memberMenu, messageMenu } from '../menu/menus';
+import { AgentPopover } from '../profile/AgentPopover';
 import { MemberPopover } from '../profile/MemberPopover';
 import { CodeBlock } from '../repo/CodeBlock';
 import { RepoCard } from '../repo/RepoCard';
@@ -206,15 +207,19 @@ export function MessageRow({
               )}
               onClick={(e) => setPopover(e.currentTarget.getBoundingClientRect())}
               onContextMenu={handler(() =>
-                memberMenu(author, dispatch, permissions, {
-                  onMention: () => onMention(author),
-                  isSelf: isOwn,
-                  serverId: dm ? undefined : state.activeServerId,
-                  currentMemberId: state.currentMemberId,
-                  reload,
-                  onMessage: () =>
-                    void startDirectConversation(author.id, dispatch, reloadDirect),
-                }),
+                message.agent
+                  ? agentMenu(author.displayName, author.handle, dispatch, permissions, {
+                      onMention: () => onMention(author),
+                    })
+                  : memberMenu(author, dispatch, permissions, {
+                      onMention: () => onMention(author),
+                      isSelf: isOwn,
+                      serverId: dm ? undefined : state.activeServerId,
+                      currentMemberId: state.currentMemberId,
+                      reload,
+                      onMessage: () =>
+                        void startDirectConversation(author.id, dispatch, reloadDirect),
+                    }),
               )}
             >
               <RoleName
@@ -381,7 +386,19 @@ export function MessageRow({
         </IconButton>
       </div>
 
-      {popover && (
+      {/* An agent is not a member, so it gets its own card rather than a
+        * profile lookup that would come back "Unknown member". There is no full
+        * profile behind it, which is the point. */}
+      {popover && message.agent && (
+        <AgentPopover
+          serverId={state.activeServerId}
+          anchor={popover}
+          confidence={message.agent.confidence}
+          sourceArticleIds={message.agent.sourceArticleIds}
+          onClose={() => setPopover(null)}
+        />
+      )}
+      {popover && !message.agent && (
         <MemberPopover memberId={author.id} anchor={popover} onClose={() => setPopover(null)} />
       )}
     </article>

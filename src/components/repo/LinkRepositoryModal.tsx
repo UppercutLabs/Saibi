@@ -18,8 +18,10 @@ import {
   type GitHubRepo,
 } from '../../adapters/github';
 import { attachRepositoryToSpace, linkRepository } from '../../adapters/community-objects';
+import { setSpacePrivate } from '../../adapters/shell';
 import { PRIVATE_REPO_SCOPES, useAuth } from '../../auth/AuthContext';
 import { spaceById } from '../../data/servers';
+import { rolesForServer } from '../../state/selectors';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import type { ID } from '../../types/domain';
@@ -51,6 +53,13 @@ export function LinkRepositoryModal({ spaceId, onClose }: { spaceId: ID; onClose
   const [error, setError] = useState<string | null>(null);
   const [needsConnect, setNeedsConnect] = useState(false);
   const [linkingId, setLinkingId] = useState<number | null>(null);
+  const [makePrivate, setMakePrivate] = useState(true);
+
+  // Denying @everyone and keeping every other role is the explainable default:
+  // anybody the server has given a role to keeps the space, plain members do
+  // not. The role editor is where this gets refined.
+  const serverRoles = rolesForServer(space?.serverId ?? '');
+  const keepAccess = serverRoles.filter((role) => !role.isDefault).map((role) => role.id);
 
   const canLink = permissions.can('repo.link');
 
@@ -115,12 +124,41 @@ export function LinkRepositoryModal({ spaceId, onClose }: { spaceId: ID; onClose
       });
       await attachRepositoryToSpace(space.id, repository.id);
 
+      // A private repository in a space everybody can read is a mismatch
+      // waiting to happen: the code stays behind GitHub's wall, but the
+      // discussion about it would not. The space follows the repository by
+      // default, and the header says so. It can be opened up again from the
+      // role editor.
+      let madePrivate = false;
+      if (repo.private && makePrivate) {
+        try {
+          await setSpacePrivate(space.id, keepAccess);
+          madePrivate = true;
+        } catch (cause) {
+          dispatch({
+            type: 'push-toast',
+            toast: {
+              title: 'Linked, but the space is still open',
+              detail:
+                cause instanceof Error
+                  ? cause.message
+                  : 'Making a space private needs the Manage spaces permission.',
+              tone: 'warning',
+            },
+          });
+        }
+      }
+
       dispatch({ type: 'upsert-repository', repository });
       dispatch({
         type: 'push-toast',
         toast: {
           title: `${repo.full_name} linked to #${space.name}`,
-          detail: repo.private ? 'Private: only members who can see it on GitHub will load the code.' : undefined,
+          detail: madePrivate
+            ? `#${space.name} is now private, because the repository is.`
+            : repo.private
+              ? 'Private: only members who can already see it on GitHub will load the code.'
+              : undefined,
           tone: 'success',
         },
       });
@@ -212,6 +250,22 @@ export function LinkRepositoryModal({ spaceId, onClose }: { spaceId: ID; onClose
               </>
             )}
           </p>
+        )}
+
+        {results.some((repo) => repo.private) && (
+          <label className="linkrepo__private-opt">
+            <input
+              type="checkbox"
+              checked={makePrivate}
+              onChange={(event) => setMakePrivate(event.target.checked)}
+            />
+            <span>
+              <strong>Make the space private if the repository is.</strong> A private repository
+              discussed in a space everybody can read is a mismatch: the code stays behind GitHub's
+              wall but the conversation about it would not. Access is kept for every role except the
+              default one, and can be changed per role afterwards.
+            </span>
+          </label>
         )}
 
         {loadingMine && !found && <Skeleton lines={5} />}

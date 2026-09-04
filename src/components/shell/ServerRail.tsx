@@ -1,11 +1,12 @@
 import { ChatCircleDotsIcon, CompassIcon, PlusIcon } from '@phosphor-icons/react';
 
 import { leaveServer } from '../../adapters/shell';
-import { servers, spaces } from '../../data/servers';
+import { servers } from '../../data/servers';
 import { useTheme } from '../../hooks/useTheme';
 import { useStore } from '../../state/store';
-import { directUnreadTotal } from '../../state/selectors';
+import { directUnreadTotal, visibleSpaces } from '../../state/selectors';
 import { useContextMenu } from '../menu/ContextMenu';
+import { ServerMark } from './ServerMark';
 
 /**
  * The server rail.
@@ -23,7 +24,9 @@ export function ServerRail() {
   const directUnread = directUnreadTotal(state);
 
   const unreadFor = (serverId: string) => {
-    const own = spaces.filter((s) => s.serverId === serverId);
+    // Counting a space the member cannot open would put a badge on the rail
+    // that nothing they can reach explains.
+    const own = visibleSpaces(state, serverId);
     let hasUnread = false;
     let mentions = 0;
     for (const space of own) {
@@ -145,11 +148,7 @@ export function ServerRail() {
                   ],
                 }))}
               >
-                {server.iconUrl ? (
-                  <img className="rail__image" src={server.iconUrl} alt="" />
-                ) : (
-                  <span className="rail__tag">{server.tag}</span>
-                )}
+                <ServerMark server={server} size={44} className="rail__mark" />
                 <span className="rail__tooltip" role="tooltip">
                   {server.name}
                 </span>

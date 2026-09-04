@@ -181,6 +181,45 @@ export function messageMenu(
   };
 }
 
+/**
+ * The menu on an agent's name.
+ *
+ * Everything on the member menu that assumes a person is absent rather than
+ * disabled: there is no profile to open, no direct message to send, nothing to
+ * time out or ban, and no reputation to look at. What remains is what actually
+ * applies to a thing you talk to.
+ */
+export function agentMenu(
+  name: string,
+  handle: string,
+  dispatch: Dispatch<Action>,
+  permissions: PermissionView,
+  helpers: { onMention: () => void },
+): MenuSpec {
+  return {
+    title: name,
+    items: [
+      { id: 'mention', label: `Mention @${handle}`, icon: <AtIcon />, onSelect: helpers.onMention },
+      {
+        id: 'copy-handle',
+        label: 'Copy handle',
+        icon: <CopyIcon />,
+        onSelect: () => copy(`@${handle}`, dispatch, 'Handle'),
+      },
+      { kind: 'separator', id: 'sep-1' },
+      {
+        id: 'configure',
+        label: `Configure ${name}`,
+        icon: <GearSixIcon />,
+        disabled: !permissions.can('manage.agent'),
+        disabledReason: 'Configuring the agent needs the Configure the support agent permission.',
+        onSelect: () =>
+          dispatch({ type: 'set-overlay', overlay: { kind: 'server-settings', tab: 'agent' } }),
+      },
+    ],
+  };
+}
+
 /* ------------------------------------------------------------------- member */
 
 export function memberMenu(

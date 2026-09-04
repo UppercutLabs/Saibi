@@ -70,7 +70,11 @@ export function MentionMenu({
             >
               {candidate.kind === 'agent' ? (
                 <span className="mentions__agent" aria-hidden="true">
-                  <SparkleIcon size={14} weight="fill" />
+                  {candidate.avatarUrl ? (
+                    <img src={candidate.avatarUrl} alt="" />
+                  ) : (
+                    <SparkleIcon size={14} weight="fill" />
+                  )}
                 </span>
               ) : (
                 <Avatar member={memberById(candidate.id)} size={24} presence={false} />

@@ -481,12 +481,14 @@ export function agentAsMember(agent: {
   serverId: string;
   name: string;
   handle: string;
+  avatarUrl?: string;
 }): Member {
   return {
     id: `agent:${agent.serverId}`,
     handle: agent.handle,
     displayName: agent.name,
     avatarColor: '#8b5cf6',
+    avatarUrl: agent.avatarUrl,
     initials: initialsOf(agent.name),
     bio: '',
     presence: 'online',

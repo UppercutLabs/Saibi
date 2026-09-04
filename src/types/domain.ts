@@ -196,6 +196,8 @@ export type PermissionKey =
   | 'moderate.nicknames'
   | 'moderate.kick'
   | 'moderate.ban'
+  /* spaces */
+  | 'space.view'
   /* messaging */
   | 'message.send'
   | 'message.attach'
@@ -271,6 +273,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: 'Messaging',
     description: 'What a member may do inside a conversation.',
     permissions: [
+      'space.view',
       'message.send',
       'message.attach',
       'message.embed',
@@ -331,6 +334,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'moderate.nicknames': 'Change nicknames',
   'moderate.kick': 'Remove members',
   'moderate.ban': 'Ban members',
+  'space.view': 'See the space',
   'message.send': 'Send messages',
   'message.attach': 'Attach files and code',
   'message.embed': 'Embed links',
@@ -963,6 +967,30 @@ export const THEME_TOKEN_KEYS = [
   'code-type',
 ] as const satisfies readonly (keyof ThemeTokens)[];
 
+/* -------------------------------------------------------- space access */
+
+/**
+ * What a role may do in one space.
+ *
+ * Not stored as itself: it is the pair of `space.view` and `message.send`
+ * resolved for that role in that space, which is why the per-space permission
+ * editor and the per-role space matrix can disagree about nothing — they are
+ * writing the same overrides.
+ */
+export type SpaceAccess = 'none' | 'read' | 'write';
+
+export const SPACE_ACCESS_LABELS: Record<SpaceAccess, string> = {
+  none: 'No access',
+  read: 'Read only',
+  write: 'Read and write',
+};
+
+export const SPACE_ACCESS_HINTS: Record<SpaceAccess, string> = {
+  none: 'The space is not listed, and its messages cannot be read.',
+  read: 'The space is visible and readable, but nothing can be posted.',
+  write: 'Full access, the same as anywhere else in the server.',
+};
+
 /* ------------------------------------------------------------- the agent */
 
 export type AgentConfidence = 'high' | 'medium' | 'low';
@@ -980,11 +1008,17 @@ export interface ServerAgent {
   serverId: ID;
   /** what a member types after "@" to address it */
   handle: string;
+  /** shown wherever the agent appears; initials from its name are the fallback */
+  avatarUrl?: string;
   /** off until somebody turns it on; an empty knowledge base has nothing to say */
   enabled: boolean;
   name: string;
-  /** owner guidance on tone and scope; it cannot widen what the agent may read */
-  persona: string;
+  /**
+   * The owner's system prompt — the whole of the agent's character. It cannot
+   * widen what the agent may read: the isolation rules are prepended by the
+   * Edge Function and override anything written here.
+   */
+  systemPrompt: string;
   /** whether it answers when asked, or on every new question */
   answerMode: 'on-request' | 'automatic';
   /** below this the agent says it does not know rather than guessing */

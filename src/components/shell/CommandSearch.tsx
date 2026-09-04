@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpenTextIcon,
   CalendarBlankIcon,
@@ -10,6 +10,7 @@ import {
 
 import { searchAdapter, type SearchHit } from '../../adapters';
 import { useStore } from '../../state/store';
+import { visibleSpaces } from '../../state/selectors';
 import { EmptyState, Modal, Skeleton } from '../ui/primitives';
 
 const KIND_ICON = {
@@ -34,6 +35,14 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
   const [active, setActive] = useState(0);
 
   const query = term.trim();
+  // Computed outside the effect so the search runs against the visibility the
+  // member has now, not whatever it was when the effect last closed over state.
+  const serverId = state.activeServerId;
+  const visibleSpaceIds = useMemo(
+    () => new Set(visibleSpaces(state, serverId).map((space) => space.id)),
+    [state, serverId],
+  );
+
   const searching = query.length >= 2;
   // Results and the loading flag are only meaningful for the current query, so
   // they are derived here rather than cleared by a second state update.
@@ -47,7 +56,7 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
     // keystroke, so fast typing does not flash a loading state per character.
     const timer = setTimeout(async () => {
       setLoading(true);
-      const results = await searchAdapter.query(query, state.activeServerId);
+      const results = await searchAdapter.query(query, serverId, visibleSpaceIds);
       if (cancelled) return;
       setHits(results);
       setActive(0);
@@ -57,7 +66,7 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, state.activeServerId]);
+  }, [query, serverId, visibleSpaceIds]);
 
   const choose = (hit: SearchHit) => {
     if (hit.kind === 'member') {

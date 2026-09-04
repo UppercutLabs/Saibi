@@ -34,9 +34,19 @@ import {
   systemInstruction,
   verifyCitations,
   fence,
+  serverBlock,
+  FALLBACK_SYSTEM_PROMPT,
   type Article,
+  type ServerContext,
   type Suggestion,
 } from './corpus.ts';
+
+/** Placeholders an owner may use in their prompt. */
+const fillPrompt = (prompt: string, agent: string, server: string) =>
+  prompt.replaceAll('{agent}', agent).replaceAll('{server}', server);
+
+/** Past this, something is wrong and waiting longer helps nobody. */
+const MODEL_TIMEOUT_MS = 40_000;
 
 const MODEL = 'gemini-3.8-flash';
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
@@ -82,8 +92,14 @@ async function callGemini(input: {
   system: string;
   prompt: string;
 }): Promise<GeminiResult> {
+  // A request that has not come back by now is not going to be useful, and the
+  // member is watching a spinner. Aborting turns an indefinite wait into a
+  // message they can act on.
+  const abort = AbortSignal.timeout(MODEL_TIMEOUT_MS);
+
   const response = await fetch(GEMINI_URL, {
     method: 'POST',
+    signal: abort,
     headers: {
       'x-goog-api-key': input.apiKey,
       'Content-Type': 'application/json',
@@ -174,21 +190,25 @@ Deno.serve(async (request) => {
     return json({ error: 'serverId and a known kind are required' }, 400);
   }
 
-  // The config, read under RLS: a server the caller is not in returns nothing.
-  const { data: agent, error: agentError } = await supabase
-    .from('server_agents')
-    .select('*')
-    .eq('server_id', serverId)
-    .maybeSingle();
-  if (agentError) return json({ error: agentError.message }, 400);
+  // Everything the request needs before the model, in one round trip rather
+  // than five. These were sequential, which on a cold edge invocation was most
+  // of the wait before the agent had even started thinking.
+  const [agentRes, serverRes, contextRes] = await Promise.all([
+    // The config, read under RLS: a server the caller is not in returns nothing.
+    supabase.from('server_agents').select('*').eq('server_id', serverId).maybeSingle(),
+    supabase.from('servers').select('name').eq('id', serverId).maybeSingle(),
+    supabase.rpc('agent_server_context', { p_server: serverId }),
+  ]);
+
+  const agent = agentRes.data;
+  if (agentRes.error) return json({ error: agentRes.error.message }, 400);
   if (!agent) return json({ error: 'No agent for that server' }, 404);
   if (!agent.enabled) return json({ error: 'This server has not turned its agent on' }, 409);
 
-  const { data: server } = await supabase
-    .from('servers')
-    .select('name')
-    .eq('id', serverId)
-    .maybeSingle();
+  const server = serverRes.data;
+  const serverContext = (Array.isArray(contextRes.data) ? contextRes.data[0] : contextRes.data) as
+    | ServerContext
+    | undefined;
 
   // The question, if there is one. Bound to this server, so the answer cannot
   // be written onto a thread in a different one.
@@ -235,25 +255,20 @@ Deno.serve(async (request) => {
     supabase.rpc('finish_agent_run', { p_run: runId, ...fields });
 
   try {
-    const { data: corpus, error: corpusError } = await supabase.rpc('agent_corpus', {
-      p_server: serverId,
-      p_limit: 60,
-    });
-    if (corpusError) throw new Error(corpusError.message);
-
-    const articles = (corpus ?? []) as Article[];
-
     // A chat reply needs the run of the conversation to make sense, so the tail
-    // of that one space comes along. Same server, same space, and fenced like
-    // everything else a member wrote.
-    let context: ContextMessage[] = [];
-    if (kind === 'answer-message' && space) {
-      const { data } = await supabase.rpc('agent_space_context', {
-        p_space: space.id,
-        p_limit: 20,
-      });
-      context = ((data ?? []) as ContextMessage[]).slice().reverse();
-    }
+    // of that one space comes along. Same server, same space, fenced like
+    // everything else a member wrote — and fetched alongside the corpus rather
+    // than after it.
+    const [corpusRes, contextMessagesRes] = await Promise.all([
+      supabase.rpc('agent_corpus', { p_server: serverId, p_limit: 60 }),
+      kind === 'answer-message' && space
+        ? supabase.rpc('agent_space_context', { p_space: space.id, p_limit: 20 })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (corpusRes.error) throw new Error(corpusRes.error.message);
+
+    const articles = (corpusRes.data ?? []) as Article[];
+    const context = ((contextMessagesRes.data ?? []) as ContextMessage[]).slice().reverse();
 
     const query =
       kind === 'answer-question'
@@ -266,6 +281,7 @@ Deno.serve(async (request) => {
     const prompt =
       kind === 'answer-message'
         ? [
+            serverBlock(serverContext ?? null),
             corpusBlock(chosen),
             '',
             `You were tagged in #${fence(space?.name ?? '')}${
@@ -287,6 +303,7 @@ Deno.serve(async (request) => {
           ].join('\n')
         : kind === 'answer-question'
           ? [
+            serverBlock(serverContext ?? null),
             corpusBlock(chosen),
             '',
             'A member of this community asked:',
@@ -304,6 +321,7 @@ Deno.serve(async (request) => {
               .filter(Boolean)
               .join('\n')
           : [
+            serverBlock(serverContext ?? null),
             corpusBlock(chosen),
             '',
             'A member asked what this code does. Explain it, using the knowledge base',
@@ -318,7 +336,15 @@ Deno.serve(async (request) => {
 
     const { suggestion, promptTokens, responseTokens } = await callGemini({
       apiKey,
-      system: systemInstruction(agent.name, agent.persona ?? '', server?.name ?? 'this community'),
+      system: systemInstruction({
+        agentName: agent.name,
+        serverName: server?.name ?? serverContext?.name ?? 'this community',
+        prompt: fillPrompt(
+          agent.system_prompt || FALLBACK_SYSTEM_PROMPT,
+          agent.name,
+          server?.name ?? serverContext?.name ?? 'this community',
+        ),
+      }),
       prompt,
     });
 
@@ -350,11 +376,15 @@ Deno.serve(async (request) => {
     // leaving the person who addressed it staring at silence — the one place
     // declining quietly would read as the agent being broken.
     if (kind === 'answer-message') {
-      const reply = willAnswer
-        ? suggestion.body
-        : articles.length === 0
-          ? 'I have nothing to answer from yet — this server has no knowledge base articles.'
-          : 'I could not find an answer to that in this server\'s knowledge base.';
+      // In chat the agent's own words are the reply, whatever its confidence.
+      // The floor exists to stop a shaky answer being posted as a *solution* in
+      // the forum; applying it here meant "hello, what is this server?" — which
+      // no knowledge base article was ever going to cover — came back as "I
+      // could not find that in the knowledge base" with the real answer thrown
+      // away. Only a genuinely empty response falls back.
+      const reply =
+        suggestion.body.trim() ||
+        'Sorry — I could not come up with anything useful for that one.';
 
       const { data: message, error: messageError } = await supabase
         .from('messages')
@@ -406,7 +436,12 @@ Deno.serve(async (request) => {
 
     return json({ answered: true, confidence: suggestion.confidence, answer });
   } catch (cause) {
-    const message = cause instanceof Error ? cause.message : 'The agent failed.';
+    const message =
+      cause instanceof Error && cause.name === 'TimeoutError'
+        ? 'The model did not answer in time. Try again, or lower the thinking level.'
+        : cause instanceof Error
+          ? cause.message
+          : 'The agent failed.';
     await finish({
       p_model: MODEL,
       p_article_ids: [],

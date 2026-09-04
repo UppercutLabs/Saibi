@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
 import { ArrowUpRightIcon, GitBranchIcon, MapPinIcon } from '@phosphor-icons/react';
 
 import { cosmeticById } from '../../data/cosmetics';
@@ -13,6 +13,7 @@ import type { ID } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, ReputationBadge, RoleBadge } from '../ui/primitives';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
+import { useAnchoredCard } from './useAnchoredCard';
 import './profile.css';
 
 /**
@@ -33,8 +34,7 @@ export function MemberPopover({
   onClose: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const ref = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ left: -9999, top: -9999 });
+  const { ref, position } = useAnchoredCard(anchor, onClose);
 
   const member = memberById(memberId);
   const server = serverById(state.activeServerId);
@@ -44,36 +44,6 @@ export function MemberPopover({
     memberId === state.currentMemberId ? state.equipped.bannerId : member.cosmetics.bannerId,
   );
   const frameId = memberId === state.currentMemberId ? state.equipped.frameId : member.cosmetics.frameId;
-
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const rect = node.getBoundingClientRect();
-    const margin = 12;
-    let left = anchor.left - rect.width - 10;
-    if (left < margin) left = anchor.right + 10;
-    let top = anchor.top - 8;
-    if (top + rect.height + margin > window.innerHeight) {
-      top = Math.max(margin, window.innerHeight - rect.height - margin);
-    }
-    setPosition({ left, top });
-  }, [anchor]);
-
-  useEffect(() => {
-    ref.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) onClose();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      document.removeEventListener('pointerdown', onPointerDown, true);
-    };
-  }, [onClose]);
 
   const pinned = member.pinnedRepositoryIds.map(repositoryById).filter(Boolean);
 

@@ -19,6 +19,7 @@ import { membershipOf, reputationOf } from '../../state/selectors';
 import type { AchievementIcon, ID } from '../../types/domain';
 import { REPUTATION_REASON_LABELS } from '../../types/domain';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
+import { ServerMark } from '../shell/ServerMark';
 import { Avatar } from '../ui/Avatar';
 import { EditProfile } from './EditProfile';
 import { Chip, Modal, ReputationBadge, RoleBadge } from '../ui/primitives';
@@ -127,13 +128,7 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
               (server) =>
                 server && (
                   <li key={server.id}>
-                    <span
-                      className="profile__server-mark"
-                      style={{ background: server.iconColor }}
-                      aria-hidden="true"
-                    >
-                      {server.tag}
-                    </span>
+                    <ServerMark server={server} size={32} radius="md" />
                     <span className="profile__server-text">
                       <span className="profile__server-name">{server.name}</span>
                       <span className="profile__server-sub">

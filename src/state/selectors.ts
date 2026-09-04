@@ -3,7 +3,8 @@ import type { MentionCandidate } from '../components/chat/mentions';
 import { memberById, members } from '../data/members';
 import { memberships, roles } from '../data/roles';
 import { spaces as spaceFixtures } from '../data/servers';
-import { displayRole, effectiveRoleIds } from './permissions';
+import { serverById } from '../data/servers';
+import { displayRole, effectiveRoleIds, resolvePermissions } from './permissions';
 import type { Conversation, ID, PresenceState, Space } from '../types/domain';
 import type { AppState } from './appState';
 
@@ -13,6 +14,37 @@ export const activeSpaceId = (state: AppState): ID =>
 
 export const spacesForServer = (serverId: ID): Space[] =>
   spaceFixtures.filter((s) => s.serverId === serverId);
+
+/**
+ * Whether the signed-in member may see a space at all.
+ *
+ * Resolved rather than read off a flag, because visibility is just the
+ * `space.view` permission after the space's overrides have been applied — and
+ * the database refuses the same rows, so this is the interface agreeing with
+ * the policy rather than deciding anything on its own.
+ */
+export function canViewSpace(state: AppState, space: Space): boolean {
+  const server = serverById(space.serverId);
+  const membership = membershipOf(state.currentMemberId, space.serverId);
+  const previewing = state.viewAsRoleId !== null;
+
+  const result = resolvePermissions({
+    memberId: previewing ? '__preview__' : state.currentMemberId,
+    server,
+    space,
+    roles: rolesForServer(space.serverId),
+    membership: previewing
+      ? membership && { ...membership, roleIds: [state.viewAsRoleId as ID] }
+      : membership,
+    reputation: previewing ? 0 : reputationOf(state, state.currentMemberId, space.serverId),
+  });
+
+  return result.granted.has('space.view');
+}
+
+/** The spaces of a server this member may actually see. */
+export const visibleSpaces = (state: AppState, serverId: ID): Space[] =>
+  spacesForServer(serverId).filter((space) => canViewSpace(state, space));
 
 export const projectForSpace = (state: AppState, spaceId: ID) =>
   state.projects.find((project) => project.spaceId === spaceId);
@@ -111,6 +143,7 @@ export function spaceMentionCandidates(state: AppState, serverId: ID): MentionCa
       handle: agent.handle,
       displayName: agent.name,
       kind: 'agent',
+      avatarUrl: agent.avatarUrl,
       detail: 'Agent',
     },
   ];

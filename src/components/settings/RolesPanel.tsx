@@ -38,6 +38,7 @@ import {
 } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, RoleName, SectionLabel } from '../ui/primitives';
+import { RoleSpaceMatrix } from './RoleSpaceMatrix';
 import './roles.css';
 
 const PRESET_COLORS = [
@@ -334,7 +335,7 @@ function RoleEditor({
   onPatch: (patch: Partial<RoleDraft>) => void;
   onDelete: () => void;
 }) {
-  const [tab, setTab] = useState<'display' | 'permissions' | 'members'>('display');
+  const [tab, setTab] = useState<'display' | 'permissions' | 'spaces' | 'members'>('display');
   const [name, setName] = useState(role.name);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -367,14 +368,20 @@ function RoleEditor({
       </header>
 
       <nav className="roleedit__tabs">
-        {(['display', 'permissions', 'members'] as const).map((id) => (
+        {(['display', 'permissions', 'spaces', 'members'] as const).map((id) => (
           <button
             key={id}
             type="button"
             data-active={tab === id || undefined}
             onClick={() => setTab(id)}
           >
-            {id === 'display' ? 'Display' : id === 'permissions' ? 'Permissions' : 'Members'}
+            {id === 'display'
+              ? 'Display'
+              : id === 'permissions'
+                ? 'Permissions'
+                : id === 'spaces'
+                  ? 'Spaces'
+                  : 'Members'}
           </button>
         ))}
       </nav>
@@ -591,6 +598,8 @@ function RoleEditor({
           )}
         </div>
       )}
+
+      {tab === 'spaces' && <RoleSpaceMatrix role={role} editable={editable} />}
 
       {tab === 'permissions' && (
         <PermissionEditor

@@ -223,6 +223,22 @@ export async function setSpaceOverrides(spaceId: ID, overrides: PermissionOverri
   return mapSpace(data as SpaceRow);
 }
 
+/**
+ * Restricts a space to the roles given, denying @everyone.
+ *
+ * A definer function rather than a client write, so "private" cannot be set by
+ * anybody who could not already manage the space — and so the three overrides
+ * it takes move together rather than leaving a half-private space behind if one
+ * write fails.
+ */
+export async function setSpacePrivate(spaceId: ID, roleIds: ID[]): Promise<void> {
+  const { error } = await supabase.rpc('set_space_private', {
+    p_space: spaceId,
+    p_role_ids: roleIds,
+  });
+  if (error) throw error;
+}
+
 /* ------------------------------------------------------------ moderation */
 
 export async function setNickname(

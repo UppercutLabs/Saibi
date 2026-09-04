@@ -27,6 +27,7 @@ import {
 import { useStore } from '../../state/store';
 import { membershipOf, reputationOf, rolesForServer } from '../../state/selectors';
 import type { ID, KnowledgeArticle, SupportAnswer, SupportQuestion } from '../../types/domain';
+import { AgentPopover } from '../profile/AgentPopover';
 import { CodeBlock } from '../repo/CodeBlock';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, IconButton, RoleBadge } from '../ui/primitives';
@@ -518,6 +519,7 @@ function AnswerCard({
     : undefined;
   const helpful = answer.helpfulMemberIds.includes(state.currentMemberId);
   const alreadyPromoted = Boolean(question.promotedArticleId);
+  const [agentCard, setAgentCard] = useState<DOMRect | null>(null);
 
   return (
     <article
@@ -566,7 +568,11 @@ function AnswerCard({
         ) : (
           <>
             <span className="answer__agentmark" aria-hidden="true">
-              <SparkleIcon size={16} weight="fill" />
+              {state.agents[server.id]?.avatarUrl ? (
+                <img src={state.agents[server.id]?.avatarUrl} alt="" />
+              ) : (
+                <SparkleIcon size={16} weight="fill" />
+              )}
             </span>
             <div className="answer__identity">
               {/* The display name is the server's live agent name, so renaming
@@ -609,6 +615,16 @@ function AnswerCard({
       {answer.code && <CodeBlock attachment={answer.code} />}
 
       {isAgent && <AgentSources answer={answer} />}
+
+      {agentCard && (
+        <AgentPopover
+          serverId={server.id}
+          anchor={agentCard}
+          confidence={answer.agent?.confidence}
+          sourceArticleIds={answer.agent?.sourceArticleIds}
+          onClose={() => setAgentCard(null)}
+        />
+      )}
 
       <footer className="answer__foot">
         <button

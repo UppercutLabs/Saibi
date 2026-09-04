@@ -403,3 +403,50 @@
   font-size: var(--text-xs);
   color: var(--text-muted);
 }
+
+/* --------------------------------------------------------- the agent card */
+
+/* An agent has no banner and no cosmetics to wear, so the card leads with the
+ * mark rather than with a strip of colour it would have to invent. */
+.agentcard__head {
+  display: flex;
+  padding: var(--space-5) var(--space-5) 0;
+}
+
+.agentcard__avatar {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+}
+
+.agentcard__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.agentcard__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.agentcard__sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agentcard__sources li {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  border-bottom: 1px dotted var(--border-strong);
+  align-self: flex-start;
+}

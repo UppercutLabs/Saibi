@@ -12,10 +12,17 @@ export async function uploadPublicFile(path: string, file: File): Promise<string
   return `${data.publicUrl}?t=${Date.now()}`;
 }
 
-export function assetPath(kind: 'server-icon' | 'server-banner' | 'avatar', id: string, file: File): string {
+export function assetPath(
+  kind: 'server-icon' | 'server-banner' | 'agent-avatar' | 'avatar',
+  id: string,
+  file: File,
+): string {
   const ext = extensionFor(file);
   if (kind === 'avatar') return `avatars/${id}/avatar.${ext}`;
   if (kind === 'server-icon') return `servers/${id}/icon.${ext}`;
+  // The agent belongs to its server, so its picture lives with the server's
+  // other assets rather than in the avatars tree, which is per-person.
+  if (kind === 'agent-avatar') return `servers/${id}/agent.${ext}`;
   return `servers/${id}/banner.${ext}`;
 }
 

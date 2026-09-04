@@ -199,7 +199,11 @@ export interface SearchHit {
 }
 
 export interface SearchAdapter {
-  query(term: string, serverId: ID): Promise<SearchHit[]>;
+  /**
+   * `visibleSpaceIds` is how a private space stays private in search: without
+   * it, searching would be the way to discover a space you cannot open.
+   */
+  query(term: string, serverId: ID, visibleSpaceIds?: Set<ID>): Promise<SearchHit[]>;
 }
 
 /* The implementation lives in ./search.ts so it can read the fixtures without

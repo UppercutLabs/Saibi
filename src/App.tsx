@@ -4,7 +4,7 @@ import { useAuth } from './auth/AuthContext';
 import { spaceById } from './data/servers';
 import { useTheme } from './hooks/useTheme';
 import { useStore } from './state/store';
-import { activeConversation, activeSpaceId } from './state/selectors';
+import { activeConversation, activeSpaceId, canViewSpace, visibleSpaces } from './state/selectors';
 import type { Member } from './types/domain';
 import { AuthGate } from './components/auth/AuthGate';
 import { ChatSpace } from './components/chat/ChatSpace';
@@ -63,7 +63,17 @@ function Shell() {
   useTheme();
 
   const spaceId = activeSpaceId(state);
-  const space = spaceById(spaceId);
+  const selected = spaceById(spaceId);
+  // Losing a role, or a space being made private, should land the member
+  // somewhere they can actually read rather than on an empty panel.
+  const space = selected && canViewSpace(state, selected) ? selected : undefined;
+  const fallback = visibleSpaces(state, state.activeServerId)[0];
+
+  useEffect(() => {
+    if (state.scope !== 'server') return;
+    if (space || !fallback) return;
+    dispatch({ type: 'select-space', spaceId: fallback.id });
+  }, [space, fallback, state.scope, dispatch]);
 
   const onMention = useCallback(
     (member: Member) => dispatch({ type: 'append-draft', spaceId, value: `@${member.handle} ` }),

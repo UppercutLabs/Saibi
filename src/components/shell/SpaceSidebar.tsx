@@ -5,6 +5,7 @@ import {
   GearSixIcon,
   HeadphonesIcon,
   LifebuoyIcon,
+  LockSimpleIcon,
   MicrophoneIcon,
   MicrophoneSlashIcon,
   PhoneDisconnectIcon,
@@ -17,8 +18,9 @@ import type { ReactNode } from 'react';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
+import { isRestricted } from '../../state/spaceAccess';
 import { useStore } from '../../state/store';
-import { activeSpaceId, spacesForServer } from '../../state/selectors';
+import { activeSpaceId, visibleSpaces } from '../../state/selectors';
 import type { PrimaryAction, Space } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import { spaceMenu } from '../menu/menus';
@@ -41,7 +43,9 @@ export function SpaceSidebar() {
 
   const server = serverById(state.activeServerId);
   const currentSpaceId = activeSpaceId(state);
-  const spaces = spacesForServer(server.id);
+  // Only what this member may see. A space they cannot view is not listed here
+  // and its rows are refused by the database, so the two agree.
+  const spaces = visibleSpaces(state, server.id);
 
   const joinedRoom = state.joinedRoomSpaceId ? state.rooms[state.joinedRoomSpaceId] : null;
   const joinedSpace = spaces.find((s) => s.id === state.joinedRoomSpaceId);
@@ -115,6 +119,10 @@ export function SpaceSidebar() {
                 (s) => s.id === currentSpaceId || state.unread[s.id]?.hasUnread,
               )
             : categorySpaces;
+
+          // A category whose spaces are all private to somebody else is not an
+          // empty heading; it is not there at all.
+          if (categorySpaces.length === 0) return null;
 
           return (
             <section key={category.id} className="sidebar__category">
@@ -210,6 +218,14 @@ function SpaceRow({ space, active }: { space: Space; active: boolean }) {
           <SpaceIcon type={space.type} size={15} />
         </span>
         <span className="spacerow__name">{space.name}</span>
+        {isRestricted(space) && (
+          <LockSimpleIcon
+            size={11}
+            weight="fill"
+            className="spacerow__lock"
+            aria-label="Private space"
+          />
+        )}
 
         {isLive && room?.state === 'open' && room.participants.length > 0 && (
           <span className="spacerow__count" title={`${room.participants.length} in the room`}>

@@ -139,10 +139,14 @@
   color: var(--positive);
 }
 
-.rail__tag {
-  font-size: var(--text-base);
-  font-weight: 650;
-  letter-spacing: 0.02em;
+/* The rail's mark inherits the button's hover squircle rather than carrying its
+ * own corner, so the two animate together — and its colour, so a server with no
+ * uploaded image keeps the tag legible against the idle background instead of
+ * going white on it. */
+.rail__mark {
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
 }
 
 .rail__tooltip {
@@ -1067,7 +1071,6 @@
   white-space: nowrap;
 }
 
-.rail__image { width: 44px; height: 44px; object-fit: cover; border-radius: inherit; }
 .sidebar__me-identity { cursor: pointer; }
 
 /* Direct messages sit on the rail above the servers, so the utility button gets
@@ -1085,4 +1088,40 @@
 .rail__mentions--dm {
   top: -2px;
   right: -2px;
+}
+
+/* ------------------------------------------------------------ server mark */
+
+.servermark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  overflow: hidden;
+  color: #fff;
+  background: var(--mark-color);
+  border-radius: var(--radius-lg);
+}
+
+.servermark[data-radius='sm'] { border-radius: var(--radius-sm); }
+.servermark[data-radius='md'] { border-radius: var(--radius-md); }
+.servermark[data-radius='full'] { border-radius: var(--radius-full); }
+
+.servermark__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.servermark__tag {
+  font-size: var(--mark-text);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.spacerow__lock {
+  flex: none;
+  color: var(--text-muted);
 }

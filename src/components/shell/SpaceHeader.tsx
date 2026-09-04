@@ -2,6 +2,7 @@ import {
   BellIcon,
   EyeIcon,
   KeyboardIcon,
+  LockSimpleIcon,
   MagnifyingGlassIcon,
   PushPinIcon,
   SidebarSimpleIcon,
@@ -9,6 +10,7 @@ import {
 } from '@phosphor-icons/react';
 
 import { usePermissions } from '../../hooks/usePermissions';
+import { isRestricted } from '../../state/spaceAccess';
 import { useStore } from '../../state/store';
 import { rolesForServer } from '../../state/selectors';
 import type { Space } from '../../types/domain';
@@ -31,6 +33,11 @@ export function SpaceHeader({ space }: { space: Space }) {
       </span>
       <h2 className="spacehead__name">{space.name}</h2>
       <Chip>{SPACE_TYPE_LABEL[space.type]}</Chip>
+      {isRestricted(space) && (
+        <Chip tone="warning">
+          <LockSimpleIcon size={11} weight="fill" /> Private
+        </Chip>
+      )}
       <span className="spacehead__divider" role="presentation" />
       <p className="spacehead__topic">{space.topic}</p>
 

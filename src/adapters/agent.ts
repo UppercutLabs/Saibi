@@ -12,6 +12,7 @@
  */
 
 import { supabase } from '../lib/supabase';
+import { DEFAULT_SYSTEM_PROMPT } from './agentPrompt';
 import type { AgentConfidence, ID, Message, ServerAgent, SupportAnswer } from '../types/domain';
 import { mapMessage, type MessageRow } from './communityMap';
 import { mapAnswer, type AnswerRow } from './support';
@@ -21,7 +22,8 @@ export interface ServerAgentRow {
   enabled: boolean;
   name: string;
   handle?: string | null;
-  persona: string;
+  system_prompt?: string | null;
+  avatar_url?: string | null;
   answer_mode: string;
   confidence_floor: string;
   hourly_limit: number;
@@ -34,7 +36,8 @@ export function mapServerAgent(row: ServerAgentRow): ServerAgent {
     enabled: row.enabled,
     name: row.name || 'Support agent',
     handle: row.handle || 'agent',
-    persona: row.persona ?? '',
+    avatarUrl: row.avatar_url ?? undefined,
+    systemPrompt: row.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
     answerMode: row.answer_mode === 'automatic' ? 'automatic' : 'on-request',
     confidenceFloor: (['low', 'medium', 'high'].includes(row.confidence_floor)
       ? row.confidence_floor
@@ -69,9 +72,16 @@ export async function updateServerAgent(
   patch: Partial<
     Pick<
       ServerAgent,
-      'enabled' | 'name' | 'handle' | 'persona' | 'answerMode' | 'confidenceFloor' | 'hourlyLimit'
+      | 'enabled'
+      | 'name'
+      | 'handle'
+      | 'systemPrompt'
+      | 'answerMode'
+      | 'confidenceFloor'
+      | 'hourlyLimit'
     >
-  >,
+    // null clears the picture; undefined leaves it alone.
+  > & { avatarUrl?: string | null },
 ): Promise<ServerAgent> {
   const row: Record<string, unknown> = {
     server_id: serverId,
@@ -80,7 +90,8 @@ export async function updateServerAgent(
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.handle !== undefined) row.handle = patch.handle;
-  if (patch.persona !== undefined) row.persona = patch.persona;
+  if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl;
+  if (patch.systemPrompt !== undefined) row.system_prompt = patch.systemPrompt;
   if (patch.answerMode !== undefined) row.answer_mode = patch.answerMode;
   if (patch.confidenceFloor !== undefined) row.confidence_floor = patch.confidenceFloor;
   if (patch.hourlyLimit !== undefined) row.hourly_limit = patch.hourlyLimit;
@@ -101,7 +112,7 @@ export function defaultServerAgent(serverId: ID): ServerAgent {
     enabled: false,
     name: 'Support agent',
     handle: 'agent',
-    persona: '',
+    systemPrompt: DEFAULT_SYSTEM_PROMPT,
     answerMode: 'on-request',
     confidenceFloor: 'medium',
     hourlyLimit: 60,
@@ -117,10 +128,24 @@ export function defaultServerAgent(serverId: ID): ServerAgent {
  * database wrote — "this server has reached its hourly limit", "asking the
  * agent needs the Ask the agent permission" — is what reaches the member.
  */
+/**
+ * The function's own ceiling is 40s on the model call plus its round trips. This
+ * is the client's backstop for the case where the response never arrives at
+ * all — a dropped connection, a cold start that never finishes — so a member is
+ * never left watching a spinner with nothing behind it.
+ */
+const REQUEST_TIMEOUT_MS = 60_000;
+
 async function invoke<T>(payload: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('agent', { body: payload });
+  const { data, error } = await supabase.functions.invoke('agent', {
+    body: payload,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
 
   if (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new Error('The agent did not answer in time. Try again in a moment.');
+    }
     // supabase-js hides the response body behind the error for non-2xx, so it
     // is pulled back out; otherwise every failure reads "Edge Function returned
     // a non-2xx status code", which tells nobody anything.
