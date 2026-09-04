@@ -158,8 +158,10 @@
 }
 
 .msg__author {
-  font-size: var(--text-md);
-  font-weight: 600;
+  /* The same size as the message body, the way Discord sets it. A name a step
+   * larger than what the person said made the author read as the content. */
+  font-size: var(--text-base);
+  font-weight: 550;
   color: var(--author-color);
   letter-spacing: -0.005em;
 }
