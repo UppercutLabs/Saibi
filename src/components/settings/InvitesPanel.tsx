@@ -81,10 +81,10 @@ export function InvitesPanel() {
 
   const copy = async (code: string) => {
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(`${window.location.origin}/invite/${code}`);
       dispatch({
         type: 'push-toast',
-        toast: { title: 'Invite code copied', detail: code, tone: 'success' },
+        toast: { title: 'Invite link copied', detail: code, tone: 'success' },
       });
     } catch {
       dispatch({

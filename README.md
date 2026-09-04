@@ -20,6 +20,17 @@ reputation ledger, so the interface can be judged as an inhabited product rather
 
 ## Running it
 
+The public homepage lives at `/`. `/login` uses the existing GitHub OAuth connection and
+`/auth` remains its callback. Signed-in members use `/app`; first arrivals are guided through
+creating a community or joining with an invite. Links such as `/invite/ABCDEFGH` preserve the
+invitation across GitHub sign-in, then require an explicit Join action. Existing members go
+straight to their workspace unless they choose a create/join action on the homepage.
+
+The landing page includes responsive navigation, keyboard-accessible product previews, and
+transparent imagegen artwork. The approved source images, generation prompts and shipped WebP
+paths are documented in [`docs/design/landing-artwork.md`](docs/design/landing-artwork.md).
+Public visitors load the marketing and auth bundle; the community application is loaded separately.
+
 Requires Node 20 or newer.
 
 ```bash
@@ -372,6 +383,6 @@ cosmetic studio, a compact profile card, and the layout at a narrow desktop widt
 
 ## What is deliberately not here
 
-Onboarding and server discovery, notification settings, typing indicators, the connector, host and
+Server discovery, notification settings, typing indicators, the connector, host and
 insights agents, and any mobile navigation. The canvas describes all of them; none is needed to
 judge whether this shape works.

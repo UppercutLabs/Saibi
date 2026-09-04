@@ -1,239 +1,42 @@
-import { useCallback, useEffect } from 'react';
-
+import { lazy, Suspense, useEffect } from 'react';
 import { useAuth } from './auth/AuthContext';
-import { servers, spaceById } from './data/servers';
-import { useTheme } from './hooks/useTheme';
-import { useStore } from './state/store';
-import { activeConversation, activeSpaceId, canViewSpace, visibleSpaces } from './state/selectors';
-import type { Member } from './types/domain';
+import { entryIntentFromUrl, navigate, saveEntryIntent, useLocation } from './auth/navigation';
 import { AuthGate } from './components/auth/AuthGate';
-import { ChatSpace } from './components/chat/ChatSpace';
-import { ConversationHeader, DirectSidebar } from './components/direct/DirectSidebar';
-import { ConversationSpace } from './components/direct/ConversationSpace';
-import { NewConversationModal } from './components/direct/NewConversationModal';
-import { InventoryModal } from './components/cosmetics/InventoryModal';
-import { ChapterSpace } from './components/events/ChapterSpace';
-import { EventSpace } from './components/events/EventSpace';
-import { DoorModal } from './components/passport/DoorModal';
-import { ProjectSpace } from './components/events/ProjectSpace';
-import { AskQuestionModal } from './components/forum/AskQuestionModal';
-import { ForumSpace } from './components/forum/ForumSpace';
-import { KnowledgeSpace } from './components/forum/KnowledgeSpace';
-import { LiveSpace } from './components/live/LiveSpace';
-import { ContextMenuProvider } from './components/menu/ContextMenu';
-import { ProfileModal } from './components/profile/ProfileModal';
-import { LinkRepositoryModal } from './components/repo/LinkRepositoryModal';
-import { RepositorySpace } from './components/repo/RepositorySpace';
-import { BoundariesModal, ShortcutsModal, SpacePermissionsModal } from './components/settings/Dialogs';
-import { EventEditor } from './components/events/EventEditor';
-import { ServerSettingsModal } from './components/settings/ServerSettingsModal';
-import { SpaceEditor } from './components/settings/SpaceEditor';
-import { AddServerModal } from './components/shell/AddServerModal';
-import { CommandSearch } from './components/shell/CommandSearch';
-import { RightPanel } from './components/shell/RightPanel';
-import { ServerRail } from './components/shell/ServerRail';
-import { SpaceHeader } from './components/shell/SpaceHeader';
-import { SpaceSidebar } from './components/shell/SpaceSidebar';
-import { Toasts } from './components/shell/Toasts';
-import { Button, EmptyState } from './components/ui/primitives';
-import './components/shell/shell.css';
+import { LandingPage } from './components/marketing/LandingPage';
+
+// Public visitors do not download the community shell, fixtures or editor code.
+const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'));
 
 export function App() {
-  const { session } = useAuth();
-  const { state } = useStore();
+  const location = useLocation();
+  const { session, loading } = useAuth();
+  const path = location.split('?')[0];
+  const publicPage = path === '/';
 
+  useEffect(() => {
+    if (!session || publicPage || path === '/app') return;
+    const intent = entryIntentFromUrl(location);
+    if (intent) saveEntryIntent(intent);
+    navigate('/app', true);
+  }, [session, path, location, publicPage]);
+
+  useEffect(() => {
+    document.title = publicPage
+      ? 'Saibi | Build your product. Bring your people.'
+      : session
+        ? 'Saibi'
+        : 'Welcome to Saibi';
+    // The workspace controls its own scrolling. Public pages use the document.
+    document.body.classList.toggle('public-page', publicPage || !session);
+    return () => document.body.classList.remove('public-page');
+  }, [publicPage, session]);
+
+  if (publicPage) return <LandingPage />;
+  if (loading) return <AuthGate statusMessage="Getting things ready…" />;
   if (!session) return <AuthGate />;
-  if (!state.communityHydrated) {
-    return (
-      <AuthGate
-        statusMessage={state.communityError ? undefined : 'Loading your community…'}
-        loadError={state.communityError}
-      />
-    );
-  }
-
   return (
-    <ContextMenuProvider>
-      <Shell />
-    </ContextMenuProvider>
+    <Suspense fallback={<AuthGate statusMessage="Opening your workspace…" />}>
+      <AuthenticatedApp key={session.user.id} />
+    </Suspense>
   );
-}
-
-function Shell() {
-  const { state, dispatch } = useStore();
-  useTheme();
-
-  const spaceId = activeSpaceId(state);
-  const selected = spaceById(spaceId);
-  // Losing a role, or a space being made private, should land the member
-  // somewhere they can actually read rather than on an empty panel.
-  const space = selected && canViewSpace(state, selected) ? selected : undefined;
-  const fallback = visibleSpaces(state, state.activeServerId)[0];
-
-  useEffect(() => {
-    if (state.scope !== 'server') return;
-    if (space || !fallback) return;
-    dispatch({ type: 'select-space', spaceId: fallback.id });
-  }, [space, fallback, state.scope, dispatch]);
-
-  const onMention = useCallback(
-    (member: Member) => dispatch({ type: 'append-draft', spaceId, value: `@${member.handle} ` }),
-    [dispatch, spaceId],
-  );
-
-  // Global shortcuts. Everything here has a visible control as well; these are
-  // the fast path, never the only path.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const meta = event.metaKey || event.ctrlKey;
-      if (meta && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        dispatch({ type: 'set-overlay', overlay: { kind: 'search' } });
-      } else if (meta && event.key === '\\') {
-        event.preventDefault();
-        dispatch({ type: 'toggle-panel' });
-      } else if (meta && event.key === '/') {
-        event.preventDefault();
-        dispatch({ type: 'set-overlay', overlay: { kind: 'shortcuts' } });
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dispatch]);
-
-  const closeOverlay = useCallback(
-    () => dispatch({ type: 'set-overlay', overlay: null }),
-    [dispatch],
-  );
-
-  const conversation = activeConversation(state);
-  const direct = state.scope === 'direct';
-
-  // Reachable two ways: a fresh account that has not been invited anywhere, and
-  // an owner who has just closed their last server. Neither has a server to
-  // render a sidebar for, and `serverById` has nothing to fall back to.
-  const homeless = !direct && servers.length === 0;
-
-  return (
-    <div className="shell">
-      <ServerRail />
-      {direct ? <DirectSidebar /> : homeless ? null : <SpaceSidebar />}
-
-      <main className="shell__main" id="main">
-        {homeless ? (
-          <EmptyState
-            title="No communities yet"
-            body="Create one of your own, or open an invite somebody has sent you. Your profile, and any stamps in your passport, come with you either way."
-            action={
-              <Button
-                variant="primary"
-                onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'add-server' } })}
-              >
-                Add a server
-              </Button>
-            }
-          />
-        ) : direct ? (
-          conversation ? (
-            <>
-              <ConversationHeader conversation={conversation} />
-              <div className="shell__body">
-                <div className="shell__content">
-                  <ConversationSpace conversation={conversation} />
-                </div>
-              </div>
-            </>
-          ) : (
-            <EmptyState
-              title="No conversation open"
-              body="Start one from the button in the sidebar, or from anybody in a member list. You can message anyone you share a server with."
-            />
-          )
-        ) : space ? (
-          <>
-            <SpaceHeader space={space} />
-            <div className="shell__body">
-              <div className="shell__content">
-                <SpaceBody spaceId={space.id} />
-              </div>
-              {state.rightPanelOpen && <RightPanel space={space} onMention={onMention} />}
-            </div>
-          </>
-        ) : (
-          <EmptyState
-            title="Nothing selected"
-            body="Pick a space from the sidebar to get started."
-          />
-        )}
-      </main>
-
-      {state.overlay?.kind === 'profile' && (
-        <ProfileModal memberId={state.overlay.memberId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'server-settings' && (
-        <ServerSettingsModal tab={state.overlay.tab} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'inventory' && <InventoryModal onClose={closeOverlay} />}
-      {state.overlay?.kind === 'boundaries' && <BoundariesModal onClose={closeOverlay} />}
-      {state.overlay?.kind === 'shortcuts' && <ShortcutsModal onClose={closeOverlay} />}
-      {state.overlay?.kind === 'search' && <CommandSearch onClose={closeOverlay} />}
-      {state.overlay?.kind === 'space-permissions' && (
-        <SpacePermissionsModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'add-server' && <AddServerModal onClose={closeOverlay} />}
-      {state.overlay?.kind === 'space-editor' && (
-        <SpaceEditor
-          spaceId={state.overlay.spaceId}
-          categoryId={state.overlay.categoryId}
-          onClose={closeOverlay}
-        />
-      )}
-      {state.overlay?.kind === 'ask-question' && (
-        <AskQuestionModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'event-editor' && (
-        <EventEditor eventId={state.overlay.eventId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'event-door' && (
-        <DoorModal eventId={state.overlay.eventId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'link-repository' && (
-        <LinkRepositoryModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
-      )}
-      {state.overlay?.kind === 'new-conversation' && (
-        <NewConversationModal onClose={closeOverlay} />
-      )}
-
-      <Toasts />
-    </div>
-  );
-}
-
-/**
- * Space types get genuinely different interfaces rather than a different
- * heading over the same list. This switch is the whole routing layer.
- */
-function SpaceBody({ spaceId }: { spaceId: string }) {
-  const space = spaceById(spaceId);
-  if (!space) return null;
-
-  switch (space.type) {
-    case 'chat':
-      return <ChatSpace space={space} />;
-    case 'forum':
-      return <ForumSpace space={space} />;
-    case 'knowledge':
-      return <KnowledgeSpace />;
-    case 'repository':
-      return <RepositorySpace space={space} />;
-    case 'project':
-      return <ProjectSpace space={space} />;
-    case 'event':
-      return <EventSpace space={space} />;
-    case 'chapter':
-      return <ChapterSpace space={space} />;
-    case 'audio':
-    case 'video':
-      return <LiveSpace space={space} />;
-  }
 }

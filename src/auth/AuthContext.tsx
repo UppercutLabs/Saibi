@@ -11,6 +11,7 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import { forgetGitHubToken, hasGitHubToken, rememberGitHubToken } from '../adapters/github-token';
 import { supabase } from '../lib/supabase';
+import { callbackError, saveEntryIntent } from './navigation';
 
 /**
  * Signing in asks for the least GitHub can give: identity, and read access to
@@ -40,41 +41,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(callbackError);
   const [githubConnected, setGithubConnected] = useState(hasGitHubToken);
 
   useEffect(() => {
     let active = true;
 
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      // The provider token is only ever on the session Supabase built from the
-      // OAuth callback, so it is copied out the moment it is seen.
-      rememberGitHubToken(data.session?.provider_token);
-      setGithubConnected(hasGitHubToken());
-      setSession(data.session);
-      setError(sessionError?.message ?? null);
-      setLoading(false);
-    });
+    void supabase.auth
+      .getSession()
+      .then(({ data, error: sessionError }) => {
+        if (!active) return;
+        // The provider token is only ever on the session Supabase built from the
+        // OAuth callback, so it is copied out the moment it is seen.
+        rememberGitHubToken(data.session?.provider_token);
+        setGithubConnected(hasGitHubToken());
+        setSession(data.session);
+        if (sessionError) setError('Your sign-in session could not be restored. Please try again.');
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setError('We couldn’t connect to Saibi. Check your connection and try again.');
+        setLoading(false);
+      });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       rememberGitHubToken(nextSession?.provider_token);
-      if (event === 'SIGNED_OUT') forgetGitHubToken();
+      if (event === 'SIGNED_OUT') {
+        forgetGitHubToken();
+        saveEntryIntent(null);
+      }
       setGithubConnected(hasGitHubToken());
       setSession(nextSession);
       setLoading(false);
       setPending(false);
 
-      if (nextSession && window.location.pathname === '/auth') {
-        window.history.replaceState({}, '', '/');
-      }
+      if (nextSession) setError(null);
     });
 
+    const onPageShow = () => setPending(false);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       active = false;
       subscription.unsubscribe();
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 
@@ -82,16 +94,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPending(true);
     setError(null);
 
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: 'github',
-      options: {
-        redirectTo: `${window.location.origin}/auth`,
-        scopes,
-      },
-    });
-
-    if (signInError) {
-      setError(signInError.message);
+    try {
+      const { error: signInError } = await supabase.auth.signInWithOAuth({
+        provider: 'github',
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+          scopes,
+        },
+      });
+      if (signInError) throw signInError;
+    } catch {
+      setError('We couldn’t open GitHub. Check your connection and try again.');
       setPending(false);
     }
   }, []);
@@ -100,11 +113,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPending(true);
     setError(null);
 
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) setError(signOutError.message);
-    forgetGitHubToken();
-    setGithubConnected(false);
-    setPending(false);
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) throw signOutError;
+      forgetGitHubToken();
+      saveEntryIntent(null);
+      setGithubConnected(false);
+    } catch {
+      setError('We couldn’t sign you out. Check your connection and try again.');
+    } finally {
+      setPending(false);
+    }
   }, []);
 
   const value = useMemo(
