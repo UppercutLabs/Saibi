@@ -1,46 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpRightIcon,
   CheckIcon,
-  CodeIcon,
   GithubLogoIcon,
   ListIcon,
+  PauseIcon,
+  PlayIcon,
   PlusIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import { useAuth } from '../../auth/AuthContext';
-import { Brand, Workstation } from './Brand';
+import { Stamp } from '../passport/Stamp';
+import type { Stamp as StampModel } from '../../types/domain';
+import { Brand } from './Brand';
+import { Companion, HeroScene } from './Scene';
+import { useMotion, useReveals } from './useMotion';
 import './marketing.css';
 
 const previews = [
   {
     id: 'chat',
-    label: 'Find your people',
-    title: 'The conversation. And everything around it.',
+    label: 'Conversations',
+    title: 'Less catching up. More building together.',
     description:
-      'A place for the team chat, the tricky question and the idea that turns into your next release. Give each conversation a space of its own.',
+      'A place for the team chat, the tricky question and the idea that turns into your next release. Give every conversation the space it needs.',
     alt: 'Saibi chat with code, replies, community spaces and an upcoming event',
   },
   {
     id: 'repository',
-    label: 'Build together',
-    title: 'Keep the code close to the conversation.',
+    label: 'Code & projects',
+    title: 'The code. The context. The people behind it.',
     description:
-      'Bring your GitHub repositories, source files, issues and pull requests into dedicated spaces. Give the people building with you the context they need.',
+      'Bring GitHub repositories, source files, issues and pull requests into your community. Keep everyone close to what’s being built.',
     alt: 'A Saibi repository space showing source code, issues and pull requests',
   },
   {
     id: 'support',
-    label: 'Share what works',
-    title: 'Good answers deserve to stick around.',
+    label: 'Shared knowledge',
+    title: 'Find the fix. Keep the knowledge.',
     description:
-      'Find the fix together, share the credit and turn useful answers into community knowledge. Your next member shouldn’t have to ask the same question.',
+      'Solve problems together, share credit between the people who helped and turn useful answers into knowledge your whole community can use.',
     alt: 'A resolved Saibi support thread with reputation awarded to the people who helped',
   },
 ];
-
 const questions = [
   [
     'Who is Saibi for?',
@@ -48,7 +51,7 @@ const questions = [
   ],
   [
     'How do I get started?',
-    'Continue with GitHub, then create a community or join one with an invite. A new community starts with a general chat and a member role. You can add spaces, roles and your own branding as you go.',
+    'Continue with GitHub, then create a community or join one with an invite. A new community starts with a general chat and a member role. Add your own spaces, roles and branding as you go.',
   ],
   [
     'Do I need to connect my repositories?',
@@ -63,28 +66,156 @@ const questions = [
     'Yes. There’s nothing to download. The workspace is currently designed for desktop, where code and conversations have room to breathe.',
   ],
 ];
+const passportExamples: StampModel[] = [
+  {
+    id: 'landing-build',
+    serverId: 'example',
+    issuer: 'Example community',
+    name: 'Builder Night',
+    place: 'London',
+    glyph: '',
+    shape: 'hex',
+    mark: 'build-night',
+    ink: '#2837cc',
+    inkSoft: '#edf0ff',
+    issuedOn: '2026-09-04',
+  },
+  {
+    id: 'landing-meet',
+    serverId: 'example',
+    issuer: 'Example community',
+    name: 'First Meetup',
+    place: 'Berlin',
+    glyph: '',
+    shape: 'round',
+    mark: 'breakfast',
+    ink: '#d81036',
+    inkSoft: '#fff0f3',
+    issuedOn: '2026-09-04',
+  },
+];
+
+function ProductShowcase({ motion }: { motion: boolean }) {
+  const [selected, setSelected] = useState(0);
+  const [manual, setManual] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const active = previews[selected];
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+      threshold: 0.25,
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!motion || manual || !visible) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setSelected((value) => (value + 1) % previews.length);
+    }, 7000);
+    return () => window.clearInterval(timer);
+  }, [motion, manual, visible]);
+  const select = (index: number) => {
+    setSelected(index);
+    setManual(true);
+  };
+  return (
+    <div className="product-tour" ref={ref}>
+      <div className="product-tour__visual">
+        <div className="product-tour__tabs" role="tablist" aria-label="Explore Saibi">
+          {previews.map((item, index) => (
+            <button
+              key={item.id}
+              id={`tab-${item.id}`}
+              role="tab"
+              aria-selected={selected === index}
+              aria-controls={`panel-${item.id}`}
+              tabIndex={selected === index ? 0 : -1}
+              onClick={() => select(index)}
+              onKeyDown={(event) => {
+                let next = index;
+                if (event.key === 'ArrowRight') next = (index + 1) % previews.length;
+                else if (event.key === 'ArrowLeft')
+                  next = (index + previews.length - 1) % previews.length;
+                else if (event.key === 'Home') next = 0;
+                else if (event.key === 'End') next = previews.length - 1;
+                else return;
+                event.preventDefault();
+                select(next);
+                document.getElementById(`tab-${previews[next].id}`)?.focus();
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div
+          className="product-tour__screen"
+          role="tabpanel"
+          id={`panel-${active.id}`}
+          aria-labelledby={`tab-${active.id}`}
+          tabIndex={0}
+        >
+          <img
+            key={active.id}
+            src={`/landing/${active.id}.webp`}
+            alt={active.alt}
+            width="3200"
+            height="2000"
+            loading="lazy"
+          />
+        </div>
+        <p className="product-tour__caption">
+          Inside Saibi <span>Example community: Hermes Labs</span>
+        </p>
+      </div>
+      <div className="product-tour__copy" aria-live={manual ? 'polite' : 'off'}>
+        <p className="m-eyebrow">A space for every way you build</p>
+        <h2 key={active.id}>{active.title}</h2>
+        <p>{active.description}</p>
+        <div className="product-tour__pagination" aria-hidden="true">
+          {previews.map((item, i) => (
+            <span key={item.id} className={i === selected ? 'active' : ''}>
+              <i
+                key={`${selected}-${motion}-${manual}-${visible}`}
+                className={i === selected && motion && !manual && visible ? 'is-running' : ''}
+              />
+            </span>
+          ))}
+        </div>
+        {manual && motion && (
+          <button className="product-tour__resume" onClick={() => setManual(false)}>
+            <PlayIcon size={12} weight="fill" />
+            Play the tour
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function LandingPage() {
   const { session } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [preview, setPreview] = useState(0);
+  const { enabled, reduced, toggle } = useMotion();
+  const root = useReveals(enabled);
   const start = session ? '/app?intent=create' : '/login?intent=create';
   const join = session ? '/app?intent=join' : '/login?intent=join';
-  const active = previews[preview];
-
   useEffect(() => {
     if (!menuOpen) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setMenuOpen(false);
-      document.getElementById('navigation-toggle')?.focus();
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        document.getElementById('navigation-toggle')?.focus();
+      }
     };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
   }, [menuOpen]);
 
   return (
-    <div className="marketing">
+    <div className="marketing" data-motion={enabled ? 'on' : 'off'} ref={root}>
       <a className="marketing__skip" href="#main">
         Skip to content
       </a>
@@ -125,204 +256,202 @@ export function LandingPage() {
           </button>
         </div>
       </header>
-
       <main id="main">
-        <section className="hero wrap" aria-labelledby="hero-title">
-          <div className="hero__copy">
-            <p className="m-eyebrow">For the people who build</p>
-            <h1 id="hero-title">
-              Build your product.
-              <br />
-              Bring your <em>people.</em>
-            </h1>
-            <p className="hero__description">
-              Your team, your contributors, your next biggest fans. A home for everyone building
-              around your product.
-            </p>
-            <div className="hero__actions">
-              <a className="m-button m-button--red" href={start}>
-                Start your community
-                <ArrowRightIcon size={20} />
-              </a>
-              <a className="hero__tour" href="#product">
-                Take a look inside
-                <ArrowDownIcon size={17} />
-              </a>
-            </div>
-            <p className="hero__note">
-              <GithubLogoIcon size={17} weight="fill" /> Start with GitHub. Make yourself at home.
-            </p>
+        <div className="launch">
+          <div className="launch__atmosphere" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
+            <span />
           </div>
-          <div className="hero__art">
-            <Workstation priority />
-          </div>
-        </section>
 
-        <section className="product-section wrap" id="product" aria-labelledby="product-title">
-          <div className="product-section__intro">
-            <p className="m-eyebrow">A little more than a group chat</p>
-            <h2 id="product-title">
-              Big ideas need
-              <br />a place to happen.
-            </h2>
-            <p>
-              From “what if” to “just shipped”. Keep the people,
-              <br className="desktop-break" /> conversations and code in the same place.
-            </p>
-          </div>
-          <div className="product-preview">
-            <div className="product-preview__tabs" role="tablist" aria-label="Explore Saibi">
-              {previews.map((item, index) => (
-                <button
-                  key={item.id}
-                  id={`tab-${item.id}`}
-                  role="tab"
-                  aria-selected={preview === index}
-                  aria-controls={`panel-${item.id}`}
-                  tabIndex={preview === index ? 0 : -1}
-                  onClick={() => setPreview(index)}
-                  onKeyDown={(event) => {
-                    let next = index;
-                    if (event.key === 'ArrowRight') next = (index + 1) % previews.length;
-                    else if (event.key === 'ArrowLeft')
-                      next = (index + previews.length - 1) % previews.length;
-                    else if (event.key === 'Home') next = 0;
-                    else if (event.key === 'End') next = previews.length - 1;
-                    else return;
-                    event.preventDefault();
-                    setPreview(next);
-                    document.getElementById(`tab-${previews[next].id}`)?.focus();
-                  }}
-                >
-                  {item.label}
-                  <ArrowUpRightIcon size={17} />
-                </button>
-              ))}
-            </div>
-            <div
-              className="product-preview__panel"
-              role="tabpanel"
-              id={`panel-${active.id}`}
-              aria-labelledby={`tab-${active.id}`}
-              tabIndex={0}
-            >
-              <img
-                key={active.id}
-                src={`/landing/${active.id}.webp`}
-                alt={active.alt}
-                width="3200"
-                height="2000"
-                loading="lazy"
-              />
-            </div>
-            <div className="product-preview__caption">
-              <span>Inside Saibi</span>
-              <span>Example community: Hermes Labs</span>
-            </div>
-          </div>
-          <div className="product-section__detail" aria-live="polite">
-            <h3>{active.title}</h3>
-            <p>{active.description}</p>
-          </div>
-        </section>
-
-        <section className="belonging" id="community" aria-labelledby="community-title">
-          <div className="wrap belonging__grid">
-            <div className="belonging__art">
-              <img
-                src="/landing/passport.webp"
-                alt="A blue community passport filled with event and developer stamps"
-                width="1536"
-                height="1024"
-                loading="lazy"
-              />
-            </div>
-            <div className="belonging__copy">
-              <p className="m-eyebrow">Built for belonging</p>
-              <h2 id="community-title">
-                An audience
+          <section className="hero wrap" aria-labelledby="hero-title">
+            <div className="hero__copy">
+              <p className="m-eyebrow">A home for people who build</p>
+              <h1 id="hero-title">
+                Your product.
                 <br />
-                shows up.
+                <span>Your people.</span>
                 <br />
-                <em>
-                  A community
-                  <br />
-                  sticks around.
-                </em>
-              </h2>
-              <p>
-                Give people more than a place to post. Bring them into projects, get together at
-                events and turn shared experiences into a passport they carry with them.
+                One place.
+              </h1>
+              <p className="hero__description">
+                Bring your team and community together around the things you build. Chat, share
+                code, solve problems. Make something worth coming back to.
               </p>
-              <a className="m-text-link" href={start}>
-                Make a place worth coming back to
-                <ArrowUpRightIcon size={21} />
-              </a>
+              <div className="hero__actions">
+                <a className="m-button m-button--white" href={start}>
+                  <GithubLogoIcon size={21} weight="fill" />
+                  Start your community
+                  <ArrowRightIcon size={18} />
+                </a>
+                <a className="hero__tour" href="#product">
+                  Explore Saibi
+                  <ArrowUpRightIcon size={18} />
+                </a>
+              </div>
             </div>
+            <HeroScene motion={enabled} />
+          </section>
+          <div className="launch__bottom wrap">
+            <p>
+              Built for your team.
+              <br />
+              <strong>Room for your whole community.</strong>
+            </p>
+            <button
+              className="motion-control"
+              onClick={toggle}
+              disabled={reduced}
+              aria-label={
+                reduced
+                  ? 'Reduced motion enabled by your system'
+                  : enabled
+                    ? 'Pause animations'
+                    : 'Play animations'
+              }
+            >
+              {enabled ? (
+                <PauseIcon size={13} weight="fill" />
+              ) : (
+                <PlayIcon size={13} weight="fill" />
+              )}
+              {reduced ? 'Reduced motion' : enabled ? 'Pause motion' : 'Play motion'}
+            </button>
+          </div>
+        </div>
+
+        <section
+          className="product-section wrap"
+          id="product"
+          aria-label="Explore the product"
+          data-reveal
+        >
+          <ProductShowcase motion={enabled} />
+        </section>
+
+        <section
+          className="community-section wrap"
+          id="community"
+          aria-labelledby="community-title"
+        >
+          <div className="community-section__heading" data-reveal>
+            <h2 id="community-title">
+              Don’t just build an audience.
+              <br />
+              <span>Build a reason to stay.</span>
+            </h2>
+            <p>People come for the product. They stay for what they become part of.</p>
+          </div>
+          <div className="community-grid">
+            <article className="community-card community-card--credit" data-reveal>
+              <div className="community-card__copy">
+                <h3>
+                  Good contributions.
+                  <br />
+                  Well earned credit.
+                </h3>
+                <p>
+                  Share reputation between the people who helped. Let useful contributions unlock
+                  trusted roles. Make showing up mean something.
+                </p>
+              </div>
+              <div className="credit-visual">
+                <img
+                  src="/landing/support.webp"
+                  alt="Saibi’s support thread showing an accepted solution and reputation awards"
+                  width="3200"
+                  height="2000"
+                  loading="lazy"
+                />
+              </div>
+              <span className="community-card__caption">Help each other. Grow together.</span>
+            </article>
+            <article className="community-card community-card--passport" data-reveal>
+              <div className="community-card__copy">
+                <h3>
+                  Make it more
+                  <br />
+                  than a username.
+                </h3>
+                <p>
+                  Build nights, local chapters, shared projects. Collect the moments that made you
+                  part of it, in a passport that goes with you.
+                </p>
+              </div>
+              <div className="passport-visual" aria-label="Example community passport stamps">
+                <div className="passport-visual__page">
+                  <div className="passport-visual__heading">
+                    <span>Pass[port]</span>
+                    <span>Made by showing up.</span>
+                  </div>
+                  <div className="passport-visual__stamps">
+                    {passportExamples.map((stamp) => (
+                      <Stamp key={stamp.id} stamp={stamp} size={116} />
+                    ))}
+                  </div>
+                  <div className="passport-visual__rule" />
+                </div>
+              </div>
+              <span className="community-card__caption">Your identity. A little more you.</span>
+            </article>
           </div>
         </section>
 
-        <section className="recognition wrap" aria-labelledby="recognition-title">
-          <div className="recognition__copy">
-            <p className="m-eyebrow">Good people. Well earned credit.</p>
-            <h2 id="recognition-title">
-              Make helping
-              <br />
-              feel <em>good.</em>
-            </h2>
-            <p>
-              The person who finds the fix. The one who makes the introduction. The contributor who
-              keeps showing up. Build a community that recognises its people.
-            </p>
-            <ul className="recognition__list">
-              <li>
-                <CheckIcon size={19} /> Share reputation between the people who helped
-              </li>
-              <li>
-                <CheckIcon size={19} /> Let contributions unlock trusted roles
-              </li>
-              <li>
-                <CheckIcon size={19} /> Give every profile a little personality
-              </li>
-            </ul>
-          </div>
-          <div className="recognition__art">
+        <section className="agent-section wrap" aria-labelledby="agent-title" data-reveal>
+          <div className="agent-section__scene" aria-hidden="true">
+            <div className="agent-section__orbit" />
+            <Companion />
             <img
-              src="/landing/badges.webp"
-              alt="Collectible red star and blue code contributor badges"
-              width="1536"
-              height="1024"
+              className="agent-section__key"
+              src="/landing/code-key.webp"
+              alt=""
+              width="1254"
+              height="1254"
               loading="lazy"
             />
           </div>
-        </section>
-
-        <section className="developer-band wrap" aria-labelledby="developer-title">
-          <div className="developer-band__symbol" aria-hidden="true">
-            <CodeIcon size={72} weight="bold" />
-          </div>
-          <div>
-            <p className="m-eyebrow">Developer friendly, by design</p>
-            <h2 id="developer-title">Feels like your kind of place.</h2>
-            <p>
-              GitHub at the door. Repositories in your spaces. Proper code blocks in your
-              conversations. And a community agent that learns from your approved knowledge.
-            </p>
-          </div>
-          <a className="m-button m-button--white" href={start}>
-            Find your people
-            <ArrowRightIcon size={18} />
-          </a>
-        </section>
-
-        <section className="faq wrap" id="questions" aria-labelledby="faq-title">
-          <div>
-            <p className="m-eyebrow">Before you jump in</p>
-            <h2 id="faq-title">
-              Good
-              <br /> questions.
+          <div className="agent-section__copy">
+            <p className="m-eyebrow">A little help goes a long way</p>
+            <h2 id="agent-title">
+              Your community.
+              <br />
+              Its own copilot.
             </h2>
-            <p>And a few useful answers.</p>
+            <p>
+              Give your people a helpful first stop. Your community’s agent answers from the
+              knowledge you approve, with sources and a clear place for humans to step in.
+            </p>
+            <ul>
+              <li>
+                <CheckIcon size={17} />
+                One agent for your community
+              </li>
+              <li>
+                <CheckIcon size={17} />
+                Grounded in your approved knowledge
+              </li>
+              <li>
+                <CheckIcon size={17} />
+                People always have the final say
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section className="faq wrap" id="questions" aria-labelledby="faq-title" data-reveal>
+          <div>
+            <h2 id="faq-title">
+              Before you
+              <br />
+              make yourself
+              <br />
+              <span>at home.</span>
+            </h2>
           </div>
           <div className="faq__items">
             {questions.map(([question, answer]) => (
@@ -338,15 +467,16 @@ export function LandingPage() {
         </section>
 
         <section className="closing" aria-labelledby="closing-title">
-          <div className="wrap closing__inner">
+          <div className="closing__orb" aria-hidden="true" />
+          <div className="wrap closing__inner" data-reveal>
             <p className="m-eyebrow">There’s something here to build on</p>
             <h2 id="closing-title">
-              Your next chapter
+              Great things start
               <br />
-              starts with <em>your people.</em>
+              with <span>your people.</span>
             </h2>
             <div className="closing__actions">
-              <a className="m-button m-button--red" href={start}>
+              <a className="m-button m-button--white" href={start}>
                 Start your community
                 <ArrowRightIcon size={20} />
               </a>
@@ -356,9 +486,16 @@ export function LandingPage() {
               </a>
             </div>
           </div>
+          <img
+            className="closing__key"
+            src="/landing/code-key.webp"
+            alt=""
+            width="1254"
+            height="1254"
+            loading="lazy"
+          />
         </section>
       </main>
-
       <footer className="marketing__footer wrap">
         <Brand />
         <p>A home for people who build.</p>

@@ -1,0 +1,90 @@
+import { useEffect, useRef } from 'react';
+
+export function Companion({ className = '' }: { className?: string }) {
+  return (
+    <div className={`companion ${className}`} aria-hidden="true">
+      <img src="/landing/companion.webp" alt="" width="1254" height="1254" />
+    </div>
+  );
+}
+
+/** Each plane has its own depth, float timing and object. Pointer motion never re-renders React. */
+export function HeroScene({ motion }: { motion: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scene = ref.current;
+    if (!scene || !motion || !window.matchMedia('(hover: hover)').matches) return;
+    let frame = 0;
+    const move = (event: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      const bounds = scene.getBoundingClientRect();
+      const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 18;
+      const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 14;
+      frame = requestAnimationFrame(() => {
+        scene.style.setProperty('--drift-x', `${x}px`);
+        scene.style.setProperty('--drift-y', `${y}px`);
+      });
+    };
+    const reset = () => {
+      cancelAnimationFrame(frame);
+      scene.style.setProperty('--drift-x', '0px');
+      scene.style.setProperty('--drift-y', '0px');
+    };
+    scene.addEventListener('pointermove', move);
+    scene.addEventListener('pointerleave', reset);
+    return () => {
+      reset();
+      scene.removeEventListener('pointermove', move);
+      scene.removeEventListener('pointerleave', reset);
+    };
+  }, [motion]);
+
+  return (
+    <div
+      className="hero-scene"
+      ref={ref}
+      aria-label="Saibi chat and code, with a hovering companion"
+      role="img"
+    >
+      <div className="hero-scene__orbit hero-scene__orbit--one" aria-hidden="true" />
+      <div className="hero-scene__orbit hero-scene__orbit--two" aria-hidden="true" />
+      <div className="hero-scene__far" aria-hidden="true">
+        <div className="scene-cube" />
+      </div>
+      <div className="hero-scene__window-plane">
+        <div className="hero-scene__window">
+          <div className="scene-chrome" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <b>your people, right here</b>
+          </div>
+          <img src="/landing/chat.webp" alt="" width="3200" height="2000" fetchPriority="high" />
+        </div>
+      </div>
+      <div className="hero-scene__code-plane">
+        <div className="hero-scene__code">
+          <div className="scene-chrome" aria-hidden="true">
+            <b>code, meet conversation</b>
+          </div>
+          <div>
+            <img src="/landing/repository.webp" alt="" width="3200" height="2000" />
+          </div>
+        </div>
+      </div>
+      <div className="hero-scene__key-plane" aria-hidden="true">
+        <img
+          src="/landing/code-key.webp"
+          className="hero-scene__key"
+          alt=""
+          width="1254"
+          height="1254"
+        />
+      </div>
+      <div className="hero-scene__bot-plane">
+        <Companion />
+      </div>
+      <span className="hero-scene__floor" aria-hidden="true" />
+    </div>
+  );
+}

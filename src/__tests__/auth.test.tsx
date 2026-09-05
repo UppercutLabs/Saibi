@@ -70,14 +70,14 @@ describe('GitHub login', () => {
       },
     });
     expect(host.textContent).toContain('Taking you to GitHub');
-    expect(host.querySelector('button')?.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(true);
   });
   it('recovers from thrown OAuth errors without leaving the button stuck', async () => {
     mocks.signInWithOAuth.mockRejectedValueOnce(new Error('network failure'));
     await mount();
     await clickGithub();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('couldn’t open GitHub');
-    expect(host.querySelector('button')?.disabled).toBe(false);
+    expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(false);
   });
   it('handles a rejected session lookup with a usable sign-in screen', async () => {
     mocks.getSession.mockRejectedValueOnce(new Error('offline'));
@@ -100,7 +100,7 @@ describe('GitHub login', () => {
     await clickGithub();
     await act(async () => window.dispatchEvent(new Event('pageshow')));
     expect(host.textContent).toContain('Continue with GitHub');
-    expect(host.querySelector('button')?.disabled).toBe(false);
+    expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(false);
   });
   it('retains optional repository scopes for the existing reconnect flow', async () => {
     function Reconnect() {

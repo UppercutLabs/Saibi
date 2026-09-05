@@ -8,16 +8,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #1d29e9;
+  background: radial-gradient(ellipse at 70% 65%, #2536c9 0%, #172369 45%, #0e142c 85%);
   padding: 46px 58px 28px;
   min-height: 100dvh;
-}
-.welcome__story .saibi-brand {
-  align-self: flex-start;
-  padding: 10px 14px;
-  margin-left: -14px;
-  border-radius: 10px;
-  background: #0d0e12;
 }
 .welcome__story-copy {
   position: relative;
@@ -43,18 +36,49 @@
   font-size: 14px;
   margin-top: 21px;
 }
-.welcome__art {
-  display: block;
-  width: 95%;
+.welcome__scene {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  margin: 18px auto 25px;
+}
+.welcome__scene .companion {
+  position: absolute;
+  width: 310px;
+  left: calc(50% - 120px);
+  top: -25px;
+}
+.welcome__key {
   height: auto;
-  margin: 20px auto;
-  transform: rotate(-9deg);
+  position: absolute;
+  width: 125px;
+  left: 5%;
+  top: 15%;
+  animation: key-float 6.5s ease-in-out infinite;
+}
+.welcome__orbit {
+  position: absolute;
+  width: 85%;
+  height: 100px;
+  border: 1px solid #7e9cff50;
+  border-radius: 50%;
+  transform: rotate(-24deg);
+  top: 110px;
+  left: 8%;
+  box-shadow: 0 0 60px #536eff22;
 }
 .welcome__story-footer {
   position: relative;
   margin-top: auto;
-  color: #e0e2ff;
-  font-size: 11px;
+  color: #d0d8f4;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.welcome[data-motion='off'] .welcome__scene * {
+  animation-play-state: paused !important;
 }
 .welcome__main {
   display: flex;

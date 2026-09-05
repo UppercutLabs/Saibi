@@ -5,6 +5,8 @@ import {
   GithubLogoIcon,
   ShieldCheckIcon,
   SpinnerGapIcon,
+  PauseIcon,
+  PlayIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../../auth/AuthContext';
@@ -15,6 +17,8 @@ import {
   useLocation,
 } from '../../auth/navigation';
 import { Brand } from '../marketing/Brand';
+import { Companion } from '../marketing/Scene';
+import { useMotion } from '../marketing/useMotion';
 import '../marketing/marketing.css';
 import './auth.css';
 
@@ -25,8 +29,9 @@ export function WelcomeLayout({
   children: ReactNode;
   onboarding?: boolean;
 }) {
+  const { enabled, reduced, toggle } = useMotion();
   return (
-    <main className="welcome">
+    <main className="welcome" data-motion={enabled ? 'on' : 'off'}>
       <section className="welcome__story" aria-label="A home for people who build">
         <Brand />
         <div className="welcome__story-copy">
@@ -44,14 +49,33 @@ export function WelcomeLayout({
             and little wins along the way.
           </p>
         </div>
-        <img
-          className="welcome__art"
-          src={onboarding ? '/landing/passport.webp' : '/landing/badges.webp'}
-          alt=""
-          width="1536"
-          height="1024"
-        />
-        <p className="welcome__story-footer">Built for builders. Made for belonging.</p>
+        <div className="welcome__scene" aria-hidden="true">
+          <div className="welcome__orbit" />
+          <Companion />
+          <img
+            className="welcome__key"
+            src="/landing/code-key.webp"
+            alt=""
+            width="1254"
+            height="1254"
+          />
+        </div>
+        <div className="welcome__story-footer">
+          <p>
+            {onboarding
+              ? 'Make room for your next chapter.'
+              : 'Built for builders. Made for belonging.'}
+          </p>
+          <button
+            className="motion-control"
+            onClick={toggle}
+            disabled={reduced}
+            aria-label={enabled ? 'Pause animations' : 'Play animations'}
+          >
+            {enabled ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
+            {reduced ? 'Reduced motion' : enabled ? 'Pause motion' : 'Play motion'}
+          </button>
+        </div>
       </section>
       <section className="welcome__main">
         <div className="welcome__top">
