@@ -79,7 +79,7 @@ const plans = [
       'Chat, DMs, forum, knowledge, repos, events',
       'Roles, private spaces, reputation',
       'Server branding & theme library',
-      'One support agent (metered runs)',
+      'Human support loop — no AI agent on Free',
     ],
   },
   {
@@ -93,9 +93,9 @@ const plans = [
     featured: true,
     features: [
       'Everything in Free',
+      'Community support agent (always on)',
       'Spaces Library — install custom spaces',
       'Theme authoring studio',
-      'Higher support-agent budget',
       'GitHub write actions (when shipping)',
       'Priority docs & publisher review',
     ],
@@ -143,7 +143,7 @@ const questions = [
   ],
   [
     'What does paid unlock?',
-    'Free covers belonging: spaces, roles, reputation, events, and a support agent. Pro unlocks Spaces Library, theme authoring, and higher agent limits. Business adds product integration and extra agents. Billing is not live yet — start free today.',
+    'Free covers belonging: spaces, roles, reputation, events, and human support forums. Pro adds a community support agent, Spaces Library, and theme authoring. Business adds product integration and extra agents. Members can join Saibi Club for identity and Community Fuel. Billing is not live yet — start free today.',
   ],
 ];
 function ProductShowcase({ motion }: { motion: boolean }) {
@@ -640,9 +640,9 @@ export function LandingPage() {
               Paid for power.
             </h2>
             <p>
-              Build a real community on Free. Upgrade when you want to customise Saibi itself,
-              raise agent limits, or plug your product in. Billing is coming — prices below are
-              the plan we are building toward.
+              Build a real community on Free. Upgrade to Pro when you want a community agent,
+              Spaces Library, or theme authoring — or Business to plug your product in. Billing
+              is coming — prices below are the plan we are building toward.
             </p>
           </div>
           <div className="pricing__grid">
@@ -685,9 +685,9 @@ export function LandingPage() {
             ))}
           </div>
           <p className="pricing__footnote">
-            Spaces Library and theme authoring are paid when they ship. Support agent runs are
-            metered on Free and raised on Pro. Member seats stay unlimited unless abuse forces a
-            soft cap.
+            Support agent ships with Pro (not Free). Spaces Library and theme authoring are Pro
+            when they ship. Saibi Club is a separate member plan for cosmetics, passport, and
+            Community Fuel. Member seats stay unlimited unless abuse forces a soft cap.
           </p>
         </section>
 
