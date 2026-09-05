@@ -51,6 +51,8 @@ export function persistAction(action: Action, ctx: PersistContext): void {
       // there and membership is what the policy checks instead.
       const serverId = message.spaceId ? ctx.serverIdForSpace(message.spaceId) : null;
       if (message.spaceId && !serverId) return;
+      // Orbit messages are fixtures — reactions stay local.
+      if (serverId === 'srv-orbit' || message.id.startsWith('msg-orbit-')) return;
 
       // Whether this is an add or a remove is decided from the pre-reducer
       // state, so the write always matches what the click meant.

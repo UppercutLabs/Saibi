@@ -16,6 +16,7 @@ import { loadObjects, type ObjectsSnapshot } from './community-objects';
 import { loadPassport } from './passport';
 import { deriveUnread, loadReactions, loadReads } from './presence';
 import { loadSupport } from './support';
+import { attachOrbitDemo } from '../data/orbit';
 import {
   defaultSpaceId,
   mapMember,
@@ -105,6 +106,12 @@ function emptySnapshot(user: User): CommunitySnapshot {
   };
 }
 
+function withOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot {
+  // Orbit is mock data shown to everyone. Live hydrate would otherwise leave a
+  // brand-new account with an empty rail, and wipe any fixture-only community.
+  return attachOrbitDemo(snapshot);
+}
+
 /**
  * PostgREST answers PGRST205 when a table is not in the schema cache, which is
  * what a deployment sees between shipping the client and applying the matching
@@ -124,7 +131,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
 
   const mine = (myMemberships ?? []) as MembershipRow[];
   const serverIds = [...new Set(mine.map((row) => row.server_id))];
-  if (serverIds.length === 0) return emptySnapshot(user);
+  if (serverIds.length === 0) return withOrbitDemo(emptySnapshot(user));
 
   const [serversRes, catsRes, spacesRes, allMemRes] = await Promise.all([
     supabase.from('servers').select('*').in('id', serverIds),
@@ -277,7 +284,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     ? []
     : ((ledgerRes.data ?? []) as LedgerRow[]).map(mapLedgerEntry);
 
-  return {
+  return withOrbitDemo({
     currentMemberId: user.id,
     members,
     servers,
@@ -311,7 +318,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
       bannerId: (me2(profiles, user.id)?.equipped_banner_id as ID | null) ?? null,
       badgeIds: (me2(profiles, user.id)?.equipped_badge_ids as ID[] | null) ?? [],
     },
-  };
+  });
 }
 
 /** The signed-in member's raw profile row, for the columns `mapMember` drops. */

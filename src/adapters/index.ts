@@ -126,20 +126,22 @@ export interface MessagingAdapter {
 
 export const messagingAdapter: MessagingAdapter = {
   async send(input) {
-    if (import.meta.env.VITE_SUPABASE_URL) {
-      const { sendLiveMessage } = await import('./community');
-      return sendLiveMessage(input);
+    // Orbit is client-only demo data — there is no spaces row to write against.
+    const { isOrbitSpace } = await import('../data/orbit');
+    if (isOrbitSpace(input.spaceId) || !import.meta.env.VITE_SUPABASE_URL) {
+      await latency(140);
+      return {
+        id: nextId('msg'),
+        spaceId: input.spaceId,
+        authorId: input.authorId,
+        body: input.body,
+        replyToId: input.replyToId,
+        sentAt: new Date().toISOString(),
+        reactions: [],
+      };
     }
-    await latency(140);
-    return {
-      id: nextId('msg'),
-      spaceId: input.spaceId,
-      authorId: input.authorId,
-      body: input.body,
-      replyToId: input.replyToId,
-      sentAt: new Date().toISOString(),
-      reactions: [],
-    };
+    const { sendLiveMessage } = await import('./community');
+    return sendLiveMessage(input);
   },
 };
 
