@@ -1134,11 +1134,34 @@ body.public-page {
   filter: blur(1px);
   animation: key-float 7s ease-in-out infinite;
 }
+.marketing__footer-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: -1px;
+}
+.marketing__footer-clouds {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.72;
+  mix-blend-mode: screen;
+}
 .marketing__footer {
+  position: relative;
+  z-index: 1;
   display: flex;
   gap: 28px;
   align-items: center;
-  padding-block: 37px;
+  padding-block: 48px 56px;
   font-size: 11px;
 }
 .marketing__footer .saibi-brand img {
@@ -1763,10 +1786,16 @@ body.public-page {
     top: -2%;
     opacity: 0.35;
   }
+  .marketing__footer-clouds {
+    opacity: 0.6;
+    min-height: 140px;
+    object-fit: cover;
+    object-position: bottom center;
+  }
   .marketing__footer {
     flex-wrap: wrap;
     gap: 23px;
-    padding-block: 30px;
+    padding-block: 36px 44px;
     font-size: 10px;
   }
   .marketing__footer p {

@@ -572,16 +572,27 @@ export function LandingPage() {
           />
         </section>
       </main>
-      <footer className="marketing__footer wrap">
-        <Brand />
-        <p>A home for people who build.</p>
-        <a href="#product">Explore Saibi</a>
-        <a href={session ? '/app' : '/login'}>
-          {session ? 'Open Saibi' : 'Log in'}
-          <ArrowUpRightIcon size={15} />
-        </a>
-        <span>© {new Date().getFullYear()} Saibi</span>
-      </footer>
+      <div className="marketing__footer-band">
+        <img
+          className="marketing__footer-clouds"
+          src="/landing/footer-clouds.webp"
+          alt=""
+          width="1531"
+          height="642"
+          loading="lazy"
+          decoding="async"
+        />
+        <footer className="marketing__footer wrap">
+          <Brand />
+          <p>A home for people who build.</p>
+          <a href="#product">Explore Saibi</a>
+          <a href={session ? '/app' : '/login'}>
+            {session ? 'Open Saibi' : 'Log in'}
+            <ArrowUpRightIcon size={15} />
+          </a>
+          <span>© {new Date().getFullYear()} Saibi</span>
+        </footer>
+      </div>
     </div>
   );
 }
