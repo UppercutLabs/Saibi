@@ -63,6 +63,63 @@ const capabilityGroups = [
     ],
   },
 ];
+
+const plans = [
+  {
+    id: 'free',
+    name: 'Free',
+    price: '£0',
+    period: 'forever',
+    blurb: 'A real community home. Belonging is not paywalled.',
+    cta: 'Start free',
+    hrefKey: 'start' as const,
+    featured: false,
+    features: [
+      'Unlimited members & first-party spaces',
+      'Chat, DMs, forum, knowledge, repos, events',
+      'Roles, private spaces, reputation',
+      'Server branding & theme library',
+      'One support agent (metered runs)',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    price: '£39',
+    period: '/ month per server',
+    blurb: 'Customise the platform and raise the ceilings.',
+    cta: 'Start free — upgrade when ready',
+    hrefKey: 'start' as const,
+    featured: true,
+    features: [
+      'Everything in Free',
+      'Spaces Library — install custom spaces',
+      'Theme authoring studio',
+      'Higher support-agent budget',
+      'GitHub write actions (when shipping)',
+      'Priority docs & publisher review',
+    ],
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    price: '£99',
+    period: '/ month per server',
+    blurb: 'Product hooks and the full agent set for serious teams.',
+    cta: 'Talk to us',
+    hrefKey: 'contact' as const,
+    featured: false,
+    features: [
+      'Everything in Pro',
+      'Product account integration',
+      'Extra agents — connector, host, insights',
+      'Private / org extension packages',
+      'Higher storage & live-media budget',
+      'Early access to SSO & audit exports',
+    ],
+  },
+];
+
 const questions = [
   [
     'Who is Saibi for?',
@@ -83,6 +140,10 @@ const questions = [
   [
     'Can I use Saibi in my browser?',
     'Yes. There’s nothing to download. The workspace is currently designed for desktop, where code and conversations have room to breathe.',
+  ],
+  [
+    'What does paid unlock?',
+    'Free covers belonging: spaces, roles, reputation, events, and a support agent. Pro unlocks Spaces Library, theme authoring, and higher agent limits. Business adds product integration and extra agents. Billing is not live yet — start free today.',
   ],
 ];
 function ProductShowcase({ motion }: { motion: boolean }) {
@@ -236,6 +297,9 @@ export function LandingPage() {
           </a>
           <a href="#questions" onClick={() => setMenuOpen(false)}>
             Questions?
+          </a>
+          <a href="#pricing" onClick={() => setMenuOpen(false)}>
+            Pricing
           </a>
           <div
             className={devOpen ? 'marketing__dropdown is-open' : 'marketing__dropdown'}
@@ -565,6 +629,66 @@ export function LandingPage() {
               </li>
             </ul>
           </div>
+        </section>
+
+        <section className="pricing wrap" id="pricing" aria-labelledby="pricing-title" data-reveal>
+          <div className="pricing__intro">
+            <p className="m-eyebrow">Pricing</p>
+            <h2 id="pricing-title">
+              Free for belonging.
+              <br />
+              Paid for power.
+            </h2>
+            <p>
+              Build a real community on Free. Upgrade when you want to customise Saibi itself,
+              raise agent limits, or plug your product in. Billing is coming — prices below are
+              the plan we are building toward.
+            </p>
+          </div>
+          <div className="pricing__grid">
+            {plans.map((plan) => (
+              <article
+                key={plan.id}
+                className={plan.featured ? 'pricing-card pricing-card--featured' : 'pricing-card'}
+              >
+                {plan.featured ? <p className="pricing-card__badge">Recommended</p> : null}
+                <h3>{plan.name}</h3>
+                <p className="pricing-card__price">
+                  <span>{plan.price}</span>
+                  <small>{plan.period}</small>
+                </p>
+                <p className="pricing-card__blurb">{plan.blurb}</p>
+                <ul>
+                  {plan.features.map((feature) => (
+                    <li key={feature}>
+                      <CheckIcon size={16} />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  className={
+                    plan.featured
+                      ? 'm-button m-button--white pricing-card__cta'
+                      : 'm-button m-button--small m-button--ghost pricing-card__cta'
+                  }
+                  href={
+                    plan.hrefKey === 'contact'
+                      ? 'mailto:ted.murdoch95@gmail.com?subject=Saibi%20Business'
+                      : start
+                  }
+                >
+                  {plan.cta}
+                  <ArrowRightIcon size={18} />
+                </a>
+              </article>
+            ))}
+          </div>
+          <p className="pricing__footnote">
+            Spaces Library and theme authoring are paid when they ship. Support agent runs are
+            metered on Free and raised on Pro. Member seats stay unlimited unless abuse forces a
+            soft cap.
+          </p>
         </section>
 
         <section className="faq wrap" id="questions" aria-labelledby="faq-title" data-reveal>
