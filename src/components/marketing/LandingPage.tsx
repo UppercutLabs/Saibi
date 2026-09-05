@@ -349,46 +349,45 @@ export function LandingPage() {
             </div>
           </article>
 
-          <div className="feature-pair">
-            <article className="feature-story feature-story--voice" data-reveal>
-              <div className="feature-story__media">
-                <img
-                  src="/landing/voice.webp"
-                  alt="An active Orbit voice room in Saibi with three community members and a conversation"
-                  width="1600"
-                  height="1000"
-                  loading="lazy"
-                />
-              </div>
-              <div className="feature-story__copy">
-                <p>Coming next: drop-in voice</p>
-                <h2>A room people can simply join.</h2>
-                <p>
-                  We’re building a low-pressure place to work alongside each other, ask something
-                  or stay for the company.
-                </p>
-              </div>
-            </article>
-            <article className="feature-story feature-story--gatherings" data-reveal>
-              <div className="feature-story__media">
-                <img
-                  src="/landing/gatherings.webp"
-                  alt="Orbit’s community gathering calendar in Saibi with online and London events"
-                  width="1600"
-                  height="1000"
-                  loading="lazy"
-                />
-              </div>
-              <div className="feature-story__copy">
-                <p>Online and in person</p>
-                <h2>Make moments people remember.</h2>
-                <p>
-                  Run demos, founder conversations and local meetups. Keep the story and the people
-                  connected before and after.
-                </p>
-              </div>
-            </article>
-          </div>
+          <article className="feature-story feature-story--voice feature-story--flip" data-reveal>
+            <div className="feature-story__copy">
+              <p>Coming next: drop-in voice</p>
+              <h2>A room people can simply join.</h2>
+              <p>
+                We’re building a low-pressure place to work alongside each other, ask something or
+                stay for the company.
+              </p>
+            </div>
+            <div className="feature-story__media">
+              <img
+                src="/landing/voice.webp"
+                alt="An active Orbit voice room in Saibi with three community members and a conversation"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+            </div>
+          </article>
+
+          <article className="feature-story feature-story--gatherings" data-reveal>
+            <div className="feature-story__copy">
+              <p>Online and in person</p>
+              <h2>Make moments people remember.</h2>
+              <p>
+                Run demos, founder conversations and local meetups. Keep the story and the people
+                connected before and after.
+              </p>
+            </div>
+            <div className="feature-story__media">
+              <img
+                src="/landing/gatherings.webp"
+                alt="Orbit’s community gathering calendar in Saibi with online and London events"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+            </div>
+          </article>
         </section>
 
         <section className="capability-section wrap" aria-labelledby="capability-title" data-reveal>
