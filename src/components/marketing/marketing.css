@@ -1,3 +1,15 @@
+/* Saibi landing display type: JUMPER Extra Bold Italic (logo face).
+   File was PERSONAL USE ONLY — use a commercial license in production. */
+@font-face {
+  font-family: "Jumper";
+  src:
+    url("/fonts/Jumper-ExtraBoldItalic.woff2") format("woff2"),
+    url("/fonts/Jumper-ExtraBoldItalic.ttf") format("truetype");
+  font-weight: 800;
+  font-style: italic;
+  font-display: swap;
+}
+
 /* Saibi's public scene: ink/cobalt atmosphere, white surfaces and crimson objects.
    Navigation and buttons use a 12px radius; product stages use 28px. */
 body.public-page {
@@ -11,6 +23,7 @@ body.public-page {
   --m-muted: #bbc2dc;
   --accent: #9ba9ff;
   --text-primary: #f8f9ff;
+  --font-display: "Jumper", var(--font-ui, system-ui), sans-serif;
   color: var(--m-white);
   background: var(--m-bg);
   font-size: 16px;
@@ -143,8 +156,10 @@ body.public-page {
 .marketing h2,
 .marketing h3,
 .welcome h1 {
-  font-weight: 810;
-  letter-spacing: -0.05em;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: -0.04em;
   line-height: 1.05;
 }
 .marketing h2 {
@@ -204,7 +219,7 @@ body.public-page {
   line-height: 1.025;
   letter-spacing: -0.055em;
   text-transform: uppercase;
-  font-weight: 880;
+  font-weight: 800;
   width: max-content;
   max-width: 100%;
 }
@@ -625,7 +640,7 @@ body.public-page {
 .product-tour__copy h2 {
   font-size: clamp(31px, 3.3vw, 45px);
   text-transform: uppercase;
-  font-weight: 830;
+  font-weight: 800;
   min-height: 4.2em;
 }
 .product-tour__copy > p:not(.m-eyebrow) {
@@ -1091,7 +1106,7 @@ body.public-page {
 .closing h2 {
   font-size: clamp(44px, 5.5vw, 76px);
   text-transform: uppercase;
-  font-weight: 850;
+  font-weight: 800;
 }
 .closing h2 span {
   color: #aebdff;
