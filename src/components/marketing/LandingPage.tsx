@@ -324,21 +324,21 @@ export function LandingPage() {
         </section>
 
         <section className="feature-walkthrough wrap" aria-label="What communities can do in Saibi">
-          <article className="feature-story feature-story--release" data-reveal>
-            <div className="feature-story__copy">
+          <article className="feature-chapter feature-chapter--release" data-reveal>
+            <div className="feature-chapter__copy">
               <p>Product updates</p>
               <h2>Keep everyone close to what you’re building.</h2>
               <p>
                 Turn releases, GitHub activity and founder context into updates the whole community
                 can follow, discuss and care about.
               </p>
-              <div className="feature-story__facts" aria-label="Product update features">
+              <div className="feature-chapter__facts" aria-label="Product update features">
                 <span>Founder-reviewed stories</span>
                 <span>Product activity with context</span>
                 <span>Discussion beside every update</span>
               </div>
             </div>
-            <div className="feature-story__media">
+            <div className="feature-chapter__frame">
               <img
                 src="/landing/product-story.webp"
                 alt="An Orbit founder update in Saibi with a linked gathering, GitHub context and member discussion"
@@ -349,8 +349,8 @@ export function LandingPage() {
             </div>
           </article>
 
-          <article className="feature-story feature-story--voice feature-story--flip" data-reveal>
-            <div className="feature-story__copy">
+          <article className="feature-chapter feature-chapter--voice feature-chapter--flip" data-reveal>
+            <div className="feature-chapter__copy">
               <p>Coming next: drop-in voice</p>
               <h2>A room people can simply join.</h2>
               <p>
@@ -358,7 +358,7 @@ export function LandingPage() {
                 stay for the company.
               </p>
             </div>
-            <div className="feature-story__media">
+            <div className="feature-chapter__frame">
               <img
                 src="/landing/voice.webp"
                 alt="An active Orbit voice room in Saibi with three community members and a conversation"
@@ -369,8 +369,8 @@ export function LandingPage() {
             </div>
           </article>
 
-          <article className="feature-story feature-story--gatherings" data-reveal>
-            <div className="feature-story__copy">
+          <article className="feature-chapter feature-chapter--gatherings" data-reveal>
+            <div className="feature-chapter__copy">
               <p>Online and in person</p>
               <h2>Make moments people remember.</h2>
               <p>
@@ -378,7 +378,7 @@ export function LandingPage() {
                 connected before and after.
               </p>
             </div>
-            <div className="feature-story__media">
+            <div className="feature-chapter__frame">
               <img
                 src="/landing/gatherings.webp"
                 alt="Orbit’s community gathering calendar in Saibi with online and London events"
