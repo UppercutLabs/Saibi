@@ -148,8 +148,10 @@ body.public-page {
   font-style: italic;
   font-weight: 800;
   font-variation-settings: "wght" 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
   line-height: 1.05;
+  -webkit-text-stroke: 0.028em currentColor;
+  paint-order: stroke fill;
 }
 .marketing h2 {
   font-size: clamp(38px, 4.4vw, 60px);
