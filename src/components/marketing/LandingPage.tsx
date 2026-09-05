@@ -146,6 +146,171 @@ const questions = [
     'Free covers belonging: spaces, roles, reputation, events, and human support forums. Pro adds a community support agent, Spaces Library, and theme authoring. Business adds product integration and extra agents. Members can join Saibi Club for identity and Community Fuel. Billing is not live yet — start free today.',
   ],
 ];
+
+const journeyStages = [
+  {
+    label: 'Start',
+    title: 'Begin with what you’re building.',
+    description: 'Sign in with GitHub and turn a product into a community home in a few deliberate steps.',
+  },
+  {
+    label: 'Create',
+    title: 'Give your product a place of its own.',
+    description: 'Set the name, identity and first spaces. The structure starts simple and grows with you.',
+  },
+  {
+    label: 'Gather',
+    title: 'Turn early users into familiar people.',
+    description: 'Bring in customers, contributors and believers. Let conversation, roles and shared context build up.',
+  },
+  {
+    label: 'Meet',
+    title: 'Make moments happen online and IRL.',
+    description: 'Run first looks, build nights and local meetups, with one community around them before and after.',
+  },
+  {
+    label: 'Belong',
+    title: 'Let participation become identity.',
+    description: 'Recognition, roles and passport stamps give members a visible history with the product and each other.',
+  },
+  {
+    label: 'Advocate',
+    title: 'Build a community that carries the story.',
+    description: 'The people closest to your product welcome newcomers, share releases and keep the energy moving.',
+  },
+];
+
+function CommunityJourney({ motion }: { motion: boolean }) {
+  const [active, setActive] = useState(0);
+  const ref = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const section = ref.current;
+    if (
+      !section ||
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia('(max-width: 980px)').matches
+    )
+      return;
+    const steps = Array.from(section.querySelectorAll<HTMLElement>('[data-journey-step]'));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        setActive(Number((visible.target as HTMLElement).dataset.journeyStep));
+      },
+      { rootMargin: '-28% 0px -42% 0px', threshold: [0.1, 0.35, 0.65] },
+    );
+    steps.forEach((step) => observer.observe(step));
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section
+      className="journey"
+      aria-labelledby="journey-title"
+      ref={ref}
+      data-motion={motion ? 'on' : 'off'}
+    >
+      <div className="journey__intro wrap" data-reveal>
+        <p className="m-eyebrow">From product to belonging</p>
+        <h2 id="journey-title">See what grows when people have somewhere to stay.</h2>
+        <p>A community is not one launch. It is a history you build together.</p>
+      </div>
+
+      <div className="journey__body wrap">
+        <div className="journey__visual" aria-live="polite">
+          <div className="journey-scene" data-stage={active}>
+            <span className="journey-scene__glow" aria-hidden="true" />
+
+            <div className={`journey-scene__stage journey-scene__stage--start ${active === 0 ? 'is-active' : ''}`} aria-hidden={active !== 0}>
+              <div className="journey-auth-card">
+                <img src="/saibi-icon-dark.png" alt="" width="80" height="80" />
+                <span>Your community starts here</span>
+                <strong>Bring your product and your people together.</strong>
+                <div><GithubLogoIcon size={18} weight="fill" /> Continue with GitHub</div>
+              </div>
+              <img className="journey-object journey-object--create" src="/landing/journey-create-key.webp" alt="" width="900" height="847" loading="lazy" />
+            </div>
+
+            <div className={`journey-scene__stage journey-scene__stage--create ${active === 1 ? 'is-active' : ''}`} aria-hidden={active !== 1}>
+              <div className="journey-create-card">
+                <span className="journey-create-card__logo">O</span>
+                <small>NEW COMMUNITY</small>
+                <strong>Orbit</strong>
+                <p>A home for the people building the future of local software.</p>
+                <div className="journey-create-card__spaces"><span># welcome</span><span># product</span><span>+ add a space</span></div>
+                <button type="button" tabIndex={-1}>Create community <ArrowRightIcon size={15} /></button>
+              </div>
+              <div className="journey-orbit" aria-hidden="true"><i /><i /><i /></div>
+            </div>
+
+            <div className={`journey-scene__stage journey-scene__stage--members ${active === 2 ? 'is-active' : ''}`} aria-hidden={active !== 2}>
+              <div className="journey-browser">
+                <span className="journey-browser__bar">Orbit · community home</span>
+                <img src="/landing/community-home.webp" alt="" width="1600" height="1000" loading="lazy" />
+              </div>
+              <div className="journey-members-card">
+                <small>YOUR PEOPLE</small>
+                <strong>1,204 members</strong>
+                <div>{['maya', 'amara', 'leo', 'eli', 'priya'].map((name) => <img key={name} src={`/concept/portraits/${name}.webp`} alt="" width="52" height="52" loading="lazy" />)}</div>
+                <span>38 active now</span>
+              </div>
+            </div>
+
+            <div className={`journey-scene__stage journey-scene__stage--events ${active === 3 ? 'is-active' : ''}`} aria-hidden={active !== 3}>
+              <div className="journey-browser">
+                <span className="journey-browser__bar">Orbit · gatherings</span>
+                <img src="/landing/gatherings.webp" alt="" width="1600" height="1000" loading="lazy" />
+              </div>
+              <img className="journey-object journey-object--ticket" src="/landing/journey-build-night-ticket.webp" alt="" width="900" height="600" loading="lazy" />
+              <div className="journey-rsvp"><span>24</span><small>people going</small></div>
+            </div>
+
+            <div className={`journey-scene__stage journey-scene__stage--identity ${active === 4 ? 'is-active' : ''}`} aria-hidden={active !== 4}>
+              <div className="journey-browser">
+                <span className="journey-browser__bar">Maya · community passport</span>
+                <img src="/landing/community-profile.webp" alt="" width="1600" height="1000" loading="lazy" />
+              </div>
+              <img className="journey-object journey-object--token" src="/landing/journey-recognition-token.webp" alt="" width="900" height="822" loading="lazy" />
+              <div className="journey-stamps"><span>FOUNDER Q&amp;A</span><span>BUILD NIGHT 03</span><span>EARLY MEMBER</span></div>
+            </div>
+
+            <div className={`journey-scene__stage journey-scene__stage--advocacy ${active === 5 ? 'is-active' : ''}`} aria-hidden={active !== 5}>
+              <div className="journey-browser">
+                <span className="journey-browser__bar">Orbit · the community carries it forward</span>
+                <img src="/landing/conversation.webp" alt="" width="1600" height="1000" loading="lazy" />
+              </div>
+              <img className="journey-object journey-object--broadcast" src="/landing/journey-broadcast-key.webp" alt="" width="900" height="822" loading="lazy" />
+              <div className="journey-impact"><small>COMMUNITY MOMENTUM</small><strong>4.8×</strong><span>more member-led welcomes this month</span></div>
+            </div>
+
+            <div className="journey-scene__progress" aria-hidden="true">
+              {journeyStages.map((stage, index) => <span key={stage.label} className={index <= active ? 'is-past' : ''} />)}
+            </div>
+          </div>
+          <p className="journey__caption"><span>{String(active + 1).padStart(2, '0')}</span> / 06 · {journeyStages[active].label}</p>
+        </div>
+
+        <ol className="journey__steps">
+          {journeyStages.map((stage, index) => (
+            <li key={stage.label} data-journey-step={index} className={active === index ? 'is-active' : ''}>
+              <button type="button" onClick={() => setActive(index)} aria-current={active === index ? 'step' : undefined}>
+                <span>{String(index + 1).padStart(2, '0')}</span>
+                <small>{stage.label}</small>
+                <strong>{stage.title}</strong>
+                <p>{stage.description}</p>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
 function ProductShowcase({ motion }: { motion: boolean }) {
   const [selected, setSelected] = useState(0);
   const [manual, setManual] = useState(false);
@@ -425,6 +590,8 @@ export function LandingPage() {
             </button>
           </div>
         </div>
+
+        <CommunityJourney motion={enabled} />
 
         <section
           className="product-section wrap"
