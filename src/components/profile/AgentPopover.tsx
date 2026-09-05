@@ -79,8 +79,8 @@ export function AgentPopover({
         <section className="profilecard__section">
           <p className="profilecard__label">What it is</p>
           <p className="profilecard__note">
-            {server.name}'s support agent. It answers from this server's knowledge base and has no
-            access to any other community's — including others you are in.
+            Sib — Saibi's agent in {server.name}. It answers from this server's knowledge base and
+            has no access to any other community's — including others you are in.
           </p>
         </section>
 

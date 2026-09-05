@@ -23,20 +23,29 @@ describe('mapServerAgent', () => {
     expect(mapServerAgent(row())).toEqual({
       serverId: 'srv-1',
       enabled: true,
-      name: 'Hermes Support',
-      handle: 'hermes',
+      name: 'Sib',
+      handle: 'sib',
       systemPrompt: 'You are {agent} for {server}.',
       answerMode: 'on-request',
       confidenceFloor: 'medium',
       hourlyLimit: 60,
       updatedAt: '2026-09-04T09:00:00.000Z',
+      avatarUrl: undefined,
     });
   });
 
-  it('never leaves the agent nameless, or unaddressable', () => {
-    expect(mapServerAgent(row({ name: '' })).name).toBe('Support agent');
-    // A row from before the handle column existed still has to be taggable.
-    expect(mapServerAgent(row({ handle: null })).handle).toBe('agent');
+  it('always surfaces as Sib, ignoring stored custom identity', () => {
+    expect(mapServerAgent(row({ name: '' })).name).toBe('Sib');
+    expect(mapServerAgent(row({ handle: null })).handle).toBe('sib');
+    expect(mapServerAgent(row({ name: 'Custom', handle: 'bot', avatar_url: 'https://x' })).name).toBe(
+      'Sib',
+    );
+    expect(mapServerAgent(row({ name: 'Custom', handle: 'bot', avatar_url: 'https://x' })).handle).toBe(
+      'sib',
+    );
+    expect(
+      mapServerAgent(row({ name: 'Custom', handle: 'bot', avatar_url: 'https://x' })).avatarUrl,
+    ).toBeUndefined();
   });
 
   it('falls back to the default prompt rather than to an empty one', () => {
@@ -60,32 +69,34 @@ describe('agents in app state', () => {
   it('keys agents by server, so two servers cannot share one', () => {
     const withA = reducer(base, {
       type: 'set-server-agent',
-      agent: mapServerAgent(row({ server_id: 'srv-a', name: 'A' })),
+      agent: mapServerAgent(row({ server_id: 'srv-a' })),
     });
     const withBoth = reducer(withA, {
       type: 'set-server-agent',
-      agent: mapServerAgent(row({ server_id: 'srv-b', name: 'B' })),
+      agent: mapServerAgent(row({ server_id: 'srv-b' })),
     });
 
-    expect(withBoth.agents['srv-a'].name).toBe('A');
-    expect(withBoth.agents['srv-b'].name).toBe('B');
+    expect(withBoth.agents['srv-a'].serverId).toBe('srv-a');
+    expect(withBoth.agents['srv-b'].serverId).toBe('srv-b');
+    expect(withBoth.agents['srv-a'].name).toBe('Sib');
+    expect(withBoth.agents['srv-b'].name).toBe('Sib');
   });
 
   it('replaces one server’s agent without touching another’s', () => {
     const seeded = reducer(
       reducer(base, {
         type: 'set-server-agent',
-        agent: mapServerAgent(row({ server_id: 'srv-a', name: 'A' })),
+        agent: mapServerAgent(row({ server_id: 'srv-a' })),
       }),
-      { type: 'set-server-agent', agent: mapServerAgent(row({ server_id: 'srv-b', name: 'B' })) },
+      { type: 'set-server-agent', agent: mapServerAgent(row({ server_id: 'srv-b' })) },
     );
-    const renamed = reducer(seeded, {
+    const updated = reducer(seeded, {
       type: 'set-server-agent',
-      agent: mapServerAgent(row({ server_id: 'srv-a', name: 'A renamed', enabled: false })),
+      agent: mapServerAgent(row({ server_id: 'srv-a', enabled: false })),
     });
 
-    expect(renamed.agents['srv-a']).toMatchObject({ name: 'A renamed', enabled: false });
-    expect(renamed.agents['srv-b']).toMatchObject({ name: 'B', enabled: true });
+    expect(updated.agents['srv-a']).toMatchObject({ name: 'Sib', enabled: false });
+    expect(updated.agents['srv-b']).toMatchObject({ name: 'Sib', enabled: true });
   });
 });
 

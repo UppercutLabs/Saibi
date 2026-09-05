@@ -17,6 +17,10 @@ import type { AgentConfidence, ID, Message, ServerAgent, SupportAnswer } from '.
 import { mapMessage, type MessageRow } from './communityMap';
 import { mapAnswer, type AnswerRow } from './support';
 
+/** Saibi's fixed in-server agent. Owners configure behaviour, not identity. */
+export const SIB_NAME = 'Sib';
+export const SIB_HANDLE = 'sib';
+
 export interface ServerAgentRow {
   server_id: string;
   enabled: boolean;
@@ -34,9 +38,11 @@ export function mapServerAgent(row: ServerAgentRow): ServerAgent {
   return {
     serverId: row.server_id,
     enabled: row.enabled,
-    name: row.name || 'Support agent',
-    handle: row.handle || 'agent',
-    avatarUrl: row.avatar_url ?? undefined,
+    // Identity is platform-owned. DB columns remain for compatibility but are
+    // ignored so a customised row cannot surface as a different face.
+    name: SIB_NAME,
+    handle: SIB_HANDLE,
+    avatarUrl: undefined,
     systemPrompt: row.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
     answerMode: row.answer_mode === 'automatic' ? 'automatic' : 'on-request',
     confidenceFloor: (['low', 'medium', 'high'].includes(row.confidence_floor)
@@ -70,27 +76,18 @@ export async function loadServerAgents(serverIds: ID[]): Promise<Record<ID, Serv
 export async function updateServerAgent(
   serverId: ID,
   patch: Partial<
-    Pick<
-      ServerAgent,
-      | 'enabled'
-      | 'name'
-      | 'handle'
-      | 'systemPrompt'
-      | 'answerMode'
-      | 'confidenceFloor'
-      | 'hourlyLimit'
-    >
-    // null clears the picture; undefined leaves it alone.
-  > & { avatarUrl?: string | null },
+    Pick<ServerAgent, 'enabled' | 'systemPrompt' | 'answerMode' | 'confidenceFloor' | 'hourlyLimit'>
+  >,
 ): Promise<ServerAgent> {
   const row: Record<string, unknown> = {
     server_id: serverId,
     updated_at: new Date().toISOString(),
+    // Always re-assert platform identity so old custom rows cannot stick.
+    name: SIB_NAME,
+    handle: SIB_HANDLE,
+    avatar_url: null,
   };
   if (patch.enabled !== undefined) row.enabled = patch.enabled;
-  if (patch.name !== undefined) row.name = patch.name;
-  if (patch.handle !== undefined) row.handle = patch.handle;
-  if (patch.avatarUrl !== undefined) row.avatar_url = patch.avatarUrl;
   if (patch.systemPrompt !== undefined) row.system_prompt = patch.systemPrompt;
   if (patch.answerMode !== undefined) row.answer_mode = patch.answerMode;
   if (patch.confidenceFloor !== undefined) row.confidence_floor = patch.confidenceFloor;
@@ -110,8 +107,8 @@ export function defaultServerAgent(serverId: ID): ServerAgent {
   return {
     serverId,
     enabled: false,
-    name: 'Support agent',
-    handle: 'agent',
+    name: SIB_NAME,
+    handle: SIB_HANDLE,
     systemPrompt: DEFAULT_SYSTEM_PROMPT,
     answerMode: 'on-request',
     confidenceFloor: 'medium',

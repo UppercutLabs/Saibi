@@ -1,14 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useState } from 'react';
 import {
   ArrowCounterClockwiseIcon,
-  PencilSimpleIcon,
   ShieldCheckIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
 
-import { assetPath, uploadPublicFile } from '../../adapters/assets';
-
-import { defaultServerAgent, updateServerAgent } from '../../adapters/agent';
+import { defaultServerAgent, SIB_HANDLE, SIB_NAME, updateServerAgent } from '../../adapters/agent';
 import {
   AGENT_INVARIANTS,
   DEFAULT_SYSTEM_PROMPT,
@@ -31,12 +28,8 @@ const FLOORS: { id: AgentConfidence; label: string; blurb: string }[] = [
 /**
  * A server's own support agent.
  *
- * Everything here is per-server and nothing is shared. The knowledge base it
- * reads is this server's, the name is this server's, the limit is this
- * server's. A member who belongs to three communities is talking to three
- * agents, and none of them can see another's articles — that is a property of
- * `agent_corpus()`, which takes the server id and filters every row on it, not
- * of the prompt this client builds.
+ * Configurable behaviour is per-server. Identity is fixed: always Sib (@sib).
+ * Knowledge base and limits are this server's. Isolation is `agent_corpus()`.
  */
 export function AgentPanel() {
   const { state, dispatch } = useStore();
@@ -49,53 +42,24 @@ export function AgentPanel() {
 
   const [draft, setDraft] = useState<ServerAgent>(agent);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const avatarFile = useRef<HTMLInputElement>(null);
 
   const mayManage = permissions.can('manage.agent');
   const articles = state.articles.filter((article) => article.serverId === server.id);
 
-  // A member's handle wins a mention, so a clash makes the agent unreachable.
+  // A member named @sib would steal mentions; warn so the owner can rename them.
   const handleClash = allMembers.some(
-    (member) => member.handle.toLowerCase() === draft.handle.toLowerCase(),
+    (member) => member.handle.toLowerCase() === SIB_HANDLE,
   );
 
   const unsaved = !state.agents[server.id];
   const dirty =
     unsaved ||
     draft.enabled !== agent.enabled ||
-    draft.name !== agent.name ||
-    draft.handle !== agent.handle ||
-    draft.avatarUrl !== agent.avatarUrl ||
     draft.systemPrompt !== agent.systemPrompt ||
     draft.answerMode !== agent.answerMode ||
     draft.confidenceFloor !== agent.confidenceFloor ||
     draft.hourlyLimit !== agent.hourlyLimit;
-
-  /**
-   * The picture is uploaded straight away but only saved with the rest of the
-   * form, so a member who changes their mind can leave without it sticking.
-   */
-  const onPicture = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !mayManage) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setError('Keep the picture under 2 MB.');
-      return;
-    }
-    setUploading(true);
-    setError(null);
-    try {
-      const url = await uploadPublicFile(assetPath('agent-avatar', server.id, file), file);
-      setDraft((current) => ({ ...current, avatarUrl: url }));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Upload failed.');
-    } finally {
-      setUploading(false);
-    }
-  };
 
   const save = async () => {
     setBusy(true);
@@ -103,9 +67,6 @@ export function AgentPanel() {
     try {
       const saved = await updateServerAgent(server.id, {
         enabled: draft.enabled,
-        name: draft.name.trim() || 'Support agent',
-        handle: draft.handle.trim() || 'agent',
-        avatarUrl: draft.avatarUrl ?? null,
         systemPrompt: draft.systemPrompt.trim() || DEFAULT_SYSTEM_PROMPT,
         answerMode: draft.answerMode,
         confidenceFloor: draft.confidenceFloor,
@@ -133,10 +94,9 @@ export function AgentPanel() {
   return (
     <div className="agentpanel">
       <p className="settings__hint">
-        One agent, belonging to {server.name}. It answers questions in this server's forum from this
-        server's approved knowledge base, and has no access to any other community's — including
-        others you are in.
-        {unsaved && ' This server has no agent configured yet; saving creates one.'}
+        Sib is Saibi's agent in {server.name}. It answers from this server's approved knowledge
+        base only — never another community's, including others you are in.
+        {unsaved && ' This server has no agent row yet; saving creates one.'}
       </p>
 
       <section className="agentpanel__row">
@@ -167,88 +127,20 @@ export function AgentPanel() {
       </section>
 
       <section className="agentpanel__identity">
-        <button
-          type="button"
-          className="agentpanel__avatar"
-          disabled={!mayManage || uploading}
-          title={mayManage ? 'Change the picture' : 'Needs the Configure the support agent permission.'}
-          onClick={() => avatarFile.current?.click()}
-        >
-          {draft.avatarUrl ? (
-            <img src={draft.avatarUrl} alt="" />
-          ) : (
-            <SparkleIcon size={22} weight="fill" />
-          )}
-          <span className="agentpanel__avataredit" aria-hidden="true">
-            <PencilSimpleIcon size={11} />
-          </span>
-          <span className="sr-only">Change the agent's picture</span>
-        </button>
-        <input
-          ref={avatarFile}
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          hidden
-          onChange={(event) => void onPicture(event)}
-        />
+        <div className="agentpanel__avatar" aria-hidden="true">
+          <SparkleIcon size={22} weight="fill" />
+        </div>
         <div>
-          <p className="agentpanel__identityname">{draft.name || 'Support agent'}</p>
+          <p className="agentpanel__identityname">{SIB_NAME}</p>
           <p className="settings__hint">
-            Shown wherever the agent appears — beside its messages, in the mention list, on its
-            forum answers. Square images under 2 MB work best.
-            {draft.avatarUrl && mayManage && (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  className="agentpanel__reset"
-                  onClick={() => setDraft({ ...draft, avatarUrl: undefined })}
-                >
-                  Remove
-                </button>
-              </>
-            )}
+            Saibi's agent for this community. Members tag <code>@{SIB_HANDLE}</code>. Name and
+            picture are fixed — you configure how it behaves, not who it is.
+            {handleClash
+              ? ' A member already uses @sib; rename them or mentions will go to the person.'
+              : ''}
           </p>
         </div>
       </section>
-
-      <label className="field">
-        <span className="field__label">Name</span>
-        <input
-          className="field__input"
-          value={draft.name}
-          maxLength={40}
-          disabled={!mayManage}
-          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-        />
-        <span className="field__hint">
-          What it is called beside every answer it writes, here and on old ones.
-        </span>
-      </label>
-
-      <label className="field">
-        <span className="field__label">Handle</span>
-        <input
-          className="field__input"
-          value={draft.handle}
-          maxLength={32}
-          disabled={!mayManage}
-          onChange={(event) =>
-            setDraft({
-              ...draft,
-              // Shaped as it is typed, because the database rejects anything
-              // else and a rejection three fields later is a poor way to learn
-              // that a space is not allowed.
-              handle: event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''),
-            })
-          }
-        />
-        <span className="field__hint">
-          What members type to tag it: <code>@{draft.handle || 'agent'}</code>. It appears in the
-          mention list beside people, marked as an agent.
-          {handleClash && ' A member already uses this handle, and a person wins the mention.'}
-        </span>
-      </label>
 
       <div className="field">
         <span className="field__label">
@@ -293,7 +185,7 @@ export function AgentPanel() {
         </ul>
         <p className="settings__hint">Your prompt, as it will be sent:</p>
         <pre className="agentpanel__filled">
-          {fillPrompt(draft.systemPrompt, { agent: draft.name || 'Support agent', server: server.name })}
+          {fillPrompt(draft.systemPrompt, { agent: SIB_NAME, server: server.name })}
         </pre>
       </details>
 

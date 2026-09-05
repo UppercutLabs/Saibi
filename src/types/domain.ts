@@ -335,7 +335,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'manage.invites': 'Manage invites',
   'manage.cosmetics': 'Create cosmetics',
   'manage.terminology': 'Rename platform terms',
-  'manage.agent': 'Configure the support agent',
+  'manage.agent': 'Configure Sib',
   'moderate.messages': 'Delete and moderate messages',
   'moderate.members': 'Time members out',
   'moderate.nicknames': 'Change nicknames',
@@ -1072,12 +1072,13 @@ export type AgentConfidence = 'high' | 'medium' | 'low';
  */
 export interface ServerAgent {
   serverId: ID;
-  /** what a member types after "@" to address it */
+  /** always `sib` — platform-owned; not owner-editable */
   handle: string;
-  /** shown wherever the agent appears; initials from its name are the fallback */
+  /** reserved; Sib's picture is platform-owned (unset until Saibi ships one) */
   avatarUrl?: string;
   /** off until somebody turns it on; an empty knowledge base has nothing to say */
   enabled: boolean;
+  /** always `Sib` — platform-owned; not owner-editable */
   name: string;
   /**
    * The owner's system prompt — the whole of the agent's character. It cannot
