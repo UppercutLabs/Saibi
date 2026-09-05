@@ -11,8 +11,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import { useAuth } from '../../auth/AuthContext';
-import { Stamp } from '../passport/Stamp';
-import type { Stamp as StampModel } from '../../types/domain';
 import { Brand } from './Brand';
 import { Companion, HeroScene } from './Scene';
 import { useMotion, useReveals } from './useMotion';
@@ -44,10 +42,30 @@ const previews = [
     alt: 'Orbit gatherings in Saibi showing an upcoming online event and community calendar',
   },
 ];
+const capabilityGroups = [
+  {
+    title: 'Keep people close to the product',
+    items: [
+      ['Founder updates', 'Turn releases and product activity into stories people understand.'],
+      ['Projects and repositories', 'Bring GitHub context into the community without losing the human story.'],
+      ['Feedback and support', 'Give questions, useful answers and customer insight a lasting home.'],
+      ['Community agent', 'Answer from knowledge you approve, with clear sources and human handoff.'],
+    ],
+  },
+  {
+    title: 'Turn participation into belonging',
+    items: [
+      ['Digital and IRL gatherings', 'Host first looks, workshops and local meetups in one calendar.'],
+      ['Drop-in voice rooms', 'Planned rooms will make time together feel easier than another call.'],
+      ['Chapters and spaces', 'Give local groups and shared interests somewhere distinct to grow.'],
+      ['Profiles and passports', 'Let roles, recognition and shared moments become part of someone’s identity.'],
+    ],
+  },
+];
 const questions = [
   [
     'Who is Saibi for?',
-    'Founders, developers, open-source maintainers and teams building products with their communities. Bring your teammates, early users and contributors into a place they can make their own.',
+    'Founders and product teams building with a community around them. Bring your teammates, early users, advocates and most engaged customers into a place they can make their own.',
   ],
   [
     'How do I get started?',
@@ -66,35 +84,6 @@ const questions = [
     'Yes. There’s nothing to download. The workspace is currently designed for desktop, where code and conversations have room to breathe.',
   ],
 ];
-const passportExamples: StampModel[] = [
-  {
-    id: 'landing-build',
-    serverId: 'example',
-    issuer: 'Example community',
-    name: 'Builder Night',
-    place: 'London',
-    glyph: '',
-    shape: 'hex',
-    mark: 'build-night',
-    ink: '#2837cc',
-    inkSoft: '#edf0ff',
-    issuedOn: '2026-09-04',
-  },
-  {
-    id: 'landing-meet',
-    serverId: 'example',
-    issuer: 'Example community',
-    name: 'First Meetup',
-    place: 'Berlin',
-    glyph: '',
-    shape: 'round',
-    mark: 'breakfast',
-    ink: '#d81036',
-    inkSoft: '#fff0f3',
-    issuedOn: '2026-09-04',
-  },
-];
-
 function ProductShowcase({ motion }: { motion: boolean }) {
   const [selected, setSelected] = useState(0);
   const [manual, setManual] = useState(false);
@@ -280,8 +269,8 @@ export function LandingPage() {
                 One place.
               </h1>
               <p className="hero__description">
-                Bring your team and community together around the things you build. Chat, share
-                code, solve problems. Make something worth coming back to.
+                Bring builders and believers together. Share what’s happening, gather your people
+                and give them reasons to stay.
               </p>
               <div className="hero__actions">
                 <a className="m-button m-button--white" href={start}>
@@ -334,6 +323,99 @@ export function LandingPage() {
           <ProductShowcase motion={enabled} />
         </section>
 
+        <section className="feature-walkthrough wrap" aria-label="What communities can do in Saibi">
+          <article className="feature-story feature-story--release" data-reveal>
+            <div className="feature-story__copy">
+              <p>Product updates</p>
+              <h2>Keep everyone close to what you’re building.</h2>
+              <p>
+                Turn releases, GitHub activity and founder context into updates the whole community
+                can follow, discuss and care about.
+              </p>
+              <div className="feature-story__facts" aria-label="Product update features">
+                <span>Founder-reviewed stories</span>
+                <span>Product activity with context</span>
+                <span>Discussion beside every update</span>
+              </div>
+            </div>
+            <div className="feature-story__media">
+              <img
+                src="/landing/product-story.webp"
+                alt="An Orbit founder update in Saibi with a linked gathering, GitHub context and member discussion"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+            </div>
+          </article>
+
+          <div className="feature-pair">
+            <article className="feature-story feature-story--voice" data-reveal>
+              <div className="feature-story__media">
+                <img
+                  src="/landing/voice.webp"
+                  alt="An active Orbit voice room in Saibi with three community members and a conversation"
+                  width="1600"
+                  height="1000"
+                  loading="lazy"
+                />
+              </div>
+              <div className="feature-story__copy">
+                <p>Coming next: drop-in voice</p>
+                <h2>A room people can simply join.</h2>
+                <p>
+                  We’re building a low-pressure place to work alongside each other, ask something
+                  or stay for the company.
+                </p>
+              </div>
+            </article>
+            <article className="feature-story feature-story--gatherings" data-reveal>
+              <div className="feature-story__media">
+                <img
+                  src="/landing/gatherings.webp"
+                  alt="Orbit’s community gathering calendar in Saibi with online and London events"
+                  width="1600"
+                  height="1000"
+                  loading="lazy"
+                />
+              </div>
+              <div className="feature-story__copy">
+                <p>Online and in person</p>
+                <h2>Make moments people remember.</h2>
+                <p>
+                  Run demos, founder conversations and local meetups. Keep the story and the people
+                  connected before and after.
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section className="capability-section wrap" aria-labelledby="capability-title" data-reveal>
+          <div className="capability-section__heading">
+            <h2 id="capability-title">One place for the whole relationship.</h2>
+            <p>
+              From the first release note to the fifth meetup, Saibi keeps product activity and
+              community life connected.
+            </p>
+          </div>
+          <div className="capability-groups">
+            {capabilityGroups.map((group) => (
+              <section key={group.title}>
+                <h3>{group.title}</h3>
+                <div>
+                  {group.items.map(([title, description]) => (
+                    <article key={title}>
+                      <h4>{title}</h4>
+                      <p>{description}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </section>
+
         <section
           className="community-section wrap"
           id="community"
@@ -383,19 +465,14 @@ export function LandingPage() {
                   part of it, in a passport that goes with you.
                 </p>
               </div>
-              <div className="passport-visual" aria-label="Example community passport stamps">
-                <div className="passport-visual__page">
-                  <div className="passport-visual__heading">
-                    <span>Pass[port]</span>
-                    <span>Made by showing up.</span>
-                  </div>
-                  <div className="passport-visual__stamps">
-                    {passportExamples.map((stamp) => (
-                      <Stamp key={stamp.id} stamp={stamp} size={116} />
-                    ))}
-                  </div>
-                  <div className="passport-visual__rule" />
-                </div>
+              <div className="identity-visual">
+                <img
+                  src="/landing/community-profile.webp"
+                  alt="Maya’s Orbit community profile in Saibi with her passport, recognition and shared history"
+                  width="1600"
+                  height="1000"
+                  loading="lazy"
+                />
               </div>
               <span className="community-card__caption">Your identity. A little more you.</span>
             </article>

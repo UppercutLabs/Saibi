@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { SpeakerHighIcon } from '@phosphor-icons/react';
 
 export function Companion({ className = '' }: { className?: string }) {
   return (
@@ -43,7 +44,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
     <div
       className="hero-scene"
       ref={ref}
-      aria-label="Saibi chat and code, with a hovering companion"
+      aria-label="Saibi community home and an active voice room, with a hovering companion"
       role="img"
     >
       <div className="hero-scene__orbit hero-scene__orbit--one" aria-hidden="true" />
@@ -68,13 +69,28 @@ export function HeroScene({ motion }: { motion: boolean }) {
           />
         </div>
       </div>
-      <div className="hero-scene__code-plane">
-        <div className="hero-scene__code">
-          <div className="scene-chrome" aria-hidden="true">
-            <b>your people, together</b>
+      <div className="hero-scene__voice-plane" aria-hidden="true">
+        <div className="hero-scene__voice-card">
+          <div className="hero-scene__voice-head">
+            <span className="hero-scene__voice-icon">
+              <SpeakerHighIcon size={16} weight="fill" />
+            </span>
+            <span>
+              <strong>The studio</strong>
+              <small>Live voice room · 3 here</small>
+            </span>
           </div>
-          <div>
-            <img src="/landing/voice.webp" alt="" width="1600" height="1000" />
+          <div className="hero-scene__voice-people">
+            {['amara', 'leo', 'eli'].map((name) => (
+              <img
+                key={name}
+                src={`/concept/portraits/${name}.webp`}
+                alt=""
+                width="64"
+                height="64"
+              />
+            ))}
+            <span>Amara, Leo and Eli are making together.</span>
           </div>
         </div>
       </div>
