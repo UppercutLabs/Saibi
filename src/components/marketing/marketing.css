@@ -562,7 +562,7 @@ body.public-page {
   background: #11141e;
   border-radius: 0 0 12px 12px;
   overflow: hidden;
-  aspect-ratio: 1.25;
+  aspect-ratio: 1.6;
   position: relative;
 }
 .product-tour__screen img {

@@ -20,28 +20,28 @@ import './marketing.css';
 
 const previews = [
   {
-    id: 'chat',
+    id: 'community-home',
+    label: 'Community home',
+    title: 'A front door that always feels alive.',
+    description:
+      'Give every member a clear view of what is happening, who is around and where they can take part.',
+    alt: 'Orbit community home in Saibi with updates, gatherings, conversations and active members',
+  },
+  {
+    id: 'conversation',
     label: 'Conversations',
-    title: 'Less catching up. More building together.',
+    title: 'The conversations people come back for.',
     description:
-      'A place for the team chat, the tricky question and the idea that turns into your next release. Give every conversation the space it needs.',
-    alt: 'Saibi chat with code, replies, community spaces and an upcoming event',
+      'Create familiar spaces for product talk, useful feedback, local chapters and the everyday moments that build real relationships.',
+    alt: 'A busy Orbit conversation in Saibi with member photos, reactions, spaces and voice rooms',
   },
   {
-    id: 'repository',
-    label: 'Code & projects',
-    title: 'The code. The context. The people behind it.',
+    id: 'gatherings',
+    label: 'Gatherings',
+    title: 'Turn users into familiar faces.',
     description:
-      'Bring GitHub repositories, source files, issues and pull requests into your community. Keep everyone close to what’s being built.',
-    alt: 'A Saibi repository space showing source code, issues and pull requests',
-  },
-  {
-    id: 'support',
-    label: 'Shared knowledge',
-    title: 'Find the fix. Keep the knowledge.',
-    description:
-      'Solve problems together, share credit between the people who helped and turn useful answers into knowledge your whole community can use.',
-    alt: 'A resolved Saibi support thread with reputation awarded to the people who helped',
+      'Host first looks, online sessions and local meetups. Give people shared experiences that make your product mean more.',
+    alt: 'Orbit gatherings in Saibi showing an upcoming online event and community calendar',
   },
 ];
 const questions = [
@@ -161,13 +161,13 @@ function ProductShowcase({ motion }: { motion: boolean }) {
             key={active.id}
             src={`/landing/${active.id}.webp`}
             alt={active.alt}
-            width="3200"
-            height="2000"
+            width="1600"
+            height="1000"
             loading="lazy"
           />
         </div>
         <p className="product-tour__caption">
-          Inside Saibi <span>Example community: Hermes Labs</span>
+          Inside Saibi <span>Example community: Orbit</span>
         </p>
       </div>
       <div className="product-tour__copy" aria-live={manual ? 'polite' : 'off'}>
@@ -362,10 +362,10 @@ export function LandingPage() {
               </div>
               <div className="credit-visual">
                 <img
-                  src="/landing/support.webp"
-                  alt="Saibi’s support thread showing an accepted solution and reputation awards"
-                  width="3200"
-                  height="2000"
+                  src="/landing/conversation.webp"
+                  alt="A busy Orbit community conversation in Saibi with member photos and reactions"
+                  width="1600"
+                  height="1000"
                   loading="lazy"
                 />
               </div>

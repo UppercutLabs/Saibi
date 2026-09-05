@@ -82,4 +82,25 @@ describe('Orbit demo', () => {
     expect(isOrbitSpace('sp-orbit-general')).toBe(true);
     expect(isOrbitSpace('sp-general')).toBe(false);
   });
+
+  it('populates conversations and occupied rooms with existing members and spaces', () => {
+    const next = attachOrbitDemo(empty());
+    const members = new Set(next.members.map((member) => member.id));
+    const spaces = new Set(next.spaces.map((space) => space.id));
+    expect(next.members.length).toBeGreaterThanOrEqual(30);
+    expect(next.messages.length).toBeGreaterThanOrEqual(50);
+    expect(next.spaces.length).toBeGreaterThanOrEqual(14);
+    for (const message of next.messages) {
+      expect(message.authorId !== null && members.has(message.authorId)).toBe(true);
+      expect(message.spaceId !== null && spaces.has(message.spaceId)).toBe(true);
+    }
+    expect(Object.keys(next.rooms)).toHaveLength(3);
+    for (const [spaceId, room] of Object.entries(next.rooms)) {
+      expect(spaces.has(spaceId)).toBe(true);
+      expect(room.participants.length).toBeGreaterThanOrEqual(3);
+      for (const participant of room.participants) {
+        expect(members.has(participant.memberId)).toBe(true);
+      }
+    }
+  });
 });

@@ -1,0 +1,47 @@
+{
+  "mode": "Built-in image_gen",
+  "assets": [
+    {
+      "name": "maya",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional East Asian woman in her early thirties, chin-length dark hair, understated round glasses, dark olive overshirt, relaxed thoughtful smile, softly blurred creative studio. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-efdca2d8-38e5-41f7-a74c-bc4f295985f5.png",
+      "original": "docs/design/community-portraits/maya.png",
+      "shipped": "public/concept/portraits/maya.webp"
+    },
+    {
+      "name": "jonah",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional white man in his mid thirties, curly brown hair, light stubble, navy crewneck, easy smile, softly blurred warm home office. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-d0bfcaac-5b37-4706-b8ee-9eba0b2b29eb.png",
+      "original": "docs/design/community-portraits/jonah.png",
+      "shipped": "public/concept/portraits/jonah.webp"
+    },
+    {
+      "name": "amara",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional Black woman in her early thirties, natural short coiled hair, warm rust shirt, open welcoming smile, softly blurred London cafe. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-4e45f208-b73a-41ba-9430-b08b764e4fff.png",
+      "original": "docs/design/community-portraits/amara.png",
+      "shipped": "public/concept/portraits/amara.webp"
+    },
+    {
+      "name": "leo",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional Latino man in his late twenties, wavy black hair, light moustache, cream tee, candid friendly expression, softly blurred leafy outdoor terrace. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-996789f8-b9fb-4b42-8819-5c082e00defb.png",
+      "original": "docs/design/community-portraits/leo.png",
+      "shipped": "public/concept/portraits/leo.webp"
+    },
+    {
+      "name": "priya",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional South Asian woman in her late twenties, long dark wavy hair, burgundy knit, confident gentle smile, softly blurred book-lined room. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-2d62630b-9639-40d9-a914-256cabb9a02c.png",
+      "original": "docs/design/community-portraits/priya.png",
+      "shipped": "public/concept/portraits/priya.webp"
+    },
+    {
+      "name": "eli",
+      "prompt": "Use case: photorealistic-natural. Asset type: fictional community member profile photograph for Saibi demo. A single fictional androgynous person in their thirties, short auburn hair, freckles, silver small ear stud, charcoal shirt, relaxed smile, softly blurred grey-blue studio. Natural candid photographic head-and-shoulders portrait, face centered with ample margin for a circular crop, eyes looking toward camera, soft daylight, true skin texture, subtle film grain, adult contemporary creative community. Square photograph filling the canvas. No text, no logos, no watermark, no collage. Not a real known person.",
+      "path": "/Users/saint/.codex/generated_images/01a06e92-ce81-7641-b6df-01c6516c70e4/exec-d01e2f53-d545-4fd5-bf8f-8ff0b7cbf862.png",
+      "original": "docs/design/community-portraits/eli.png",
+      "shipped": "public/concept/portraits/eli.webp"
+    }
+  ]
+}

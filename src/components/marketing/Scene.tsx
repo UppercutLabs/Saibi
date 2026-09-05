@@ -59,16 +59,22 @@ export function HeroScene({ motion }: { motion: boolean }) {
             <span />
             <b>your people, right here</b>
           </div>
-          <img src="/landing/chat.webp" alt="" width="3200" height="2000" fetchPriority="high" />
+          <img
+            src="/landing/community-home.webp"
+            alt=""
+            width="1600"
+            height="1000"
+            fetchPriority="high"
+          />
         </div>
       </div>
       <div className="hero-scene__code-plane">
         <div className="hero-scene__code">
           <div className="scene-chrome" aria-hidden="true">
-            <b>code, meet conversation</b>
+            <b>your people, together</b>
           </div>
           <div>
-            <img src="/landing/repository.webp" alt="" width="3200" height="2000" />
+            <img src="/landing/voice.webp" alt="" width="1600" height="1000" />
           </div>
         </div>
       </div>

@@ -20,8 +20,28 @@ import {
 } from '@phosphor-icons/react';
 import { navigate, useLocation } from '../../auth/navigation';
 import './concept.css';
+import { people } from './conceptData';
+import { Person } from './Members';
+import {
+  ActivityPanel,
+  CommunityRail,
+  Spaces,
+  HomeActivity,
+  Conversation,
+  VoiceRoom,
+} from './CommunityActivity';
 
-type View = 'home' | 'updates' | 'update' | 'events' | 'event' | 'people' | 'profile' | 'manage';
+type View =
+  | 'home'
+  | 'updates'
+  | 'update'
+  | 'events'
+  | 'event'
+  | 'people'
+  | 'profile'
+  | 'manage'
+  | 'chat'
+  | 'voice';
 const views: View[] = [
   'home',
   'updates',
@@ -31,11 +51,8 @@ const views: View[] = [
   'people',
   'profile',
   'manage',
-];
-const people = [
-  { name: 'Maya Chen', initials: 'MC', role: 'Making things with Orbit', color: 'peach' },
-  { name: 'Jonah Ellis', initials: 'JE', role: 'Co-founder · Orbit', color: 'blue' },
-  { name: 'Amara Okafor', initials: 'AO', role: 'London chapter host', color: 'rose' },
+  'chat',
+  'voice',
 ];
 const gatherings = [
   {
@@ -55,14 +72,6 @@ const gatherings = [
     type: 'irl',
   },
 ];
-function Person({ index = 0, small = false }: { index?: number; small?: boolean }) {
-  const p = people[index];
-  return (
-    <span className={`oc-avatar oc-avatar--${p.color} ${small ? 'oc-avatar--small' : ''}`}>
-      {p.initials}
-    </span>
-  );
-}
 function Button({
   children,
   onClick,
@@ -109,6 +118,8 @@ export default function CommunityConcept() {
   const location = useLocation();
   const raw = new URLSearchParams(location.split('?')[1]).get('view') as View;
   const view = views.includes(raw) ? raw : 'home';
+  const selectedChannel = new URLSearchParams(location.split('?')[1]).get('space') ?? 'general';
+  const openChat = (id = 'general') => navigate(`/concept?view=chat&space=${id}`);
   const go = (next: View) => navigate(`/concept?view=${next}`);
   const [going, setGoing] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -207,6 +218,7 @@ export default function CommunityConcept() {
         </a>
       </div>
       <div className="oc-layout">
+        <CommunityRail />
         <aside className="oc-sidebar">
           <a className="oc-saibi" href="/">
             <img src="/saibi-wordmark-dark.png" alt="Saibi" />
@@ -217,7 +229,9 @@ export default function CommunityConcept() {
             </span>
             <div>
               <strong>Orbit</strong>
-              <small>A place for people who make.</small>
+              <small>
+                <span className="oc-online-dot" /> 128 online · 2,847 members
+              </small>
             </div>
           </div>
           <nav aria-label="Community">
@@ -233,17 +247,11 @@ export default function CommunityConcept() {
               </button>
             ))}
           </nav>
-          <div className="oc-sidebar__invitation">
-            <span className="oc-label">OUR NEXT GET-TOGETHER</span>
-            <p>
-              Friday. A first look.
-              <br />
-              You’re invited.
-            </p>
-            <button onClick={() => go('event')}>
-              See what’s happening <ArrowRightIcon size={14} />
-            </button>
-          </div>
+          <Spaces
+            selected={view === 'chat' ? selectedChannel : ''}
+            onSelect={openChat}
+            onVoice={() => go('voice')}
+          />
           <div className="oc-sidebar__bottom">
             <button className={view === 'manage' ? 'is-active' : ''} onClick={() => go('manage')}>
               <GearSixIcon size={18} />
@@ -262,7 +270,13 @@ export default function CommunityConcept() {
           <header className="oc-topbar">
             <span>
               Orbit <span>/</span>{' '}
-              {view === 'manage' ? 'Manage community' : nav.find((n) => n.id === active)?.label}
+              {view === 'manage'
+                ? 'Manage community'
+                : view === 'chat'
+                  ? 'Conversations'
+                  : view === 'voice'
+                    ? 'The studio'
+                    : nav.find((n) => n.id === active)?.label}
             </span>
             <button
               onClick={() =>
@@ -282,7 +296,15 @@ export default function CommunityConcept() {
               </button>
             </div>
           )}
-          <div className="oc-content" key={view}>
+          <div className="oc-content" key={view + selectedChannel}>
+            {view === 'chat' && (
+              <Conversation
+                key={selectedChannel}
+                channel={selectedChannel}
+                onEvent={() => go('event')}
+              />
+            )}
+            {view === 'voice' && <VoiceRoom />}
             {view === 'home' && (
               <>
                 <div className="oc-page-head">
@@ -298,6 +320,7 @@ export default function CommunityConcept() {
                     Your community profile <ArrowRightIcon size={16} />
                   </button>
                 </div>
+                <HomeActivity onChat={() => openChat()} onVoice={() => go('voice')} />
                 <div className="oc-home-grid">
                   <section>
                     <div className="oc-section-head">
@@ -737,7 +760,9 @@ export default function CommunityConcept() {
                           setNotice(
                             i === 1
                               ? 'Jonah Ellis · Co-founder of Orbit, based in Bristol. Hosting Friday’s shared projects demo. You can talk with Jonah under his latest update.'
-                              : 'Amara Okafor · London chapter host. Brings people together over things they’re making. Next gathering: Shoreditch, 24 September.',
+                              : i === 2
+                                ? 'Amara Okafor · London chapter host. Brings people together over things they’re making. Next gathering: Shoreditch, 24 September.'
+                                : `${p.name} · ${p.role}. ${p.status}.`,
                           );
                       }}
                       key={p.name}
@@ -746,7 +771,7 @@ export default function CommunityConcept() {
                       <h2>{p.name}</h2>
                       <p>{p.role}</p>
                       <span>
-                        {['Design · London', 'Product · Bristol', 'Community · London'][i]}
+                        {['Design · London', 'Product · Bristol', 'Community · London', 'Illustration · Barcelona', 'Design · London', 'Creative coding · Berlin'][i]}
                       </span>
                       <span className="oc-text-action">
                         Meet a member <ArrowRightIcon size={15} />
@@ -1060,6 +1085,11 @@ export default function CommunityConcept() {
             )}
           </div>
         </main>
+        <ActivityPanel
+          onChat={() => openChat()}
+          onVoice={() => go('voice')}
+          onProfile={() => go('people')}
+        />
       </div>
     </div>
   );

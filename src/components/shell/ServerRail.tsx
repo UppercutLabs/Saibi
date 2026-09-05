@@ -1,6 +1,7 @@
 import { ChatCircleDotsIcon, CompassIcon, PlusIcon } from '@phosphor-icons/react';
 
 import { leaveServer } from '../../adapters/shell';
+import { ORBIT_SERVER_ID } from '../../data/orbit';
 import { servers } from '../../data/servers';
 import { useTheme } from '../../hooks/useTheme';
 import { useStore } from '../../state/store';
@@ -45,8 +46,8 @@ export function ServerRail() {
       </a>
 
       {/* Private conversations sit above the servers because they belong to
-        * none of them. Selecting one leaves the current server selected
-        * underneath, so coming back lands where it left off. */}
+       * none of them. Selecting one leaves the current server selected
+       * underneath, so coming back lands where it left off. */}
       <button
         type="button"
         className="rail__utility rail__dm"
@@ -113,7 +114,11 @@ export function ServerRail() {
                       onSelect: () =>
                         dispatch({
                           type: 'push-toast',
-                          toast: { title: 'Invite link copied', detail: `saibi.app/${server.tag.toLowerCase()}`, tone: 'success' },
+                          toast: {
+                            title: 'Invite link copied',
+                            detail: `saibi.app/${server.tag.toLowerCase()}`,
+                            tone: 'success',
+                          },
                         }),
                     },
                     {
@@ -124,8 +129,7 @@ export function ServerRail() {
                       // policy refuses to delete it, so the menu says so first
                       // rather than letting the click fail.
                       disabled: server.ownerId === state.currentMemberId,
-                      disabledReason:
-                        'You own this server. Close it in server settings instead.',
+                      disabledReason: 'You own this server. Close it in server settings instead.',
                       onSelect: () => {
                         void leaveServer(server.id, state.currentMemberId)
                           .then(() => {
@@ -163,6 +167,24 @@ export function ServerRail() {
             </li>
           );
         })}
+        {servers.some((server) => server.id === ORBIT_SERVER_ID) &&
+          ['prism', 'notch', 'cinder', 'looma'].map((name) => (
+            <li className="rail__item" key={`demo-${name}`}>
+              <span
+                className="rail__server"
+                title={`${name[0].toUpperCase() + name.slice(1)} · demo community`}
+                style={{ display: 'grid', placeItems: 'center' }}
+              >
+                <img
+                  src={`/concept/communities/${name}.svg`}
+                  alt={`${name} community logo`}
+                  width="44"
+                  height="44"
+                  style={{ borderRadius: 14 }}
+                />
+              </span>
+            </li>
+          ))}
       </ul>
 
       <div className="rail__rule" role="presentation" />
