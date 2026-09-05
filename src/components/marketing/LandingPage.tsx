@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
+  CaretDownIcon,
   CheckIcon,
   GithubLogoIcon,
   ListIcon,
@@ -187,21 +188,33 @@ function ProductShowcase({ motion }: { motion: boolean }) {
 export function LandingPage() {
   const { session } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+  const devRef = useRef<HTMLDivElement>(null);
   const { enabled, reduced, toggle } = useMotion();
   const root = useReveals(enabled);
   const start = session ? '/app?intent=create' : '/login?intent=create';
   const join = session ? '/app?intent=join' : '/login?intent=join';
   useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-        document.getElementById('navigation-toggle')?.focus();
+    if (!menuOpen && !devOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (devOpen) {
+        setDevOpen(false);
+        return;
       }
+      setMenuOpen(false);
+      document.getElementById('navigation-toggle')?.focus();
     };
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [menuOpen]);
+    const onPointer = (event: MouseEvent) => {
+      if (!devRef.current?.contains(event.target as Node)) setDevOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [menuOpen, devOpen]);
 
   return (
     <div className="marketing" data-motion={enabled ? 'on' : 'off'} ref={root}>
@@ -224,6 +237,41 @@ export function LandingPage() {
           <a href="#questions" onClick={() => setMenuOpen(false)}>
             Questions?
           </a>
+          <div
+            className={devOpen ? 'marketing__dropdown is-open' : 'marketing__dropdown'}
+            ref={devRef}
+          >
+            <button
+              type="button"
+              className="marketing__dropdown-trigger"
+              aria-expanded={devOpen}
+              aria-haspopup="menu"
+              aria-controls="developer-menu"
+              id="developer-trigger"
+              onClick={() => setDevOpen((open) => !open)}
+            >
+              Developer
+              <CaretDownIcon size={14} aria-hidden="true" />
+            </button>
+            <div
+              className="marketing__dropdown-menu"
+              role="menu"
+              id="developer-menu"
+              aria-labelledby="developer-trigger"
+              hidden={!devOpen}
+            >
+              <a
+                href="/docs"
+                role="menuitem"
+                onClick={() => {
+                  setDevOpen(false);
+                  setMenuOpen(false);
+                }}
+              >
+                Docs
+              </a>
+            </div>
+          </div>
         </nav>
         <div className="marketing__nav-actions">
           <a

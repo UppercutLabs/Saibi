@@ -3,6 +3,7 @@ import { useAuth } from './auth/AuthContext';
 import { entryIntentFromUrl, navigate, saveEntryIntent, useLocation } from './auth/navigation';
 import { AuthGate } from './components/auth/AuthGate';
 import { LandingPage } from './components/marketing/LandingPage';
+import { DocsPage } from './components/marketing/DocsPage';
 
 // Public visitors do not download the community shell, fixtures or editor code.
 const CommunityConcept = lazy(() => import('./components/concept/CommunityConcept'));
@@ -14,26 +15,32 @@ export function App() {
   const path = location.split('?')[0];
   const publicPage = path === '/';
   const conceptPage = path === '/concept';
+  const docsPage = path === '/docs';
 
   useEffect(() => {
-    if (!session || publicPage || conceptPage || path === '/app') return;
+    if (!session || publicPage || conceptPage || docsPage || path === '/app') return;
     const intent = entryIntentFromUrl(location);
     if (intent) saveEntryIntent(intent);
     navigate('/app', true);
-  }, [session, path, location, publicPage, conceptPage]);
+  }, [session, path, location, publicPage, conceptPage, docsPage]);
 
   useEffect(() => {
-    document.title = conceptPage
-      ? 'Orbit community · Saibi concept'
-      : publicPage
-        ? 'Saibi | Build your product. Bring your people.'
-        : session
-          ? 'Saibi'
-          : 'Welcome to Saibi';
+    document.title = docsPage
+      ? 'Docs · Saibi'
+      : conceptPage
+        ? 'Orbit community · Saibi concept'
+        : publicPage
+          ? 'Saibi | Build your product. Bring your people.'
+          : session
+            ? 'Saibi'
+            : 'Welcome to Saibi';
     // The workspace controls its own scrolling. Public pages use the document.
-    document.body.classList.toggle('public-page', publicPage || conceptPage || !session);
+    document.body.classList.toggle(
+      'public-page',
+      publicPage || conceptPage || docsPage || !session,
+    );
     return () => document.body.classList.remove('public-page');
-  }, [publicPage, conceptPage, session]);
+  }, [publicPage, conceptPage, docsPage, session]);
 
   if (conceptPage)
     return (
@@ -41,6 +48,7 @@ export function App() {
         <CommunityConcept />
       </Suspense>
     );
+  if (docsPage) return <DocsPage />;
   if (publicPage) return <LandingPage />;
   if (loading) return <AuthGate statusMessage="Getting things ready…" />;
   if (!session) return <AuthGate />;
