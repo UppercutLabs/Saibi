@@ -1,16 +1,66 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeftIcon, ArrowUpRightIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import { Brand } from './Brand';
 import './marketing.css';
 
 const sections = [
   { id: 'intro', label: 'Overview' },
+  { id: 'conventions', label: 'Naming' },
+  { id: 'graph', label: 'Core graph' },
+  { id: 'tables', label: 'Tables' },
+  { id: 'space-types', label: 'Space types' },
+  { id: 'permissions', label: 'Permissions' },
+  { id: 'content', label: 'Content by type' },
   { id: 'spaces-library', label: 'Spaces Library' },
-  { id: 'build', label: 'Build a space' },
-  { id: 'sdk', label: 'SDK principles' },
-  { id: 'review', label: 'Review & publish' },
-  { id: 'install', label: 'Install on a server' },
+  { id: 'sdk', label: 'SDK (planned)' },
 ] as const;
+
+function Col({ children }: { children: string }) {
+  return <code className="docs__col">{children}</code>;
+}
+
+function Table({
+  name,
+  purpose,
+  rows,
+}: {
+  name: string;
+  purpose: string;
+  rows: [string, string, string][];
+}) {
+  return (
+    <div className="docs__table-wrap">
+      <h3>
+        <Col>{name}</Col>
+      </h3>
+      <p className="docs__table-purpose">{purpose}</p>
+      <div className="docs__table-scroll">
+        <table className="docs__table">
+          <thead>
+            <tr>
+              <th>Column</th>
+              <th>Type</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([col, typ, note]) => (
+              <tr key={col}>
+                <td>
+                  <Col>{col}</Col>
+                </td>
+                <td>
+                  <code>{typ}</code>
+                </td>
+                <td>{note}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 export function DocsPage() {
   const [active, setActive] = useState<string>('intro');
@@ -69,119 +119,465 @@ export function DocsPage() {
         </aside>
 
         <article className="docs__content">
-          <p className="m-eyebrow">Developer docs · early</p>
+          <p className="m-eyebrow">Developer docs · live schema</p>
           <h1>Build on Saibi</h1>
           <p className="docs__lede">
-            First-party spaces cover chat, forums, knowledge, repos, and more. The Spaces Library
-            lets you ship custom space UIs that install beside them — reviewed, sandboxed, and
-            owned by the community that installs them.
+            Reference for how Saibi stores community data today — table names, columns, space{' '}
+            <Col>type</Col> values, and permission keys — so you know what to call when reading the
+            API or designing a custom space. Source of truth: Supabase migrations in the Saibi
+            repo (project <Col>iihhokxuotokipksmqvw</Col>).
           </p>
 
           <section id="intro">
             <h2>Overview</h2>
             <p>
-              These docs are for developers extending Saibi. Today the product ships typed first-party
-              spaces. Next up is a paid Spaces Library: packages you build with a Saibi SDK, submit
-              for review, and let server owners install like any other sidebar space.
+              A <strong>server</strong> is a community. It owns <strong>categories</strong>,{' '}
+              <strong>spaces</strong>, <strong>memberships</strong>, <strong>roles</strong>, and
+              typed content (messages, forum threads, knowledge, repos, events, …). The client maps
+              Postgres rows (snake_case) into domain objects (camelCase) in{' '}
+              <Col>src/adapters/communityMap.ts</Col>.
             </p>
             <div className="docs__callout">
-              <strong>Status.</strong> The SDK and review pipeline are in design. This page is the
-              first public stub so the model is clear while we build it.
+              <strong>Spaces Library status.</strong> Custom / extension space packages are not
+              shipping yet. First-party <Col>spaces.type</Col> values below are live. Extension
+              packages will be sandboxed through an SDK — no raw DB or service-role access.
             </div>
           </section>
 
-          <section id="spaces-library">
-            <h2>Spaces Library</h2>
-            <p>
-              A custom space is a full workspace surface: a main pane plus an optional right rail,
-              wired into Saibi membership, roles, and navigation. Owners discover reviewed packages
-              in the library and add them to a server the same way they add chat or knowledge.
-            </p>
-            <ul>
+          <section id="conventions">
+            <h2>Naming</h2>
+            <ul className="docs__plain-list">
               <li>
-                <CaretRightIcon size={16} />
-                Paid feature for servers that install or publish custom spaces
+                <strong>Database</strong> — snake_case tables and columns (
+                <Col>server_id</Col>, <Col>permission_overrides</Col>).
               </li>
               <li>
-                <CaretRightIcon size={16} />
-                Public listing only after Saibi team review
+                <strong>Client domain</strong> — camelCase (
+                <Col>serverId</Col>, <Col>permissionOverrides</Col>) in{' '}
+                <Col>src/types/domain.ts</Col>.
               </li>
               <li>
-                <CaretRightIcon size={16} />
-                Private / org-scoped packages for your own servers (planned)
+                <strong>IDs</strong> — UUIDs everywhere (<Col>gen_random_uuid()</Col>), except auth
+                user id which is also the <Col>profiles.id</Col>.
+              </li>
+              <li>
+                <strong>Permissions</strong> — dotted strings stored as <Col>text[]</Col> on roles,
+                e.g. <Col>message.send</Col>, <Col>space.view</Col>.
               </li>
             </ul>
           </section>
 
-          <section id="build">
-            <h2>Build a space</h2>
-            <p>Every custom space defines two surfaces:</p>
-            <ol>
-              <li>
-                <strong>Main pane</strong> — the primary experience when the space is selected.
-              </li>
-              <li>
-                <strong>Right rail</strong> — contextual tools, members, or metadata beside the main
-                pane (optional but recommended).
-              </li>
-            </ol>
+          <section id="graph">
+            <h2>Core graph</h2>
+            <pre className="docs__pre">{`auth.users
+   └── profiles (1:1, id = auth.users.id)
+         ├── owns → servers
+         └── memberships ←→ servers
+                ├── server_categories
+                │      └── spaces (type, permission_overrides, …)
+                │             ├── messages          (chat / general posts)
+                │             ├── support_questions  (forum)
+                │             │      └── support_answers
+                │             ├── live_rooms         (audio / video)
+                │             └── → repositories / chapters / projects (FKs)
+                ├── roles + member_roles
+                ├── knowledge_articles
+                ├── events, projects, repositories, …
+                └── server_agents`}</pre>
             <p>
-              Packages declare metadata (name, description, icon), permissions they need, and the
-              UI entry points. Members never leave Saibi to use your space.
+              Sidebar order: categories by <Col>position</Col>, spaces by <Col>position</Col> within
+              a category (<Col>category_id</Col> may be null for uncategorised).
+            </p>
+          </section>
+
+          <section id="tables">
+            <h2>Tables</h2>
+            <p>
+              Columns below match the live schema. Optional / later columns are marked. Not every
+              satellite table is listed — focus is what a space author or integrator must know.
+            </p>
+
+            <Table
+              name="profiles"
+              purpose="Global member identity. One row per auth user."
+              rows={[
+                ['id', 'uuid PK', 'References auth.users(id)'],
+                ['handle', 'text', 'Optional @handle'],
+                ['display_name', 'text', 'Required display name'],
+                ['avatar_url', 'text', 'Optional'],
+                ['bio', 'text', 'Optional'],
+                ['pronouns', 'text', 'Optional (branding migration)'],
+                ['location', 'text', 'Optional'],
+                ['showcase_stamp_ids', 'uuid[]', 'Passport showcase'],
+                ['created_at / updated_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <Table
+              name="servers"
+              purpose="A community. Owner creates; members join via memberships / invites."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['name', 'text', ''],
+                ['tag', 'text', 'Short tag / slug-like label'],
+                ['description', 'text', "Default ''"],
+                ['icon_color', 'text', "Default '#ef143e'"],
+                ['icon_url / banner_url', 'text', 'Branding uploads'],
+                ['banner_from / banner_to', 'text', 'Gradient stops'],
+                ['owner_id', 'uuid', '→ profiles'],
+                ['active_theme_id', 'text', "Default 'theme-ember'"],
+                [
+                  'terminology',
+                  'jsonb',
+                  'space / member / reputation labels for the UI',
+                ],
+                ['created_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <Table
+              name="server_categories"
+              purpose="Sidebar folders that group spaces."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['server_id', 'uuid', '→ servers, cascade'],
+                ['name', 'text', ''],
+                ['position', 'integer', 'Sort order'],
+              ]}
+            />
+
+            <Table
+              name="spaces"
+              purpose="Sidebar entry + workspace surface. type selects first-party UI."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['server_id', 'uuid', '→ servers, cascade'],
+                ['category_id', 'uuid?', '→ server_categories, set null'],
+                [
+                  'type',
+                  'text',
+                  'chat | forum | knowledge | repository | project | event | chapter | audio | video',
+                ],
+                ['name', 'text', 'Sidebar label'],
+                ['topic', 'text', 'Optional description / topic line'],
+                ['position', 'integer', 'Order in category'],
+                [
+                  'permission_overrides',
+                  'jsonb',
+                  "Sparse array of { permission, roleId, effect }. [] = inherit server roles",
+                ],
+                ['archived', 'boolean', 'Soft-archive; default false'],
+                ['repository_id', 'uuid?', '→ repositories when type=repository'],
+                ['chapter_id', 'uuid?', '→ chapters for event/chapter spaces'],
+                ['created_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <Table
+              name="memberships"
+              purpose="Server membership + reputation score."
+              rows={[
+                ['server_id', 'uuid', 'PK part → servers'],
+                ['user_id', 'uuid', 'PK part → profiles'],
+                ['reputation', 'integer', 'Default 0; unlocks threshold roles'],
+                ['joined_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <Table
+              name="roles"
+              purpose="Permission bundles. Exactly one is_default role per server."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['server_id', 'uuid', '→ servers'],
+                ['name', 'text', ''],
+                ['color / color_secondary', 'text?', 'Role colour styling'],
+                ['style', 'text', 'flat | gradient | iridescent | chrome | foil | prism | holographic'],
+                ['rank', 'integer', 'Lower = higher in hierarchy (0 is top)'],
+                ['permissions', 'text[]', 'PermissionKey strings'],
+                ['reputation_threshold', 'integer?', 'Auto-held when membership.reputation ≥'],
+                ['earned_by', 'text?', 'Copy for how the role is earned'],
+                ['hoisted', 'boolean', 'Separate in member list'],
+                ['is_default', 'boolean', 'Granted on join; unique per server'],
+              ]}
+            />
+
+            <Table
+              name="member_roles"
+              purpose="Explicit role grants (threshold roles need no row)."
+              rows={[
+                ['role_id', 'uuid', 'PK part → roles'],
+                ['user_id', 'uuid', 'PK part → profiles'],
+                ['server_id', 'uuid', 'Denormalised server'],
+                ['granted_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <Table
+              name="messages"
+              purpose="Posts in a space XOR a DM/group conversation (exactly one of space_id / conversation_id)."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['space_id', 'uuid?', '→ spaces; null for DMs'],
+                ['conversation_id', 'uuid?', '→ conversations; null for server posts'],
+                ['author_id', 'uuid?', 'Null when is_agent'],
+                ['body', 'text', 'Markdown / plain body'],
+                ['reply_to_id', 'uuid?', '→ messages'],
+                ['sent_at', 'timestamptz', ''],
+                ['edited_at', 'timestamptz?', ''],
+                ['pinned', 'boolean', ''],
+                ['is_agent', 'boolean', 'Server agent authored'],
+                ['agent_confidence', 'text?', ''],
+                ['source_article_ids', 'uuid[]', 'KB articles the agent cited'],
+              ]}
+            />
+
+            <div className="docs__callout docs__callout--muted">
+              Related: <Col>message_reactions</Col>, <Col>message_reps</Col> (+rep),{' '}
+              <Col>space_reads</Col> (unread), <Col>conversations</Col> /{' '}
+              <Col>conversation_members</Col> (DMs). Realtime publication includes{' '}
+              <Col>messages</Col>.
+            </div>
+          </section>
+
+          <section id="space-types">
+            <h2>Space types</h2>
+            <p>
+              <Col>spaces.type</Col> is free text in Postgres; the client only treats these as
+              first-party (<Col>SpaceType</Col> in domain + <Col>SPACE_TYPES</Col> in communityMap).
+              Unknown values fall back to <Col>chat</Col> in the mapper.
+            </p>
+            <div className="docs__table-scroll">
+              <table className="docs__table">
+                <thead>
+                  <tr>
+                    <th>type</th>
+                    <th>Main pane</th>
+                    <th>Primary data</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[
+                    ['chat', 'Message timeline', 'messages where space_id = space'],
+                    ['forum', 'Q&A threads', 'support_questions + support_answers'],
+                    ['knowledge', 'Approved articles', 'knowledge_articles (server-scoped)'],
+                    ['repository', 'Repo presentation', 'spaces.repository_id → repositories'],
+                    ['project', 'Project board', 'projects (+ optional projects.space_id)'],
+                    ['event', 'Event detail / RSVP', 'events (+ event_attendees)'],
+                    ['chapter', 'Chapter home', 'chapters (+ chapter_ambassadors)'],
+                    ['audio', 'Live audio room', 'live_rooms + live_participants'],
+                    ['video', 'Live video room', 'same live_* tables'],
+                  ].map(([t, pane, data]) => (
+                    <tr key={t}>
+                      <td>
+                        <Col>{t}</Col>
+                      </td>
+                      <td>{pane}</td>
+                      <td>{data}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              UI switches on <Col>space.type</Col> in <Col>Workspace</Col> /{' '}
+              <Col>RightPanel</Col>. The sidebar itself is type-agnostic: it only needs id, name,
+              type (for icon), unread, and category.
+            </p>
+          </section>
+
+          <section id="permissions">
+            <h2>Permissions</h2>
+            <p>
+              Server baseline = union of held roles (<Col>member_roles</Col> + reputation-threshold
+              roles). Owner always has everything. Per-space overrides live on{' '}
+              <Col>spaces.permission_overrides</Col> as JSON:
+            </p>
+            <pre className="docs__pre">{`{
+  "permission": "space.view",
+  "roleId": null,   // null = @everyone
+  "effect": "deny"  // "allow" | "deny"
+}`}</pre>
+            <p>
+              Resolution (SQL <Col>has_space_permission</Col> and client{' '}
+              <Col>resolvePermissions</Col>): start from server grants, apply @everyone overrides,
+              then role overrides weakest→strongest by role <Col>rank</Col>. Owner cannot be locked
+              out.
+            </p>
+            <p>
+              Visibility triad for a role in a space:
+            </p>
+            <ul className="docs__plain-list">
+              <li>
+                <strong>No access</strong> — deny <Col>space.view</Col>
+              </li>
+              <li>
+                <strong>Read only</strong> — allow <Col>space.view</Col>, deny{' '}
+                <Col>message.send</Col>
+              </li>
+              <li>
+                <strong>Read/write</strong> — allow both
+              </li>
+            </ul>
+            <p>Permission keys currently in domain:</p>
+            <pre className="docs__pre">{`manage.server | manage.branding | manage.spaces | manage.categories
+manage.roles | manage.theme | manage.invites | manage.cosmetics
+manage.terminology | manage.agent
+moderate.messages | moderate.members | moderate.nicknames
+moderate.kick | moderate.ban
+space.view
+message.send | message.attach | message.embed | message.react
+message.pin | message.mentionEveryone
+knowledge.promote | knowledge.edit | solution.markAny | agent.ask
+events.propose | events.approve | events.manageHosts | events.checkIn
+live.connect | live.speak | live.video | live.openRoom | live.moderate
+repo.link | repo.comment
+reputation.award`}</pre>
+            <p>
+              Helper <Col>set_space_private(space_id, role_ids[])</Col> rewrites{' '}
+              <Col>space.view</Col> overrides: deny @everyone, allow listed roles.
+            </p>
+          </section>
+
+          <section id="content">
+            <h2>Content by type</h2>
+
+            <h3>Forum</h3>
+            <Table
+              name="support_questions"
+              purpose="Forum thread. Scoped to a forum space (and server_id on later migrations)."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['space_id', 'uuid', '→ spaces'],
+                ['author_id', 'uuid', '→ profiles'],
+                ['title', 'text', ''],
+                ['body', 'text', ''],
+                ['created_at', 'timestamptz', ''],
+              ]}
+            />
+            <Table
+              name="support_answers"
+              purpose="Replies; agent answers are labelled and cannot self-accept as solution."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['question_id', 'uuid', '→ support_questions'],
+                ['author_id', 'uuid?', 'Null for agent'],
+                ['body', 'text', ''],
+                ['is_agent', 'boolean', ''],
+                ['marked_as_solution', 'boolean', ''],
+                ['created_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <h3>Knowledge</h3>
+            <Table
+              name="knowledge_articles"
+              purpose="Approved KB. Server-scoped (not per-space row); UI opens in knowledge spaces."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['server_id', 'uuid', '→ servers'],
+                ['title', 'text', ''],
+                ['body', 'text', 'Markdown'],
+                ['promoted_from_answer_id', 'uuid?', 'From support loop'],
+                ['promoted_by', 'uuid?', '→ profiles'],
+                ['created_at', 'timestamptz', ''],
+              ]}
+            />
+
+            <h3>Repositories</h3>
+            <Table
+              name="repositories"
+              purpose="GitHub-shaped community object. Linked via spaces.repository_id and/or repository_links."
+              rows={[
+                ['id', 'uuid PK', ''],
+                ['server_id', 'uuid', ''],
+                ['owner / name', 'text', 'GitHub owner/repo; unique per server'],
+                ['description', 'text', ''],
+                ['language / language_color', 'text', ''],
+                ['default_branch', 'text', "Default 'main'"],
+                ['topics', 'text[]', ''],
+                ['readme_excerpt', 'text', ''],
+                ['stars / forks / open_issues / open_pull_requests', 'integer', 'Cached sync'],
+                ['linked_by', 'uuid?', ''],
+                ['synced_at', 'timestamptz?', ''],
+              ]}
+            />
+            <p>
+              <Col>repository_links</Col>: (<Col>repository_id</Col>, <Col>target_type</Col>,{' '}
+              <Col>target_id</Col>) where <Col>target_type</Col> ∈ server | space | profile |
+              project | event.
+            </p>
+
+            <h3>Events &amp; chapters</h3>
+            <p>
+              <Col>events</Col> — <Col>proposal_status</Col> ∈ draft | awaiting-approval | approved
+              | declined; <Col>blueprint</Col> ∈ run-club | build-night | breakfast | coworking |
+              talk. RSVPs in <Col>event_attendees.state</Col> ∈ going | waitlisted | not-going.
+            </p>
+            <p>
+              <Col>chapters</Col> — city/country IRL nodes; optional <Col>space_id</Col>. Ambassadors
+              in <Col>chapter_ambassadors</Col>.
+            </p>
+
+            <h3>Projects</h3>
+            <p>
+              <Col>projects</Col> — <Col>status</Col>, <Col>milestones</Col> jsonb,{' '}
+              <Col>open_roles</Col> text[], optional <Col>space_id</Col>. Members in{' '}
+              <Col>project_members</Col>.
+            </p>
+
+            <h3>Live audio / video</h3>
+            <p>
+              <Col>live_rooms</Col> tied to a space; <Col>live_participants</Col> for who is
+              connected. Permissions <Col>live.*</Col> gate connect / speak / video / open / moderate.
+            </p>
+
+            <h3>Agent</h3>
+            <p>
+              One <Col>server_agents</Col> row per server (KB-grounded support). Runs logged in{' '}
+              <Col>agent_runs</Col>. Chat replies are ordinary <Col>messages</Col> with{' '}
+              <Col>is_agent = true</Col>.
+            </p>
+          </section>
+
+          <section id="spaces-library">
+            <h2>Spaces Library (paid, planned)</h2>
+            <p>
+              Goal: developers ship custom space UIs (main pane + right rail) that install beside
+              first-party types. Likely shape (not migrated yet):
+            </p>
+            <ul className="docs__plain-list">
+              <li>
+                New <Col>spaces.type</Col> value such as <Col>extension</Col> (name TBD)
+              </li>
+              <li>
+                Package metadata: id, name, version, capabilities, entry for main + right rail
+              </li>
+              <li>
+                Install row linking <Col>server_id</Col> / <Col>space_id</Col> → package version
+              </li>
+              <li>Saibi review before public library listing; private/org packages possible</li>
+            </ul>
+            <p>
+              Until that lands, do not invent types clients do not know — unknown{' '}
+              <Col>type</Col> strings render as chat.
             </p>
           </section>
 
           <section id="sdk">
-            <h2>SDK principles</h2>
-            <p>
-              Extensions talk to Saibi through a sandboxed SDK. That keeps communities safe and
-              keeps you off raw database access.
-            </p>
-            <ul>
+            <h2>SDK principles (planned)</h2>
+            <ul className="docs__plain-list">
+              <li>No service-role keys; no direct Postgres from extension code</li>
               <li>
-                <CaretRightIcon size={16} />
-                No service-role keys or direct Postgres from extension code
+                Typed reads/writes through Saibi APIs using the same names as above (
+                <Col>space_id</Col>, <Col>server_id</Col>, permission keys)
               </li>
-              <li>
-                <CaretRightIcon size={16} />
-                Typed APIs for membership, roles, messages, and space state
-              </li>
-              <li>
-                <CaretRightIcon size={16} />
-                Capability declarations reviewed with the package
-              </li>
-              <li>
-                <CaretRightIcon size={16} />
-                Isolation per server install
-              </li>
+              <li>Declared capabilities reviewed with the package</li>
+              <li>Isolation per server install</li>
             </ul>
-          </section>
-
-          <section id="review">
-            <h2>Review &amp; publish</h2>
-            <ol>
-              <li>Build and package with the SDK.</li>
-              <li>Submit for Saibi review (security, UX fit, capability scope).</li>
-              <li>On approval, publish to the Spaces Library — or keep it private to your org.</li>
-              <li>Iterate with versioned updates that go through review again.</li>
-            </ol>
-            <p>
-              Priority review for publishers is planned as part of paid plans. Exact SLAs will land
-              with the first publisher cohort.
-            </p>
-          </section>
-
-          <section id="install">
-            <h2>Install on a server</h2>
-            <p>
-              Once a package is approved, server owners with a paid plan can install it from the
-              library. It appears in the sidebar like any other space, with the same role and
-              visibility controls.
-            </p>
-            <div className="docs__callout docs__callout--muted">
-              Want early access as a publisher? Reach out via{' '}
-              <a href="https://uppercutlabs.co.uk">Uppercut Labs</a> — we are collecting the first
-              builders now.
+            <div className="docs__callout">
+              Want early publisher access? Reach out via{' '}
+              <a href="https://uppercutlabs.co.uk">Uppercut Labs</a>.
             </div>
           </section>
 
