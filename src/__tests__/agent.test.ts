@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapServerAgent, type ServerAgentRow } from '../adapters/agent';
+import {
+  defaultServerAgent,
+  mapServerAgent,
+  SIB_AVATAR_URL,
+  type ServerAgentRow,
+} from '../adapters/agent';
 import { DEFAULT_SYSTEM_PROMPT, fillPrompt } from '../adapters/agentPrompt';
 import { initialState, reducer, type AppState } from '../state/appState';
 import { ALL_PERMISSIONS, PERMISSION_LABELS, type PermissionKey } from '../types/domain';
@@ -30,7 +35,7 @@ describe('mapServerAgent', () => {
       confidenceFloor: 'medium',
       hourlyLimit: 60,
       updatedAt: '2026-09-04T09:00:00.000Z',
-      avatarUrl: undefined,
+      avatarUrl: SIB_AVATAR_URL,
     });
   });
 
@@ -45,7 +50,7 @@ describe('mapServerAgent', () => {
     );
     expect(
       mapServerAgent(row({ name: 'Custom', handle: 'bot', avatar_url: 'https://x' })).avatarUrl,
-    ).toBeUndefined();
+    ).toBe(SIB_AVATAR_URL);
   });
 
   it('falls back to the default prompt rather than to an empty one', () => {
@@ -60,6 +65,10 @@ describe('mapServerAgent', () => {
   it('treats any answer mode that is not automatic as on-request', () => {
     expect(mapServerAgent(row({ answer_mode: 'whenever' })).answerMode).toBe('on-request');
     expect(mapServerAgent(row({ answer_mode: 'automatic' })).answerMode).toBe('automatic');
+  });
+
+  it('uses the same platform avatar before a server has configured Sib', () => {
+    expect(defaultServerAgent('srv-new').avatarUrl).toBe(SIB_AVATAR_URL);
   });
 });
 

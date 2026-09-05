@@ -1,10 +1,29 @@
 import { useEffect, useRef } from 'react';
 import { SpeakerHighIcon } from '@phosphor-icons/react';
 
-export function Companion({ className = '' }: { className?: string }) {
+export function Companion({
+  className = '',
+  pose = 'wave',
+}: {
+  className?: string;
+  pose?: 'wave' | 'sit' | 'sneak';
+}) {
   return (
     <div className={`companion ${className}`} aria-hidden="true">
-      <img src="/landing/companion.webp" alt="" width="1254" height="1254" />
+      <img
+        className="companion__frame companion__frame--open"
+        src={`/sib/poses/${pose}-open.webp`}
+        alt=""
+        width="900"
+        height="900"
+      />
+      <img
+        className="companion__frame companion__frame--blink"
+        src={`/sib/poses/${pose}-blink.webp`}
+        alt=""
+        width="900"
+        height="900"
+      />
     </div>
   );
 }
@@ -44,7 +63,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
     <div
       className="hero-scene"
       ref={ref}
-      aria-label="Saibi community home and an active voice room, with a hovering companion"
+      aria-label="Saibi community home and an active voice room, with Sib waving nearby"
       role="img"
     >
       <div className="hero-scene__orbit hero-scene__orbit--one" aria-hidden="true" />

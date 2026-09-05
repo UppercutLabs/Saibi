@@ -187,6 +187,18 @@
   overflow-wrap: anywhere;
 }
 
+.msg__sticker {
+  width: min(176px, 42vw);
+  padding-top: var(--space-2);
+}
+
+.msg__sticker img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
 .msg__inlinecode {
   padding: 1px 5px;
   font-size: 12px;
@@ -414,36 +426,120 @@
   position: relative;
 }
 
-.composer__emoji {
+.composer__expression-picker {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 8px);
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--surface-raised);
+  bottom: calc(100% + 10px);
+  width: min(390px, calc(100vw - 32px));
+  padding: var(--space-3) 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  background:
+    radial-gradient(circle at 90% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 42%),
+    var(--surface-raised);
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: 16px;
   box-shadow: var(--shadow-md);
+  z-index: 30;
 }
 
-.composer__emoji button {
+.composer__expression-section + .composer__expression-section {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.composer__expression-section header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--space-4) var(--space-2);
+}
+
+.composer__expression-section header span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.composer__expression-section header small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.composer__sticker-row,
+.composer__emoji-row {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px var(--space-4) var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+}
+
+.composer__sticker {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  padding: 5px;
+  scroll-snap-align: start;
+  border-radius: 12px;
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.composer__sticker img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.composer__sticker:hover {
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+
+.composer__emoji-row button {
+  flex: 0 0 36px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  font-size: 17px;
+  width: 36px;
+  height: 36px;
+  font-size: 19px;
+  scroll-snap-align: start;
   border-radius: var(--radius-md);
 }
 
-.composer__emoji button:hover {
+.composer__emoji-row button:hover {
   background: var(--surface-hover);
 }
 
-.composer__emoji p {
+.composer__emoji-row p {
+  margin: 4px 0;
   font-size: var(--text-sm);
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .composer__expression-picker {
+    position: fixed;
+    right: 12px;
+    bottom: 82px;
+    left: 12px;
+    width: auto;
+  }
+
+  .composer__sticker {
+    flex-basis: 82px;
+    width: 82px;
+    height: 82px;
+  }
 }
 
 .composer__hint {

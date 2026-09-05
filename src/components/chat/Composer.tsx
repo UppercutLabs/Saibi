@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon } from '@phosphor-icons/react';
 
 import { MAX_ATTACHMENT_BYTES, attachmentPath, uploadPublicFile } from '../../adapters/assets';
 import { serverEmoji } from '../../data/cosmetics';
+import { sibStickerMessage, sibStickers, type SibSticker } from '../../data/sib';
 import { useStore } from '../../state/store';
 import { IconButton } from '../ui/primitives';
 import { MentionMenu } from './MentionMenu';
@@ -39,6 +40,7 @@ export function Composer({
   const [uploading, setUploading] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
 
   // The mention under the caret, and which row of the menu is highlighted.
   // `dismissed` is what lets Escape close the menu without also clearing the
@@ -76,6 +78,22 @@ export function Composer({
   const emoji = target.kind === 'space' ? serverEmoji(state.activeServerId) : [];
   const label = target.kind === 'space' ? `#${target.name}` : target.name;
 
+  useEffect(() => {
+    if (!emojiOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!picker.current?.contains(event.target as Node)) setEmojiOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEmojiOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [emojiOpen]);
+
   if (readOnly) {
     return (
       <div className="composer composer--locked">
@@ -93,6 +111,18 @@ export function Composer({
     await onSend(body);
     setSending(false);
     textarea.current?.focus();
+  };
+
+  const sendSticker = async (sticker: SibSticker) => {
+    if (sending) return;
+    setSending(true);
+    setEmojiOpen(false);
+    try {
+      await onSend(sibStickerMessage(sticker));
+    } finally {
+      setSending(false);
+      textarea.current?.focus();
+    }
   };
 
   /**
@@ -229,33 +259,70 @@ export function Composer({
             <CodeIcon size={18} />
           </IconButton>
           {target.kind === 'space' && (
-          <div className="composer__emoji-wrap">
+          <div className="composer__emoji-wrap" ref={picker}>
             <IconButton
-              label="Server emoji"
+              label="Emoji and stickers"
               active={emojiOpen}
               aria-expanded={emojiOpen}
+              aria-controls={emojiOpen ? 'composer-expression-picker' : undefined}
               onClick={() => setEmojiOpen((v) => !v)}
             >
               <SmileyIcon size={18} />
             </IconButton>
             {emojiOpen && (
-              <div className="composer__emoji" role="menu" aria-label="Custom server emoji">
-                {emoji.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="menuitem"
-                    title={`:${item.name}:`}
-                    onClick={() => {
-                      onChange(`${value}${item.glyph ?? ''}`);
-                      setEmojiOpen(false);
-                      textarea.current?.focus();
-                    }}
-                  >
-                    {item.glyph}
-                  </button>
-                ))}
-                {emoji.length === 0 && <p>This server has no custom emoji yet.</p>}
+              <div
+                className="composer__expression-picker"
+                id="composer-expression-picker"
+                role="dialog"
+                aria-label="Emoji and stickers"
+              >
+                <section className="composer__expression-section" aria-labelledby="sib-sticker-title">
+                  <header>
+                    <span id="sib-sticker-title">Sib</span>
+                    <small>Your stickers</small>
+                  </header>
+                  <div className="composer__sticker-row" role="list">
+                    {sibStickers.map((sticker) => (
+                      <button
+                        className="composer__sticker"
+                        key={sticker.id}
+                        type="button"
+                        role="listitem"
+                        title={sticker.name}
+                        aria-label={`Send ${sticker.name}`}
+                        disabled={sending}
+                        onClick={() => void sendSticker(sticker)}
+                      >
+                        <img src={sticker.src} alt="" width="96" height="96" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section className="composer__expression-section" aria-labelledby="server-emoji-title">
+                  <header>
+                    <span id="server-emoji-title">Emoji</span>
+                    <small>This community</small>
+                  </header>
+                  <div className="composer__emoji-row" role="list">
+                    {emoji.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="listitem"
+                        title={`:${item.name}:`}
+                        aria-label={`Insert ${item.name}`}
+                        onClick={() => {
+                          onChange(`${value}${item.glyph ?? ''}`);
+                          setEmojiOpen(false);
+                          textarea.current?.focus();
+                        }}
+                      >
+                        {item.glyph}
+                      </button>
+                    ))}
+                    {emoji.length === 0 && <p>This community has no custom emoji yet.</p>}
+                  </div>
+                </section>
               </div>
             )}
           </div>

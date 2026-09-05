@@ -1074,7 +1074,7 @@ export interface ServerAgent {
   serverId: ID;
   /** always `sib` — platform-owned; not owner-editable */
   handle: string;
-  /** reserved; Sib's picture is platform-owned (unset until Saibi ships one) */
+  /** Sib's platform-owned profile picture */
   avatarUrl?: string;
   /** off until somebody turns it on; an empty knowledge base has nothing to say */
   enabled: boolean;

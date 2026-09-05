@@ -20,6 +20,7 @@ import { mapAnswer, type AnswerRow } from './support';
 /** Saibi's fixed in-server agent. Owners configure behaviour, not identity. */
 export const SIB_NAME = 'Sib';
 export const SIB_HANDLE = 'sib';
+export const SIB_AVATAR_URL = '/sib/avatar.webp';
 
 export interface ServerAgentRow {
   server_id: string;
@@ -42,7 +43,7 @@ export function mapServerAgent(row: ServerAgentRow): ServerAgent {
     // ignored so a customised row cannot surface as a different face.
     name: SIB_NAME,
     handle: SIB_HANDLE,
-    avatarUrl: undefined,
+    avatarUrl: SIB_AVATAR_URL,
     systemPrompt: row.system_prompt ?? DEFAULT_SYSTEM_PROMPT,
     answerMode: row.answer_mode === 'automatic' ? 'automatic' : 'on-request',
     confidenceFloor: (['low', 'medium', 'high'].includes(row.confidence_floor)
@@ -109,6 +110,7 @@ export function defaultServerAgent(serverId: ID): ServerAgent {
     enabled: false,
     name: SIB_NAME,
     handle: SIB_HANDLE,
+    avatarUrl: SIB_AVATAR_URL,
     systemPrompt: DEFAULT_SYSTEM_PROMPT,
     answerMode: 'on-request',
     confidenceFloor: 'medium',

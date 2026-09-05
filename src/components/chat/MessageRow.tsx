@@ -15,6 +15,7 @@ import { isLiveCommunity, setMessageRep } from '../../adapters/community';
 import { editMessage } from '../../adapters/community';
 import { useMemberStanding, usePermissions } from '../../hooks/usePermissions';
 import { renderRichText } from '../../lib/richText';
+import { sibStickerFromMessage } from '../../data/sib';
 import { formatTime } from '../../lib/time';
 import { useStore } from '../../state/store';
 import type { Member, Message } from '../../types/domain';
@@ -77,6 +78,7 @@ export function MessageRow({
     : undefined;
   const repository = message.repositoryId ? repositoryById(message.repositoryId) : undefined;
   const event = message.eventId ? events.find((e) => e.id === message.eventId) : undefined;
+  const sibSticker = sibStickerFromMessage(message.body);
 
   const toggleRep = () => {
     if (message.agent || repBusy) return;
@@ -268,6 +270,10 @@ export function MessageRow({
             <p className="msg__edithint">
               <kbd>Enter</kbd> to save · <kbd>Esc</kbd> to cancel
             </p>
+          </div>
+        ) : sibSticker ? (
+          <div className="msg__sticker">
+            <img src={sibSticker.src} alt={sibSticker.name} width="176" height="176" />
           </div>
         ) : (
           <div className="msg__body">{renderRichText(message.body, state.currentMemberId)}</div>

@@ -707,6 +707,7 @@ export function LandingPage() {
           id="community"
           aria-labelledby="community-title"
         >
+          <Companion pose="sneak" className="community-section__sib" />
           <div className="community-section__heading" data-reveal>
             <h2 id="community-title">
               Don’t just build an audience.
@@ -768,15 +769,7 @@ export function LandingPage() {
         <section className="agent-section wrap" aria-labelledby="agent-title" data-reveal>
           <div className="agent-section__scene" aria-hidden="true">
             <div className="agent-section__orbit" />
-            <Companion />
-            <img
-              className="agent-section__key"
-              src="/landing/key-terminal.webp"
-              alt=""
-              width="768"
-              height="702"
-              loading="lazy"
-            />
+            <Companion pose="sit" />
           </div>
           <div className="agent-section__copy">
             <p className="m-eyebrow">A little help goes a long way</p>
