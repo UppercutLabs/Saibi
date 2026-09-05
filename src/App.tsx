@@ -5,6 +5,7 @@ import { AuthGate } from './components/auth/AuthGate';
 import { LandingPage } from './components/marketing/LandingPage';
 
 // Public visitors do not download the community shell, fixtures or editor code.
+const CommunityConcept = lazy(() => import('./components/concept/CommunityConcept'));
 const AuthenticatedApp = lazy(() => import('./AuthenticatedApp'));
 
 export function App() {
@@ -12,25 +13,34 @@ export function App() {
   const { session, loading } = useAuth();
   const path = location.split('?')[0];
   const publicPage = path === '/';
+  const conceptPage = path === '/concept';
 
   useEffect(() => {
-    if (!session || publicPage || path === '/app') return;
+    if (!session || publicPage || conceptPage || path === '/app') return;
     const intent = entryIntentFromUrl(location);
     if (intent) saveEntryIntent(intent);
     navigate('/app', true);
-  }, [session, path, location, publicPage]);
+  }, [session, path, location, publicPage, conceptPage]);
 
   useEffect(() => {
-    document.title = publicPage
-      ? 'Saibi | Build your product. Bring your people.'
-      : session
-        ? 'Saibi'
-        : 'Welcome to Saibi';
+    document.title = conceptPage
+      ? 'Orbit community · Saibi concept'
+      : publicPage
+        ? 'Saibi | Build your product. Bring your people.'
+        : session
+          ? 'Saibi'
+          : 'Welcome to Saibi';
     // The workspace controls its own scrolling. Public pages use the document.
-    document.body.classList.toggle('public-page', publicPage || !session);
+    document.body.classList.toggle('public-page', publicPage || conceptPage || !session);
     return () => document.body.classList.remove('public-page');
-  }, [publicPage, session]);
+  }, [publicPage, conceptPage, session]);
 
+  if (conceptPage)
+    return (
+      <Suspense fallback={<div style={{ padding: 40 }}>Opening the community concept…</div>}>
+        <CommunityConcept />
+      </Suspense>
+    );
   if (publicPage) return <LandingPage />;
   if (loading) return <AuthGate statusMessage="Getting things ready…" />;
   if (!session) return <AuthGate />;
