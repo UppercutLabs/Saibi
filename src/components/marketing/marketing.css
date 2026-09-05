@@ -1390,11 +1390,11 @@ body.public-page {
 }
 @media (max-width: 767px) {
   .wrap {
-    width: calc(100% - 40px);
+    width: calc(100% - 32px);
   }
   .marketing__header {
-    height: 82px;
-    gap: 16px;
+    height: 72px;
+    gap: 12px;
   }
   .saibi-brand img {
     width: 110px;
@@ -1459,8 +1459,9 @@ body.public-page {
   }
   .hero-scene {
     width: 100%;
-    margin: 68px 0 45px;
-    aspect-ratio: 1.35;
+    margin: 36px 0 28px;
+    aspect-ratio: 1.2;
+    overflow: hidden;
   }
   .hero-scene__window-plane {
     width: 95%;
@@ -1563,13 +1564,15 @@ body.public-page {
     margin-bottom: 18px;
   }
   .product-tour__copy h2 {
-    font-size: 33px;
-    min-height: 4.2em;
+    font-size: clamp(28px, 8vw, 34px);
+    min-height: 0;
+    letter-spacing: -0.04em;
   }
   .product-tour__copy > p:not(.m-eyebrow) {
-    font-size: 13px;
-    margin-top: 17px;
-    min-height: 6.4em;
+    font-size: 14px;
+    margin-top: 14px;
+    min-height: 0;
+    line-height: 1.55;
   }
   .product-tour__pagination {
     margin-top: 19px;
@@ -1585,28 +1588,28 @@ body.public-page {
     padding: 10px 4px;
   }
   .product-tour__screen {
-    aspect-ratio: 1.2;
-    overflow-x: auto;
+    aspect-ratio: 1.15;
+    overflow: hidden;
   }
   .product-tour__screen img {
-    width: 470px;
+    width: 100%;
     max-width: none;
     height: 100%;
     object-fit: cover;
-    object-position: left center;
+    object-position: left top;
   }
   .product-tour__caption {
     font-size: 6px;
     gap: 7px;
   }
   .feature-walkthrough {
-    gap: 72px;
-    padding-block: 48px 72px;
+    gap: 56px;
+    padding-block: 36px 56px;
   }
   .feature-chapter,
   .feature-chapter--flip {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 14px;
   }
   .feature-chapter--flip .feature-chapter__copy,
   .feature-chapter--flip .feature-chapter__frame {
@@ -1616,8 +1619,9 @@ body.public-page {
     font-size: 8px;
   }
   .feature-chapter__copy h2 {
-    max-width: none;
-    font-size: 32px;
+    max-width: 12ch;
+    font-size: clamp(28px, 8.2vw, 34px);
+    letter-spacing: -0.045em;
   }
   .feature-chapter__copy > p:last-child,
   .feature-chapter__copy h2 + p {
@@ -1635,23 +1639,28 @@ body.public-page {
     border-left: 1px solid #aebdff55;
   }
   .feature-chapter__frame {
-    border-radius: 22px;
-    aspect-ratio: 1.28;
-    overflow-x: auto;
+    width: 100%;
+    border-radius: 20px;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
   }
   .feature-chapter__frame img {
-    width: 520px;
+    width: 100%;
     max-width: none;
     height: 100%;
+    object-fit: cover;
+    object-position: left top;
   }
   .capability-section {
     padding-block: 25px 65px;
   }
   .capability-section__heading h2 {
-    font-size: 37px;
+    font-size: clamp(30px, 8vw, 36px);
+    letter-spacing: -0.04em;
   }
   .capability-section__heading p {
-    font-size: 13px;
+    font-size: 14px;
+    line-height: 1.55;
   }
   .capability-groups {
     grid-template-columns: 1fr;
@@ -1666,11 +1675,13 @@ body.public-page {
     margin-bottom: 30px;
   }
   .community-section__heading h2 {
-    font-size: 36px;
+    font-size: clamp(30px, 8vw, 36px);
+    letter-spacing: -0.04em;
   }
   .community-section__heading p {
-    font-size: 13px;
-    margin-top: 22px;
+    font-size: 14px;
+    margin-top: 16px;
+    line-height: 1.55;
   }
   .community-grid {
     grid-template-columns: 1fr;
@@ -1711,7 +1722,8 @@ body.public-page {
     margin-inline: auto;
   }
   .agent-section__copy h2 {
-    font-size: 39px;
+    font-size: clamp(30px, 8vw, 36px);
+    letter-spacing: -0.04em;
   }
   .agent-section__copy > p:last-of-type {
     font-size: 14px;
@@ -1722,7 +1734,8 @@ body.public-page {
     padding-block: 55px 65px;
   }
   .faq h2 {
-    font-size: 40px;
+    font-size: clamp(30px, 8vw, 36px);
+    letter-spacing: -0.04em;
   }
   .faq__items summary {
     font-size: 13px;
@@ -1732,7 +1745,8 @@ body.public-page {
     padding-block: 65px;
   }
   .closing h2 {
-    font-size: 40px;
+    font-size: clamp(30px, 8vw, 36px);
+    letter-spacing: -0.04em;
   }
   .closing .m-eyebrow {
     font-size: 8px;
