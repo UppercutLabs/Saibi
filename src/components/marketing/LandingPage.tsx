@@ -542,35 +542,6 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="closing" aria-labelledby="closing-title">
-          <div className="closing__orb" aria-hidden="true" />
-          <div className="wrap closing__inner" data-reveal>
-            <p className="m-eyebrow">There’s something here to build on</p>
-            <h2 id="closing-title">
-              Great things start
-              <br />
-              with <span>your people.</span>
-            </h2>
-            <div className="closing__actions">
-              <a className="m-button m-button--white" href={start}>
-                Start your community
-                <ArrowRightIcon size={20} />
-              </a>
-              <a className="m-text-link" href={join}>
-                Have an invite?
-                <ArrowUpRightIcon size={19} />
-              </a>
-            </div>
-          </div>
-          <img
-            className="closing__key"
-            src="/landing/code-key.webp"
-            alt=""
-            width="1254"
-            height="1254"
-            loading="lazy"
-          />
-        </section>
       </main>
       <div className="marketing__footer-band">
         <img
@@ -582,7 +553,37 @@ export function LandingPage() {
           loading="lazy"
           decoding="async"
         />
-        <footer className="marketing__footer wrap">
+        <div className="marketing__footer-overlay">
+          <section className="closing" aria-labelledby="closing-title">
+            <div className="closing__orb" aria-hidden="true" />
+            <div className="wrap closing__inner" data-reveal>
+              <p className="m-eyebrow">There’s something here to build on</p>
+              <h2 id="closing-title">
+                Great things start
+                <br />
+                with <span>your people.</span>
+              </h2>
+              <div className="closing__actions">
+                <a className="m-button m-button--white" href={start}>
+                  Start your community
+                  <ArrowRightIcon size={20} />
+                </a>
+                <a className="m-text-link" href={join}>
+                  Have an invite?
+                  <ArrowUpRightIcon size={19} />
+                </a>
+              </div>
+            </div>
+            <img
+              className="closing__key"
+              src="/landing/code-key.webp"
+              alt=""
+              width="1254"
+              height="1254"
+              loading="lazy"
+            />
+          </section>
+          <footer className="marketing__footer wrap">
           <Brand />
           <p>A home for people who build.</p>
           <a href="#product">Explore Saibi</a>
@@ -591,7 +592,8 @@ export function LandingPage() {
             <ArrowUpRightIcon size={15} />
           </a>
           <span>© {new Date().getFullYear()} Saibi</span>
-        </footer>
+          </footer>
+        </div>
       </div>
     </div>
   );
