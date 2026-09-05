@@ -1075,7 +1075,7 @@ body.public-page {
 .closing {
   position: relative;
   isolation: isolate;
-  background: radial-gradient(ellipse at 50% 100%, #293edf, #152579 54%, #101937 95%);
+  background: transparent;
   padding-block: 90px;
   overflow: hidden;
 }
@@ -1118,11 +1118,7 @@ body.public-page {
   flex-shrink: 0;
 }
 .closing__orb {
-  position: absolute;
-  inset: -20% 8% -50%;
-  border: 1px solid #9babff38;
-  border-radius: 50%;
-  transform: rotate(-18deg);
+  display: none;
 }
 .closing__key {
   height: auto;
@@ -1152,7 +1148,7 @@ body.public-page {
   max-width: none;
   pointer-events: none;
   user-select: none;
-  opacity: 0.72;
+  opacity: 0.42;
   mix-blend-mode: screen;
 }
 .marketing__footer {
@@ -1167,9 +1163,13 @@ body.public-page {
 .marketing__footer .saibi-brand img {
   width: 96px;
 }
+.marketing__footer p,
+.marketing__footer a:not(.saibi-brand),
+.marketing__footer > span {
+  color: #fff;
+}
 .marketing__footer p {
   flex: 1;
-  color: #a6b4d7;
 }
 .marketing__footer a:not(.saibi-brand) {
   display: flex;
@@ -1177,7 +1177,6 @@ body.public-page {
   gap: 9px;
 }
 .marketing__footer > span {
-  color: #9aa9ce;
   margin-left: 15px;
   font-size: 10px;
 }
@@ -1787,7 +1786,7 @@ body.public-page {
     opacity: 0.35;
   }
   .marketing__footer-clouds {
-    opacity: 0.6;
+    opacity: 0.36;
     min-height: 140px;
     object-fit: cover;
     object-position: bottom center;
