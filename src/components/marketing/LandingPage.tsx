@@ -503,6 +503,14 @@ export function LandingPage() {
         </section>
 
         <section className="capability-section wrap" aria-labelledby="capability-title" data-reveal>
+          <img
+            className="capability-section__key"
+            src="/landing/key-branch.webp"
+            alt=""
+            width="768"
+            height="768"
+            loading="lazy"
+          />
           <div className="capability-section__heading">
             <h2 id="capability-title">One place for the whole relationship.</h2>
             <p>
@@ -596,10 +604,10 @@ export function LandingPage() {
             <Companion />
             <img
               className="agent-section__key"
-              src="/landing/code-key.webp"
+              src="/landing/key-terminal.webp"
               alt=""
-              width="1254"
-              height="1254"
+              width="768"
+              height="702"
               loading="lazy"
             />
           </div>
@@ -632,6 +640,14 @@ export function LandingPage() {
         </section>
 
         <section className="pricing wrap" id="pricing" aria-labelledby="pricing-title" data-reveal>
+          <img
+            className="pricing__key"
+            src="/landing/key-api.webp"
+            alt=""
+            width="768"
+            height="720"
+            loading="lazy"
+          />
           <div className="pricing__intro">
             <p className="m-eyebrow">Pricing</p>
             <h2 id="pricing-title">

@@ -792,25 +792,21 @@ body.public-page {
 }
 .hero-scene__far {
   position: absolute;
-  width: 66px;
-  height: 66px;
-  top: -6%;
-  right: 8%;
+  width: 104px;
+  top: -9%;
+  right: 5%;
   z-index: 0;
-  filter: blur(1.5px);
-  opacity: 0.8;
+  filter: blur(0.5px) drop-shadow(0 12px 16px #03072155);
+  opacity: 0.92;
+  pointer-events: none;
+  user-select: none;
   animation: far-float 10s ease-in-out infinite;
 }
-.scene-cube {
+.hero-scene__far img {
+  display: block;
   width: 100%;
-  height: 100%;
-  background: linear-gradient(140deg, #6574ff, #1d29ff 50%, #0c126e);
-  border: 1px solid #bcc6ff55;
-  border-radius: 17%;
-  box-shadow:
-    inset -12px -10px 15px #080a5777,
-    inset 3px 3px 3px #ffffff24;
-  transform: rotate(24deg) skew(-7deg, -7deg);
+  height: auto;
+  transform: rotate(14deg);
 }
 .product-section {
   padding-block: 115px 70px;
@@ -1037,7 +1033,21 @@ body.public-page {
   transform: scale(1.012);
 }
 .capability-section {
+  position: relative;
   padding-block: 45px 105px;
+}
+.capability-section__key {
+  position: absolute;
+  top: 20px;
+  right: 2%;
+  width: 150px;
+  height: auto;
+  opacity: 0.88;
+  pointer-events: none;
+  user-select: none;
+  transform: rotate(12deg);
+  filter: drop-shadow(0 18px 24px #02061555);
+  animation: key-float 8s ease-in-out -2s infinite;
 }
 .capability-section__heading {
   max-width: 760px;
@@ -1266,6 +1276,9 @@ body.public-page {
   bottom: -3%;
   left: 0;
   transform: rotate(-15deg);
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 16px 20px #03072155);
   animation: key-float 6.5s ease-in-out infinite;
 }
 .agent-section__copy .m-eyebrow {
@@ -1821,10 +1834,10 @@ body.public-page {
     top: -13%;
   }
   .hero-scene__far {
-    width: 34px;
-    height: 34px;
-    top: -7%;
-    right: 5%;
+    width: 59px;
+    height: auto;
+    top: -9%;
+    right: 2%;
   }
   .hero-scene__floor {
     bottom: -27%;
@@ -1946,6 +1959,12 @@ body.public-page {
   }
   .capability-section {
     padding-block: 25px 65px;
+  }
+  .capability-section__key {
+    top: -5px;
+    right: -8px;
+    width: 70px;
+    opacity: 0.46;
   }
   .capability-section__heading h2 {
     font-size: clamp(30px, 8vw, 36px);
@@ -2165,7 +2184,20 @@ body.public-page {
 }
 
 .pricing {
+  position: relative;
   padding-block: 88px 40px;
+}
+.pricing__key {
+  position: absolute;
+  top: 55px;
+  right: 5%;
+  width: 155px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transform: rotate(10deg);
+  filter: drop-shadow(0 18px 24px #03072155);
+  animation: key-float 7.5s ease-in-out -3s infinite;
 }
 .pricing__intro {
   max-width: 620px;
@@ -2305,5 +2337,11 @@ body.public-page {
 @media (max-width: 767px) {
   .pricing {
     padding-block: 56px 24px;
+  }
+  .pricing__key {
+    top: 30px;
+    right: -14px;
+    width: 88px;
+    opacity: 0.55;
   }
 }

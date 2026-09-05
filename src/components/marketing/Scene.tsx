@@ -50,7 +50,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
       <div className="hero-scene__orbit hero-scene__orbit--one" aria-hidden="true" />
       <div className="hero-scene__orbit hero-scene__orbit--two" aria-hidden="true" />
       <div className="hero-scene__far" aria-hidden="true">
-        <div className="scene-cube" />
+        <img src="/landing/key-braces.webp" alt="" width="768" height="512" />
       </div>
       <div className="hero-scene__window-plane">
         <div className="hero-scene__window">
