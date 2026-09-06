@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowCounterClockwiseIcon, ChatTeardropTextIcon, GitDiffIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
 
 import { createCodeComment } from '../../adapters/code-review';
@@ -22,6 +22,7 @@ interface CodeReviewPanelProps {
   onModeChange: (mode: ReviewMode | null) => void;
   onCreated: (comment: CodeComment) => void;
   onSelectRange: (range: [number, number]) => void;
+  onClearSelection: () => void;
 }
 
 const lineLabel = (start: number, end: number) => start === end ? `L${start}` : `L${start}–L${end}`;
@@ -38,11 +39,18 @@ export function CodeReviewPanel({
   onModeChange,
   onCreated,
   onSelectRange,
+  onClearSelection,
 }: CodeReviewPanelProps) {
   const [body, setBody] = useState('');
   const [replacement, setReplacement] = useState(selectedCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const composer = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mode) return;
+    requestAnimationFrame(() => composer.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }, [mode]);
 
   const chooseMode = (next: ReviewMode) => {
     setBody('');
@@ -77,7 +85,7 @@ export function CodeReviewPanel({
   return (
     <div className="code-review">
       {selection && (
-        <div className="code-review__selection">
+        <div className="code-review__selection" data-composing={mode !== null || undefined}>
           <span><strong>{lineLabel(selection[0], selection[1])}</strong> selected</span>
           <div>
             <button type="button" data-active={mode === 'comment' || undefined} onClick={() => chooseMode('comment')}>
@@ -86,12 +94,13 @@ export function CodeReviewPanel({
             <button type="button" data-active={mode === 'diff' || undefined} onClick={() => chooseMode('diff')}>
               <GitDiffIcon size={14} /> Propose change
             </button>
+            <IconButton label="Clear line selection" onClick={onClearSelection}><XIcon size={13} /></IconButton>
           </div>
         </div>
       )}
 
       {selection && mode && (
-        <div className="code-review__composer">
+        <div className="code-review__composer" ref={composer}>
           <header>
             <span>{mode === 'diff' ? 'Proposed replacement' : `Comment on ${lineLabel(selection[0], selection[1])}`}</span>
             <IconButton label="Cancel review" onClick={() => onModeChange(null)}><XIcon size={14} /></IconButton>

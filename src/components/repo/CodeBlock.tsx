@@ -302,6 +302,10 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
             setSelection(range);
             setExpanded(true);
           }}
+          onClearSelection={() => {
+            setSelection(null);
+            setReviewMode(null);
+          }}
         />
       )}
     </figure>
