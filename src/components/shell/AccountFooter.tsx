@@ -58,7 +58,7 @@ export function AccountFooter() {
             },
             {
               id: 'boundaries',
-              label: 'What is mocked in this prototype',
+              label: 'Product status',
               onSelect: () => dispatch({ type: 'set-overlay', overlay: { kind: 'boundaries' } }),
             },
           ],

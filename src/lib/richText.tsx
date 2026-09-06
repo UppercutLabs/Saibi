@@ -7,7 +7,7 @@ import { members } from '../data/members';
  * issue references. Everything is produced as React nodes rather than HTML, so
  * message text can never introduce markup.
  */
-const PATTERN = /(\*\*[^*]+\*\*|`[^`]+`|@[a-z0-9_-]+|#\d{2,5})/gi;
+const PATTERN = /(https?:\/\/[^\s<]+|\*\*[^*]+\*\*|`[^`]+`|@[a-z0-9_-]+|#\d{2,5})/gi;
 
 /**
  * Handles the renderer should paint as a mention even though no member holds
@@ -32,7 +32,9 @@ export function renderRichText(body: string, currentMemberId?: string): ReactNod
       const token = match[0];
       const key = `${lineIndex}-${match.index}`;
 
-      if (token.startsWith('**')) {
+      if (token.startsWith('http://') || token.startsWith('https://')) {
+        nodes.push(<a key={key} href={token} target="_blank" rel="noreferrer noopener" className="msg__link">{token}</a>);
+      } else if (token.startsWith('**')) {
         nodes.push(<strong key={key}>{token.slice(2, -2)}</strong>);
       } else if (token.startsWith('`')) {
         nodes.push(

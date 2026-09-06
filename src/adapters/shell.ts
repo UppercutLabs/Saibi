@@ -299,11 +299,13 @@ export async function banMember(
   bannedBy: ID,
   reason?: string,
 ): Promise<void> {
-  const { error: banError } = await supabase
-    .from('server_bans')
-    .insert({ server_id: serverId, user_id: memberId, banned_by: bannedBy, reason: reason ?? null });
-  if (banError) throw banError;
-  await kickMember(serverId, memberId);
+  void bannedBy;
+  const { error } = await supabase.rpc('ban_member', {
+    p_server: serverId,
+    p_member: memberId,
+    p_reason: reason ?? null,
+  });
+  if (error) throw error;
 }
 
 /** Awards reputation directly, outside the support loop. Needs reputation.award. */
@@ -314,19 +316,12 @@ export async function awardReputation(input: {
   detail: string;
   currentReputation: number;
 }): Promise<void> {
-  const { error } = await supabase
-    .from('memberships')
-    .update({ reputation: Math.max(input.currentReputation + input.amount, 0) })
-    .eq('server_id', input.serverId)
-    .eq('user_id', input.memberId);
-  if (error) throw error;
-
-  const { error: ledgerError } = await supabase.from('reputation_ledger').insert({
-    server_id: input.serverId,
-    user_id: input.memberId,
-    delta: input.amount,
-    reason: 'manual-award',
-    detail: input.detail,
+  void input.currentReputation;
+  const { error } = await supabase.rpc('award_reputation', {
+    p_server: input.serverId,
+    p_member: input.memberId,
+    p_amount: input.amount,
+    p_detail: input.detail,
   });
-  if (ledgerError) throw ledgerError;
+  if (error) throw error;
 }

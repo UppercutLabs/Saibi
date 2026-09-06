@@ -56,14 +56,17 @@ export function persistAction(action: Action, ctx: PersistContext): void {
 
       // Whether this is an add or a remove is decided from the pre-reducer
       // state, so the write always matches what the click meant.
-      const existing = message.reactions.find((r) => r.emoji === action.emoji);
+      const existing = message.reactions.find(
+        (r) => r.emoji === action.emoji && r.customEmojiId === action.customEmojiId,
+      );
       const on = !existing?.memberIds.includes(ctx.before.currentMemberId);
+      const storedEmoji = action.customEmojiId ? `saibi:${action.customEmojiId}` : action.emoji;
 
       void toggleReaction({
         messageId: action.messageId,
         serverId: serverId ?? null,
         memberId: ctx.before.currentMemberId,
-        emoji: action.emoji,
+        emoji: storedEmoji,
         on,
       }).catch(fail('Reaction did not save'));
       return;

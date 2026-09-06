@@ -15,4 +15,4 @@ alter table public.server_agents
   alter column name set default 'Sib';
 
 alter table public.server_agents
-  alter column handle set default 'sib';
+  alter column handle set default 'sib';;

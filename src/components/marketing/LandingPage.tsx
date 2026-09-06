@@ -96,6 +96,7 @@ const plans = [
       'Community support agent (always on)',
       'Spaces Library — install custom spaces',
       'Theme authoring studio',
+      'Founder affiliation mark on your profile',
       'GitHub write actions (when shipping)',
       'Priority docs & publisher review',
     ],

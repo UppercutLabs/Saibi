@@ -1,4 +1,4 @@
-import { PencilSimpleIcon, SignOutIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { ListIcon, PencilSimpleIcon, SignOutIcon, UsersThreeIcon } from '@phosphor-icons/react';
 
 import { leaveConversation, unreadCount } from '../../adapters/direct';
 import { memberById } from '../../data/members';
@@ -201,6 +201,9 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
 
   return (
     <header className="spacehead">
+      <IconButton label="Open navigation" className="spacehead__mobile-menu" onClick={() => dispatch({ type: 'toggle-mobile-navigation' })}>
+        <ListIcon size={19} />
+      </IconButton>
       <span className="spacehead__icon" aria-hidden="true">
         <UsersThreeIcon size={18} />
       </span>

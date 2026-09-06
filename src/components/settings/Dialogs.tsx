@@ -17,15 +17,14 @@ import { Chip, Modal } from '../ui/primitives';
 import './settings.css';
 
 /**
- * Every boundary that would become a network call in a real client. The list is
- * the same array the adapters export, so the interface cannot claim something
- * is mocked when it is not, or miss one that is.
+ * A live product-status view kept close to the actual adapters so claims about
+ * what persists cannot drift from the implementation.
  */
 export function BoundariesModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
-      title="What is mocked in this prototype"
-      description="This is a frontend build. Everything below is local state or a fixture behind a typed adapter, ready for a real service to replace it."
+      title="Product status"
+      description="What works end to end today, plus the remaining service gaps."
       onClose={onClose}
       width={760}
     >

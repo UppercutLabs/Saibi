@@ -1,10 +1,9 @@
 /**
- * Mocked service boundaries.
+ * Product service boundaries.
  *
  * Everything the finished product would fetch, stream or write over a network
- * passes through one of the adapters below. Each is an interface plus an
- * in-memory implementation. Swapping in a real service means replacing the
- * implementation and leaving every call site alone.
+ * passes through one of the adapters below. The status list documents which
+ * paths are live and which still need a backing service.
  *
  * `MOCK_BOUNDARIES` is the machine-readable version of that list. The interface
  * reads it in the prototype-boundaries dialog, and the README is generated from
@@ -34,7 +33,7 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'community',
     label: 'Servers, spaces, roles and membership',
     today:
-      'Live. Creating a server, joining by invite code, leaving, space and category CRUD, roles with granular permissions, and per-space permission overrides all persist.',
+      'Live. Creating a server, joining by invite code, leaving, space and category CRUD, roles with granular permissions, per-space permission overrides, Community Home and founder updates all persist.',
     replacement: 'Live.',
   },
   {
@@ -85,7 +84,7 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'commerce',
     label: 'Cosmetic purchase and inventory',
     today:
-      'Half live. Creating a server cosmetic, acquiring one and equipping it all persist, and entitlements are global to the member. No money moves.',
+      'Half live. Creating a server cosmetic, acquiring one and equipping it all persist, and entitlements are global to the member. Paid community entitlements also gate verified founder affiliation marks. No money moves.',
     replacement: 'A payment provider plus an entitlement service.',
   },
   {

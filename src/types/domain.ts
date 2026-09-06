@@ -59,6 +59,16 @@ export interface Member {
   showcaseStampIds: ID[];
   /** servers this member has chosen to show publicly */
   visibleServerIds: ID[];
+  /** Optional paid founder mark, verified against a community the member owns. */
+  affiliation?: CommunityAffiliation;
+}
+
+export interface CommunityAffiliation {
+  serverId: ID;
+  name: string;
+  tag: string;
+  iconColor: string;
+  iconUrl?: string;
 }
 
 export interface Achievement {
@@ -440,6 +450,8 @@ export interface SpaceCategory {
 /* ------------------------------------------------------------------ spaces */
 
 export type SpaceType =
+  | 'home'
+  | 'updates'
   | 'chat'
   | 'forum'
   | 'knowledge'
@@ -447,8 +459,28 @@ export type SpaceType =
   | 'project'
   | 'event'
   | 'chapter'
+  | 'admin'
   | 'audio'
   | 'video';
+
+export type CommunityUpdateStatus = 'draft' | 'published' | 'archived';
+export type CommunityUpdateAudience = 'everyone' | 'members' | 'team';
+
+/** A durable founder note: the canonical product story, separate from chat. */
+export interface CommunityUpdate {
+  id: ID;
+  serverId: ID;
+  authorId?: ID;
+  title: string;
+  body: string;
+  status: CommunityUpdateStatus;
+  audience: CommunityUpdateAudience;
+  githubUrl?: string;
+  eventId?: ID;
+  publishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 /**
  * Permissions inherit from the server by default. A space may override a

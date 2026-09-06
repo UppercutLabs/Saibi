@@ -110,6 +110,8 @@ export interface MessageRow {
 }
 
 const SPACE_TYPES: SpaceType[] = [
+  'home',
+  'updates',
   'chat',
   'forum',
   'knowledge',
@@ -117,6 +119,7 @@ const SPACE_TYPES: SpaceType[] = [
   'project',
   'event',
   'chapter',
+  'admin',
   'audio',
   'video',
 ];

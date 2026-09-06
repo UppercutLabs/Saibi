@@ -30,6 +30,7 @@ import type { PermissionView } from '../../hooks/usePermissions';
 import type { Action } from '../../state/appState';
 import type { ID, Member, Message, Repository, Space } from '../../types/domain';
 import type { MenuSpec } from './types';
+import { isPlatformAdminSpace } from '../../lib/platform';
 
 const copy = (text: string, dispatch: Dispatch<Action>, what: string) => {
   void navigator.clipboard?.writeText(text);
@@ -376,8 +377,8 @@ export function spaceMenu(
         id: 'edit',
         label: 'Edit space',
         icon: <PencilSimpleIcon />,
-        disabled: !permissions.can('manage.spaces'),
-        disabledReason: 'Editing a space needs the Manage spaces permission.',
+        disabled: isPlatformAdminSpace(space.id) || !permissions.can('manage.spaces'),
+        disabledReason: isPlatformAdminSpace(space.id) ? 'The Saibi control center is managed by the platform.' : 'Editing a space needs the Manage spaces permission.',
         onSelect: () =>
           dispatch({
             type: 'set-overlay',
@@ -388,8 +389,8 @@ export function spaceMenu(
         id: 'permissions',
         label: 'Manage permissions',
         icon: <GearSixIcon />,
-        disabled: !permissions.can('manage.spaces'),
-        disabledReason: 'Permissions need the Manage spaces permission.',
+        disabled: isPlatformAdminSpace(space.id) || !permissions.can('manage.spaces'),
+        disabledReason: isPlatformAdminSpace(space.id) ? 'The Saibi control center is owner-only.' : 'Permissions need the Manage spaces permission.',
         onSelect: () =>
           dispatch({ type: 'set-overlay', overlay: { kind: 'space-permissions', spaceId: space.id } }),
       },

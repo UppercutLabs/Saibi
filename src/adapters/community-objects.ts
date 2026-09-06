@@ -595,24 +595,17 @@ export async function createProject(input: {
   summary: string;
   leadId: ID;
 }): Promise<Project> {
-  const { data, error } = await supabase
-    .from('projects')
-    .insert({
-      server_id: input.serverId,
-      space_id: input.spaceId,
-      name: input.name,
-      summary: input.summary,
-    })
-    .select('*')
-    .single();
+  const { data: projectId, error: createError } = await supabase.rpc('create_project_with_lead', {
+    p_server: input.serverId,
+    p_space: input.spaceId,
+    p_name: input.name,
+    p_summary: input.summary,
+  });
+  if (createError) throw createError;
+  const { data, error } = await supabase.from('projects').select('*').eq('id', projectId).single();
   if (error) throw error;
 
   const project = data as ProjectRow;
-  const { error: memberError } = await supabase
-    .from('project_members')
-    .insert({ project_id: project.id, user_id: input.leadId, role: 'lead' });
-  if (memberError) throw memberError;
-
   return mapProject(project, [{ project_id: project.id, user_id: input.leadId, role: 'lead' }]);
 }
 

@@ -42,6 +42,11 @@ import { SpaceHeader } from './components/shell/SpaceHeader';
 import { SpaceSidebar } from './components/shell/SpaceSidebar';
 import { Toasts } from './components/shell/Toasts';
 import { Button, EmptyState } from './components/ui/primitives';
+import { PlatformAdminSpace } from './components/admin/PlatformAdminSpace';
+import { PinnedMessagesModal } from './components/chat/PinnedMessagesModal';
+import { CommunityHome } from './components/home/CommunityHome';
+import { UpdatesSpace } from './components/home/UpdatesSpace';
+import { isOrbitServer } from './data/orbit';
 import './components/shell/shell.css';
 
 export default function Workspace() {
@@ -69,7 +74,9 @@ export default function Workspace() {
 function WorkspaceEntry() {
   const intent = entryIntentFromUrl(window.location.href) ?? readEntryIntent();
   const { dispatch } = useStore();
-  const [onboarding, setOnboarding] = useState(() => servers.length === 0 || Boolean(intent));
+  const [onboarding, setOnboarding] = useState(
+    () => !servers.some((server) => !isOrbitServer(server.id)) || Boolean(intent),
+  );
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get('server');
     if (!requested || !servers.some((server) => server.id === requested)) return;
@@ -147,9 +154,12 @@ function Shell() {
   const homeless = !direct && servers.length === 0;
 
   return (
-    <div className="shell">
+    <div className="shell" data-mobile-nav={state.mobileNavigationOpen || undefined}>
       <ServerRail />
       {direct ? <DirectSidebar /> : homeless ? null : <SpaceSidebar />}
+      {!homeless && (
+        <button type="button" className="shell__navbackdrop" aria-label="Close navigation" onClick={() => dispatch({ type: 'close-mobile-navigation' })} />
+      )}
 
       <main className="shell__main" id="main">
         {homeless ? (
@@ -188,7 +198,7 @@ function Shell() {
               <div className="shell__content">
                 <SpaceBody spaceId={space.id} />
               </div>
-              {state.rightPanelOpen && <RightPanel space={space} onMention={onMention} />}
+              {state.rightPanelOpen && !['admin', 'home', 'updates'].includes(space.type) && <RightPanel space={space} onMention={onMention} />}
             </div>
           </>
         ) : (
@@ -209,6 +219,9 @@ function Shell() {
       {state.overlay?.kind === 'boundaries' && <BoundariesModal onClose={closeOverlay} />}
       {state.overlay?.kind === 'shortcuts' && <ShortcutsModal onClose={closeOverlay} />}
       {state.overlay?.kind === 'search' && <CommandSearch onClose={closeOverlay} />}
+      {state.overlay?.kind === 'pinned-messages' && (
+        <PinnedMessagesModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
+      )}
       {state.overlay?.kind === 'space-permissions' && (
         <SpacePermissionsModal spaceId={state.overlay.spaceId} onClose={closeOverlay} />
       )}
@@ -250,6 +263,10 @@ function SpaceBody({ spaceId }: { spaceId: string }) {
   if (!space) return null;
 
   switch (space.type) {
+    case 'home':
+      return <CommunityHome space={space} />;
+    case 'updates':
+      return <UpdatesSpace space={space} />;
     case 'chat':
       return <ChatSpace space={space} />;
     case 'forum':
@@ -264,6 +281,8 @@ function SpaceBody({ spaceId }: { spaceId: string }) {
       return <EventSpace space={space} />;
     case 'chapter':
       return <ChapterSpace space={space} />;
+    case 'admin':
+      return <PlatformAdminSpace space={space} />;
     case 'audio':
     case 'video':
       return <LiveSpace space={space} />;

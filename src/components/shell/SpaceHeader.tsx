@@ -7,6 +7,7 @@ import {
   PushPinIcon,
   SidebarSimpleIcon,
   UsersThreeIcon,
+  ListIcon,
 } from '@phosphor-icons/react';
 
 import { usePermissions } from '../../hooks/usePermissions';
@@ -28,6 +29,9 @@ export function SpaceHeader({ space }: { space: Space }) {
 
   return (
     <header className="spacehead" onContextMenu={handler(() => spaceMenu(space, dispatch, permissions))}>
+      <IconButton label="Open navigation" className="spacehead__mobile-menu" onClick={() => dispatch({ type: 'toggle-mobile-navigation' })}>
+        <ListIcon size={19} />
+      </IconButton>
       <span className="spacehead__icon" aria-hidden="true">
         <SpaceIcon type={space.type} size={18} />
       </span>
@@ -75,18 +79,18 @@ export function SpaceHeader({ space }: { space: Space }) {
           <kbd>⌘K</kbd>
         </button>
 
-        <IconButton label="Pinned messages" onClick={() => {}}>
+        {space.type === 'chat' && <IconButton label="Pinned messages" onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'pinned-messages', spaceId: space.id } })}>
           <PushPinIcon size={17} />
-        </IconButton>
-        <IconButton label="Notification settings for this space" onClick={() => {}}>
+        </IconButton>}
+        <IconButton label="Notification settings are coming with the notification inbox" disabled>
           <BellIcon size={17} />
         </IconButton>
-        <IconButton
+        {!['admin', 'home', 'updates'].includes(space.type) && <IconButton
           label="Keyboard shortcuts"
           onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'shortcuts' } })}
         >
           <KeyboardIcon size={17} />
-        </IconButton>
+        </IconButton>}
         <IconButton
           label={state.rightPanelOpen ? 'Close the details panel' : 'Open the details panel'}
           active={state.rightPanelOpen}

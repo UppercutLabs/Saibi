@@ -11,6 +11,7 @@ import { startDirectConversation } from '../direct/openConversation';
 import { useContextMenu } from '../menu/ContextMenu';
 import { memberMenu } from '../menu/menus';
 import { MemberPopover } from '../profile/MemberPopover';
+import { CommunityAffiliation } from '../profile/CommunityAffiliation';
 import { Avatar } from '../ui/Avatar';
 import { RoleName, SectionLabel, roleStyleVars } from '../ui/primitives';
 
@@ -136,6 +137,7 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                         colorSecondary={highest?.colorSecondary}
                         style={highest?.style ?? 'flat'}
                       />
+                      <CommunityAffiliation affiliation={member.affiliation} size={15} />
                       {member.statusText && (
                         <span className="memberrow__status">{member.statusText}</span>
                       )}

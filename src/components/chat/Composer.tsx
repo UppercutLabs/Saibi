@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon } from '@phosphor-icons/react';
 
-import { MAX_ATTACHMENT_BYTES, attachmentPath, uploadPublicFile } from '../../adapters/assets';
+import { MAX_ATTACHMENT_BYTES, attachmentPath, isSafeAttachment, uploadPublicFile } from '../../adapters/assets';
 import { serverEmoji } from '../../data/cosmetics';
 import { sibStickerMessage, sibStickers, type SibSticker } from '../../data/sib';
 import { useStore } from '../../state/store';
@@ -23,6 +23,7 @@ interface ComposerProps {
   readOnlyReason: string;
   /** who "@" can reach here: the people in this space, plus its agent */
   mentionCandidates?: MentionCandidate[];
+  allowAttachments?: boolean;
 }
 
 export function Composer({
@@ -33,6 +34,7 @@ export function Composer({
   readOnly,
   readOnlyReason,
   mentionCandidates = [],
+  allowAttachments = true,
 }: ComposerProps) {
   const { state, dispatch } = useStore();
   const [sending, setSending] = useState(false);
@@ -108,9 +110,12 @@ export function Composer({
     if (!body || sending) return;
     setSending(true);
     setMention(null);
-    await onSend(body);
-    setSending(false);
-    textarea.current?.focus();
+    try {
+      await onSend(body);
+    } finally {
+      setSending(false);
+      textarea.current?.focus();
+    }
   };
 
   const sendSticker = async (sticker: SibSticker) => {
@@ -131,6 +136,10 @@ export function Composer({
    * object the renderer would have to know about.
    */
   const attach = async (file: File) => {
+    if (!isSafeAttachment(file)) {
+      dispatch({ type: 'push-toast', toast: { title: 'That file type cannot be shared', detail: 'HTML, SVG and JavaScript files cannot be hosted as public attachments.', tone: 'warning' } });
+      return;
+    }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       dispatch({
         type: 'push-toast',
@@ -176,23 +185,23 @@ export function Composer({
         />
       )}
       <div className="composer__box">
-        <IconButton
-          label="Attach a file"
-          disabled={uploading}
-          onClick={() => fileInput.current?.click()}
-        >
-          <PlusCircleIcon size={20} />
-        </IconButton>
-        <input
-          ref={fileInput}
-          type="file"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file) void attach(file);
-          }}
-        />
+        {allowAttachments && (
+          <>
+            <IconButton label="Attach a file" disabled={uploading} onClick={() => fileInput.current?.click()}>
+              <PlusCircleIcon size={20} />
+            </IconButton>
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void attach(file);
+              }}
+            />
+          </>
+        )}
 
         <textarea
           ref={textarea}

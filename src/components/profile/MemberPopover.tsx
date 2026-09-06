@@ -14,6 +14,7 @@ import { Avatar } from '../ui/Avatar';
 import { Button, Chip, ReputationBadge, RoleBadge } from '../ui/primitives';
 import { CosmeticBanner } from '../cosmetics/CosmeticBanner';
 import { PassportShowcase } from '../passport/PassportSection';
+import { CommunityAffiliation } from './CommunityAffiliation';
 import { useAnchoredCard } from './useAnchoredCard';
 import './profile.css';
 
@@ -80,7 +81,9 @@ export function MemberPopover({
       </div>
 
       <div className="profilecard__body">
-        <p className="profilecard__name">{member.displayName}</p>
+        <p className="profilecard__name">
+          {member.displayName}<CommunityAffiliation affiliation={member.affiliation} size={19} />
+        </p>
         <p className="profilecard__handle">
           @{member.handle}
           {member.pronouns && <span> · {member.pronouns}</span>}

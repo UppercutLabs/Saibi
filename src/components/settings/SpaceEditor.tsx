@@ -7,6 +7,7 @@ import { useStore } from '../../state/store';
 import type { ID, SpaceType } from '../../types/domain';
 import { Button, Modal } from '../ui/primitives';
 import { SpaceIcon } from '../shell/spaceIcon';
+import { isPlatformAdminSpace } from '../../lib/platform';
 
 const SPACE_TYPES: { type: SpaceType; label: string; blurb: string }[] = [
   { type: 'chat', label: 'Chat', blurb: 'A continuous conversation.' },
@@ -40,6 +41,8 @@ export function SpaceEditor({
   const { state, dispatch, reload } = useStore();
   const server = serverById(state.activeServerId);
   const existing = spaceId ? spaceById(spaceId) : undefined;
+  const protectedSpace = isPlatformAdminSpace(existing?.id);
+  const coreSpace = existing?.type === 'home' || existing?.type === 'updates';
 
   const [name, setName] = useState(existing?.name ?? '');
   const [topic, setTopic] = useState(existing?.topic ?? '');
@@ -176,6 +179,7 @@ export function SpaceEditor({
                 type="button"
                 className="spacetype"
                 data-active={type === option.type || undefined}
+                disabled={coreSpace}
                 onClick={() => setType(option.type)}
               >
                 <span className="spacetype__icon">
@@ -188,7 +192,19 @@ export function SpaceEditor({
           </div>
         </div>
 
-        {typeChanged && (
+        {protectedSpace && (
+          <p className="addserver__warning">
+            The platform control center is managed by Saibi and cannot be changed or deleted here.
+          </p>
+        )}
+
+        {coreSpace && (
+          <p className="addserver__warning">
+            Community Home and Updates are part of every community. You can rename this space, but its type cannot be changed or deleted.
+          </p>
+        )}
+
+        {typeChanged && !protectedSpace && (
           <p className="addserver__warning">
             Changing the type keeps the space and its permissions, but content that only makes sense
             under the old type — a forum’s questions, a room’s participants — will no longer be
@@ -199,7 +215,7 @@ export function SpaceEditor({
         {error && <p className="addserver__error">{error}</p>}
 
         <div className="addserver__actions">
-          {existing &&
+          {existing && !protectedSpace && !coreSpace &&
             (confirmDelete ? (
               <>
                 <span className="field__hint">Delete #{existing.name} and everything in it?</span>
@@ -225,7 +241,7 @@ export function SpaceEditor({
                 Delete
               </Button>
             ))}
-          <Button type="submit" variant="primary" loading={busy} disabled={!name.trim() || busy}>
+          <Button type="submit" variant="primary" loading={busy} disabled={!name.trim() || busy || protectedSpace}>
             {existing ? 'Save' : 'Create'}
           </Button>
         </div>

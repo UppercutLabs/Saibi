@@ -95,16 +95,7 @@ export function EventSpace({ space }: { space: Space }) {
               ? undefined
               : 'Proposing an event needs the Propose events permission.'
           }
-          onClick={() =>
-            dispatch({
-              type: 'push-toast',
-              toast: {
-                title: 'Proposal drafted',
-                detail: 'It would now sit with the server team for approval.',
-                tone: 'success',
-              },
-            })
-          }
+          onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'event-editor', eventId: null } })}
         >
           Propose an event
         </Button>

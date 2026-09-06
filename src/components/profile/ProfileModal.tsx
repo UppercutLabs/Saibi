@@ -23,6 +23,7 @@ import { PassportSection } from '../passport/PassportSection';
 import { ServerMark } from '../shell/ServerMark';
 import { Avatar } from '../ui/Avatar';
 import { EditProfile } from './EditProfile';
+import { CommunityAffiliation } from './CommunityAffiliation';
 import { Chip, Modal, ReputationBadge, RoleBadge } from '../ui/primitives';
 import './profile.css';
 
@@ -92,7 +93,9 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
           <div className="profile__head">
             <Avatar member={member} size={84} frameId={frameId} />
             <div className="profile__identity">
-              <p className="profile__name">{member.displayName}</p>
+              <p className="profile__name">
+                {member.displayName}<CommunityAffiliation affiliation={member.affiliation} size={21} />
+              </p>
               <p className="profile__handle">
                 @{member.handle}
                 {member.pronouns && ` · ${member.pronouns}`}
@@ -248,8 +251,7 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
               <CertificateIcon size={13} /> github.com/{member.githubHandle}
             </p>
             <p className="profilecard__note">
-              Repository data comes from a mocked adapter. No request reaches GitHub in this
-              prototype.
+              Linked repository data is read from GitHub using the member’s existing access.
             </p>
           </section>
         )}

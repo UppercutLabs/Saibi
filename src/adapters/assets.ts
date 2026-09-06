@@ -39,6 +39,15 @@ export function attachmentPath(memberId: string, file: File): string {
 /** What the bucket will accept. Anything larger is refused before the upload. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set(['html', 'htm', 'svg', 'js', 'mjs', 'cjs']);
+
+/** Public storage must not become a script-hosting endpoint. */
+export function isSafeAttachment(file: File): boolean {
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (BLOCKED_ATTACHMENT_EXTENSIONS.has(extension)) return false;
+  return !['text/html', 'image/svg+xml', 'application/javascript', 'text/javascript'].includes(file.type);
+}
+
 function extensionFor(file: File): string {
   const fromName = file.name.split('.').pop()?.toLowerCase();
   if (fromName && ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(fromName)) {

@@ -17,6 +17,7 @@ import { loadPassport } from './passport';
 import { deriveUnread, loadReactions, loadReads } from './presence';
 import { loadSupport } from './support';
 import { attachOrbitDemo } from '../data/orbit';
+import { loadMemberAffiliations } from './affiliations';
 import {
   defaultSpaceId,
   mapMember,
@@ -180,12 +181,14 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
   const memberships = membershipRows.map((row) =>
     mapMembership(row, roleIdsByMember.get(`${row.server_id}:${row.user_id}`) ?? []),
   );
-  const members = ((profiles ?? []) as ProfileRow[]).map((row) =>
+  let members = ((profiles ?? []) as ProfileRow[]).map((row) =>
     mapMember(
       row,
       memberships.filter((membership) => membership.memberId === row.id).map((membership) => membership.serverId),
     ),
   );
+  const affiliations = await loadMemberAffiliations(memberIds);
+  members = members.map((member) => ({ ...member, affiliation: affiliations.get(member.id) }));
 
   const servers = serverRows.map((row) =>
     mapServer(
@@ -539,14 +542,11 @@ export async function reorderRoles(ordered: Role[]): Promise<Role[]> {
   const changed = updates.filter(({ role, rank }) => role.rank !== rank);
   if (changed.length === 0) return ordered;
 
-  const results = await Promise.all(
-    changed.map(({ role, rank }) =>
-      supabase.from('roles').update({ rank }).eq('id', role.id).select('*').single(),
-    ),
-  );
-  for (const result of results) {
-    if (result.error) throw result.error;
-  }
+  const { error } = await supabase.rpc('reorder_roles', {
+    p_roles: changed.map(({ role }) => role.id),
+    p_ranks: changed.map(({ rank }) => rank),
+  });
+  if (error) throw error;
   return ordered.map((role, index) => ({ ...role, rank: index }));
 }
 

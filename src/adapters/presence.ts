@@ -31,7 +31,11 @@ export function groupReactions(rows: ReactionRow[]): Map<ID, MessageReaction[]> 
   for (const [messageId, byEmoji] of byMessage) {
     out.set(
       messageId,
-      [...byEmoji.entries()].map(([emoji, memberIds]) => ({ emoji, memberIds })),
+      [...byEmoji.entries()].map(([stored, memberIds]) =>
+        stored.startsWith('saibi:')
+          ? { emoji: '', customEmojiId: stored.slice(6), memberIds }
+          : { emoji: stored, memberIds },
+      ),
     );
   }
   return out;

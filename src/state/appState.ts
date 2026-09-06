@@ -51,6 +51,7 @@ export type Overlay =
   | { kind: 'boundaries' }
   | { kind: 'shortcuts' }
   | { kind: 'search' }
+  | { kind: 'pinned-messages'; spaceId: ID }
   | { kind: 'space-permissions'; spaceId: ID }
   | { kind: 'add-server' }
   | { kind: 'space-editor'; spaceId: ID | null; categoryId: ID | null }
@@ -82,6 +83,7 @@ export interface AppState {
   activeSpaceIdByServer: Record<ID, ID>;
   collapsedCategories: Record<ID, boolean>;
   rightPanelOpen: boolean;
+  mobileNavigationOpen: boolean;
   /** owner-selected theme, keyed by server, applied across the whole app */
   activeThemeByServer: Record<ID, ID>;
 
@@ -182,6 +184,7 @@ export const initialState: AppState = {
   },
   collapsedCategories: { 'cat-start': true },
   rightPanelOpen: true,
+  mobileNavigationOpen: false,
   activeThemeByServer: Object.fromEntries(servers.map((s) => [s.id, s.activeThemeId])),
 
   messages: messageFixtures,
@@ -242,6 +245,8 @@ export type Action =
   | { type: 'select-space'; spaceId: ID }
   | { type: 'toggle-category'; categoryId: ID }
   | { type: 'toggle-panel' }
+  | { type: 'toggle-mobile-navigation' }
+  | { type: 'close-mobile-navigation' }
   | { type: 'set-theme'; serverId: ID; themeId: ID }
   | { type: 'send-message'; message: Message }
   | { type: 'set-draft'; spaceId: ID; value: string }
@@ -340,6 +345,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         scope: 'server',
+        mobileNavigationOpen: true,
         activeServerId: action.serverId,
         unread: spaceId ? { ...state.unread, [spaceId]: cleared } : state.unread,
       };
@@ -349,6 +355,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         scope: 'server',
+        mobileNavigationOpen: false,
         activeSpaceIdByServer: {
           ...state.activeSpaceIdByServer,
           [state.activeServerId]: action.spaceId,
@@ -364,6 +371,12 @@ export function reducer(state: AppState, action: Action): AppState {
           [action.categoryId]: !state.collapsedCategories[action.categoryId],
         },
       };
+
+    case 'toggle-mobile-navigation':
+      return { ...state, mobileNavigationOpen: !state.mobileNavigationOpen };
+
+    case 'close-mobile-navigation':
+      return { ...state, mobileNavigationOpen: false };
 
     case 'toggle-panel':
       return { ...state, rightPanelOpen: !state.rightPanelOpen };

@@ -170,6 +170,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
         onChange={setDraft}
         onSend={send}
         readOnly={readOnly}
+        allowAttachments={permissions.can('message.attach')}
         readOnlyReason={
           permissions.overridden.includes('message.send')
             ? `Only the server team can post in ${space.name}. This space overrides the server default.`

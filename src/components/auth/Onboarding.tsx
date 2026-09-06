@@ -15,6 +15,7 @@ import { createInvite, createServer, redeemInvite } from '../../adapters/shell';
 import { updateProfile } from '../../adapters/community';
 import { memberById, patchMember } from '../../data/members';
 import { servers } from '../../data/servers';
+import { isOrbitServer } from '../../data/orbit';
 import { useStore } from '../../state/store';
 import { WelcomeLayout } from './AuthGate';
 
@@ -392,7 +393,7 @@ export function Onboarding({
         )}
         {step !== 'success' && (
           <div className="onboarding__bottom">
-            {servers.length > 0 ? (
+            {servers.some((server) => !isOrbitServer(server.id)) ? (
               <button className="welcome__text-button" onClick={() => onDone()} disabled={busy}>
                 Back to my workspace
               </button>

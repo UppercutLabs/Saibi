@@ -10,6 +10,7 @@
 import { supabase } from '../lib/supabase';
 import type { Conversation, ID, Member, Message } from '../types/domain';
 import { mapMember, mapMessage, type MessageRow, type ProfileRow } from './communityMap';
+import { loadMemberAffiliations } from './affiliations';
 
 interface ConversationRow {
   id: string;
@@ -86,13 +87,17 @@ export async function loadDirect(memberId: ID): Promise<DirectSnapshot> {
 
   const participantIds = [...new Set(memberRows.map((row) => row.user_id))];
   const { data: profiles } = await supabase.from('profiles').select('*').in('id', participantIds);
+  const affiliations = await loadMemberAffiliations(participantIds);
 
   return {
     conversations,
     messages: ((messagesRes.data ?? []) as MessageRow[]).map(mapMessage),
     // No servers: a conversation partner's visible servers are not this
     // module's business, and the profile card reads them from elsewhere.
-    participants: ((profiles ?? []) as ProfileRow[]).map((row) => mapMember(row, [])),
+    participants: ((profiles ?? []) as ProfileRow[]).map((row) => {
+      const member = mapMember(row, []);
+      return { ...member, affiliation: affiliations.get(member.id) };
+    }),
   };
 }
 

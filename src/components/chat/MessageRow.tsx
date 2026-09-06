@@ -24,6 +24,7 @@ import { useContextMenu } from '../menu/ContextMenu';
 import { agentMenu, memberMenu, messageMenu } from '../menu/menus';
 import { AgentPopover } from '../profile/AgentPopover';
 import { MemberPopover } from '../profile/MemberPopover';
+import { CommunityAffiliation } from '../profile/CommunityAffiliation';
 import { CodeBlock } from '../repo/CodeBlock';
 import { RepoCard } from '../repo/RepoCard';
 import { EventCard } from '../events/EventCard';
@@ -31,6 +32,7 @@ import { Avatar } from '../ui/Avatar';
 import { Chip, IconButton, RoleBadge, RoleName, roleStyleVars } from '../ui/primitives';
 
 const QUICK_REACTIONS = ['👍', '🙏', '👀', '🎉'];
+const MORE_REACTIONS = ['❤️', '🔥', '😂', '🤝', '🚀', '💡', '✅', '❓', '💯', '🙌', '🫡', '🐛'];
 
 interface MessageRowProps {
   message: Message;
@@ -70,6 +72,7 @@ export function MessageRow({
   const [repBusy, setRepBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.body);
+  const [reactionPickerOpen, setReactionPickerOpen] = useState(false);
 
   const isOwn = author.id === state.currentMemberId;
   const givenRep = (message.repFromIds ?? []).includes(state.currentMemberId);
@@ -230,6 +233,7 @@ export function MessageRow({
                 colorSecondary={displayRole?.colorSecondary}
                 style={displayRole?.style ?? 'flat'}
               />
+              <CommunityAffiliation affiliation={author.affiliation} size={17} />
             </button>
             {/* Only the highest role held is shown beside a name. */}
             {displayRole && displayRole.color && <RoleBadge role={displayRole} size="sm" />}
@@ -317,7 +321,7 @@ export function MessageRow({
       </div>
 
       <div className="msg__tools">
-        {QUICK_REACTIONS.map((emoji) => (
+        {(dm || permissions.can('message.react')) && QUICK_REACTIONS.map((emoji) => (
           <IconButton
             key={emoji}
             label={`React with ${emoji}`}
@@ -331,7 +335,7 @@ export function MessageRow({
             </span>
           </IconButton>
         ))}
-        {!dm && serverEmoji(state.activeServerId)[0] && (
+        {permissions.can('message.react') && !dm && serverEmoji(state.activeServerId)[0] && (
           <IconButton
             label={`React with :${serverEmoji(state.activeServerId)[0].name}:`}
             className="msg__tool"
@@ -349,9 +353,27 @@ export function MessageRow({
             </span>
           </IconButton>
         )}
-        <IconButton label="Add a different reaction" className="msg__tool" onClick={() => {}}>
-          <SmileyIcon size={16} />
-        </IconButton>
+        {(dm || permissions.can('message.react')) && (
+          <>
+            <IconButton label="Add a different reaction" active={reactionPickerOpen} className="msg__tool" onClick={() => setReactionPickerOpen((open) => !open)}>
+              <SmileyIcon size={16} />
+            </IconButton>
+            {reactionPickerOpen && (
+              <div className="msg__reaction-picker" role="menu" aria-label="Choose a reaction">
+                {MORE_REACTIONS.map((emoji) => (
+                  <button key={emoji} role="menuitem" onClick={() => { dispatch({ type: 'toggle-reaction', messageId: message.id, emoji }); setReactionPickerOpen(false); }}>
+                    {emoji}
+                  </button>
+                ))}
+                {!dm && serverEmoji(state.activeServerId).map((emoji) => (
+                  <button key={emoji.id} role="menuitem" title={`:${emoji.name}:`} onClick={() => { dispatch({ type: 'toggle-reaction', messageId: message.id, emoji: '', customEmojiId: emoji.id }); setReactionPickerOpen(false); }}>
+                    {emoji.glyph}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
         <IconButton label="Reply" className="msg__tool" onClick={onReply}>
           <ArrowBendUpLeftIcon size={16} />
         </IconButton>

@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { CheckCircleIcon, CircleDashedIcon, KanbanIcon } from '@phosphor-icons/react';
 
 import { memberById } from '../../data/members';
+import { joinProject } from '../../adapters/community-objects';
 import { repositoryById } from '../../data/repositories';
 import { formatRelative } from '../../lib/time';
 import { useStore } from '../../state/store';
@@ -18,6 +20,7 @@ import './events.css';
 export function ProjectSpace({ space }: { space: Space }) {
   const { state, dispatch } = useStore();
   const project = projectForSpace(state, space.id);
+  const [joining, setJoining] = useState(false);
 
   if (!project) {
     return (
@@ -30,6 +33,24 @@ export function ProjectSpace({ space }: { space: Space }) {
   }
 
   const done = project.milestones.filter((m) => m.done).length;
+  const joined = project.leadIds.includes(state.currentMemberId) || project.contributorIds.includes(state.currentMemberId);
+
+  const join = async () => {
+    if (joining || joined) return;
+    setJoining(true);
+    try {
+      await joinProject(project.id, state.currentMemberId);
+      dispatch({
+        type: 'upsert-project',
+        project: { ...project, contributorIds: [...project.contributorIds, state.currentMemberId] },
+      });
+      dispatch({ type: 'push-toast', toast: { title: 'You joined the project', detail: 'The project leads can now see you in the contributor list.', tone: 'success' } });
+    } catch (cause) {
+      dispatch({ type: 'push-toast', toast: { title: 'Could not join the project', detail: cause instanceof Error ? cause.message : undefined, tone: 'warning' } });
+    } finally {
+      setJoining(false);
+    }
+  };
 
   return (
     <div className="project">
@@ -73,18 +94,11 @@ export function ProjectSpace({ space }: { space: Space }) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    dispatch({
-                      type: 'push-toast',
-                      toast: {
-                        title: 'Interest registered',
-                        detail: `${project.leadIds.map((id) => memberById(id).displayName).join(', ')} will pick this up.`,
-                        tone: 'success',
-                      },
-                    })
-                  }
+                  loading={joining}
+                  disabled={joined}
+                  onClick={() => void join()}
                 >
-                  Put my name down
+                  {joined ? 'Joined' : 'Join project'}
                 </Button>
               </li>
             ))}

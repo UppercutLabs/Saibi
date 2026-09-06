@@ -1,12 +1,13 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { PencilSimpleIcon } from '@phosphor-icons/react';
 
 import { assetPath, uploadPublicFile } from '../../adapters/assets';
 import { updateProfile } from '../../adapters/community';
+import { loadEligibleAffiliations, setProfileAffiliation } from '../../adapters/affiliations';
 import { initialsFrom } from '../../adapters/communityMap';
 import { patchMember } from '../../data/members';
 import { useStore } from '../../state/store';
-import type { Member } from '../../types/domain';
+import type { CommunityAffiliation, Member } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/primitives';
 
@@ -24,16 +25,27 @@ export function EditProfile({
   const [bio, setBio] = useState(member.bio);
   const [pronouns, setPronouns] = useState(member.pronouns ?? '');
   const [location, setLocation] = useState(member.location ?? '');
+  const [affiliationId, setAffiliationId] = useState(member.affiliation?.serverId ?? '');
+  const [eligibleAffiliations, setEligibleAffiliations] = useState<CommunityAffiliation[]>(
+    member.affiliation ? [member.affiliation] : [],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const photo = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    void loadEligibleAffiliations()
+      .then(setEligibleAffiliations)
+      .catch(() => undefined);
+  }, []);
+
   const dirty =
     displayName.trim() !== member.displayName ||
     bio.trim() !== member.bio ||
     pronouns.trim() !== (member.pronouns ?? '') ||
-    location.trim() !== (member.location ?? '');
+    location.trim() !== (member.location ?? '') ||
+    affiliationId !== (member.affiliation?.serverId ?? '');
 
   const save = async () => {
     const nextName = displayName.trim() || member.displayName;
@@ -47,12 +59,17 @@ export function EditProfile({
         pronouns: pronouns.trim() || null,
         location: location.trim() || null,
       });
+      if (affiliationId !== (member.affiliation?.serverId ?? '')) {
+        await setProfileAffiliation(affiliationId || null);
+      }
+      const affiliation = eligibleAffiliations.find((option) => option.serverId === affiliationId);
       patchMember(member.id, {
         displayName: nextName,
         bio: bio.trim(),
         pronouns: pronouns.trim() || undefined,
         location: location.trim() || undefined,
         initials: initialsFrom(nextName),
+        affiliation,
       });
       dispatch({ type: 'revise' });
       setSaved(true);
@@ -166,6 +183,27 @@ export function EditProfile({
           setSaved(false);
         }}
       />
+      {eligibleAffiliations.length > 0 && (
+        <label className="profile__affiliation-field">
+          <span>
+            Founder affiliation <small>Paid plan</small>
+          </span>
+          <select
+            value={affiliationId}
+            disabled={busy}
+            onChange={(event) => {
+              setAffiliationId(event.target.value);
+              setSaved(false);
+            }}
+          >
+            <option value="">Do not show a community</option>
+            {eligibleAffiliations.map((option) => (
+              <option key={option.serverId} value={option.serverId}>{option.name}</option>
+            ))}
+          </select>
+          <small>Shows this community’s square mark beside your name across Saibi.</small>
+        </label>
+      )}
       <div className="profile__selfactions">
         <p className="profile__edithint">This identity is the same in every server.</p>
         <Button variant="primary" size="sm" type="submit" disabled={busy || !displayName.trim() || !dirty}>
