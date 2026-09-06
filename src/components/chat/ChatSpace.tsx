@@ -8,7 +8,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { formatDayDivider, minutesBetween, sameDay } from '../../lib/time';
 import { useStore } from '../../state/store';
 import { spaceMentionCandidates } from '../../state/selectors';
-import type { Message, Space } from '../../types/domain';
+import type { CodeAttachment, Message, Space } from '../../types/domain';
 import { EmptyState } from '../ui/primitives';
 import { Composer } from './Composer';
 import { MessageRow } from './MessageRow';
@@ -45,12 +45,13 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
   const agent = state.agents[space.serverId];
   const candidates = spaceMentionCandidates(state, space.serverId);
 
-  const send = async (body: string) => {
+  const send = async (body: string, code?: CodeAttachment) => {
     const message = await messagingAdapter.send({
       spaceId: space.id,
       authorId: state.currentMemberId,
       body,
       replyToId: replyTo?.id,
+      code,
     });
     dispatch({ type: 'send-message', message });
     setReplyTo(null);

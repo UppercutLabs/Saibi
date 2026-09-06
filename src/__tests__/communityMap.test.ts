@@ -112,4 +112,35 @@ describe('community mappers', () => {
       ]),
     ).toBe('sp-general');
   });
+
+  it('maps structured code snippets and ignores malformed attachment JSON', () => {
+    const base = {
+      id: 'msg-code',
+      space_id: 'sp-general',
+      author_id: 'owner-1',
+      body: '',
+      reply_to_id: null,
+      sent_at: '2026-09-03T12:00:00Z',
+      edited_at: null,
+    };
+    const snippet = mapMessage({
+      ...base,
+      code: {
+        filename: 'server.ts',
+        language: 'typescript',
+        code: 'export const ready = true;',
+        startLine: 42,
+      },
+    });
+
+    expect(snippet.code).toEqual({
+      filename: 'server.ts',
+      language: 'typescript',
+      code: 'export const ready = true;',
+      startLine: 42,
+      repositoryId: undefined,
+      path: undefined,
+    });
+    expect(mapMessage({ ...base, code: { language: 'typescript' } }).code).toBeUndefined();
+  });
 });

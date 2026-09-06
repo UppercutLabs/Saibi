@@ -4,6 +4,10 @@ import 'prismjs/components/prism-python';
 import 'prismjs/components/prism-rust';
 import 'prismjs/components/prism-json';
 import 'prismjs/components/prism-bash';
+import 'prismjs/components/prism-go';
+import 'prismjs/components/prism-markup';
+import 'prismjs/components/prism-css';
+import 'prismjs/components/prism-sql';
 
 /**
  * Syntax highlighting.
@@ -27,6 +31,10 @@ const ALIASES: Record<string, string> = {
   rs: 'rust',
   sh: 'bash',
   shell: 'bash',
+  html: 'markup',
+  htm: 'markup',
+  plaintext: 'text',
+  txt: 'text',
 };
 
 export function normaliseLanguage(language: string): string {
@@ -41,6 +49,11 @@ export const LANGUAGE_LABEL: Record<string, string> = {
   rust: 'Rust',
   json: 'JSON',
   bash: 'Shell',
+  go: 'Go',
+  markup: 'HTML',
+  css: 'CSS',
+  sql: 'SQL',
+  text: 'Plain text',
 };
 
 export function languageLabel(language: string): string {

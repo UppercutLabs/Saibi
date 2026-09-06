@@ -1,6 +1,7 @@
 import {
   ALL_PERMISSIONS,
   ROLE_STYLE_BY_ID,
+  type CodeAttachment,
   type ID,
   type Member,
   type Message,
@@ -108,6 +109,7 @@ export interface MessageRow {
   is_agent?: boolean | null;
   agent_confidence?: string | null;
   source_article_ids?: string[] | null;
+  code?: unknown | null;
 }
 
 const SPACE_TYPES: SpaceType[] = [
@@ -285,11 +287,35 @@ export function mapMessage(row: MessageRow): Message {
         }
       : undefined,
     body: row.body,
+    code: mapCodeAttachment(row.code),
     sentAt: row.sent_at,
     editedAt: row.edited_at ?? undefined,
     replyToId: row.reply_to_id ?? undefined,
     reactions: [],
     repFromIds: [],
+  };
+}
+
+/** Postgres JSON is untrusted at this boundary; malformed historic rows render as ordinary messages. */
+export function mapCodeAttachment(value: unknown): CodeAttachment | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const code = value as Record<string, unknown>;
+  if (
+    typeof code.filename !== 'string' || !code.filename.trim() ||
+    typeof code.language !== 'string' || !code.language.trim() ||
+    typeof code.code !== 'string' || !code.code.trim()
+  ) return undefined;
+
+  const startLine = typeof code.startLine === 'number' && Number.isFinite(code.startLine)
+    ? Math.max(1, Math.floor(code.startLine))
+    : 1;
+  return {
+    filename: code.filename,
+    language: code.language,
+    code: code.code,
+    startLine,
+    repositoryId: typeof code.repositoryId === 'string' ? code.repositoryId : undefined,
+    path: typeof code.path === 'string' ? code.path : undefined,
   };
 }
 

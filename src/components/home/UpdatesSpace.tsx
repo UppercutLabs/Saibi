@@ -12,6 +12,7 @@ import type { CommunityUpdate, Space } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button, Chip, EmptyState } from '../ui/primitives';
 import { UpdateEditor } from './UpdateEditor';
+import { GitHubChangeCard } from '../repo/GitHubChangeCard';
 import './community-home.css';
 
 export function UpdatesSpace({ space }: { space: Space }) {
@@ -97,8 +98,9 @@ export function UpdatesSpace({ space }: { space: Space }) {
                 </div>
                 <h3>{update.title}</h3>
                 {update.body && <div className="updatecard__body">{renderRichText(update.body, state.currentMemberId)}</div>}
+                {update.githubUrl && <GitHubChangeCard url={update.githubUrl} />}
                 <div className="updatecard__links">
-                  {update.githubUrl && <a href={update.githubUrl} target="_blank" rel="noreferrer noopener"><ArrowSquareOutIcon size={15} /> View on GitHub</a>}
+                  {update.githubUrl && <a href={update.githubUrl} target="_blank" rel="noreferrer noopener"><ArrowSquareOutIcon size={15} /> Open change</a>}
                   {update.eventId && <button type="button" onClick={() => {
                     const eventSpace = spaces.find((item) => item.serverId === space.serverId && item.type === 'event');
                     if (eventSpace) dispatch({ type: 'select-space', spaceId: eventSpace.id });

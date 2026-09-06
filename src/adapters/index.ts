@@ -11,7 +11,7 @@
  */
 
 import { askAgentAboutCode, askAgentForAnswer, type AnswerResult } from './agent';
-import type { ID, Message } from '../types/domain';
+import type { CodeAttachment, ID, Message } from '../types/domain';
 
 export interface MockBoundary {
   id: string;
@@ -120,7 +120,7 @@ export const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-
 /* ---------------------------------------------------------------- messaging */
 
 export interface MessagingAdapter {
-  send(input: { spaceId: ID; authorId: ID; body: string; replyToId?: ID }): Promise<Message>;
+  send(input: { spaceId: ID; authorId: ID; body: string; replyToId?: ID; code?: CodeAttachment }): Promise<Message>;
 }
 
 export const messagingAdapter: MessagingAdapter = {
@@ -135,6 +135,7 @@ export const messagingAdapter: MessagingAdapter = {
         authorId: input.authorId,
         body: input.body,
         replyToId: input.replyToId,
+        code: input.code,
         sentAt: new Date().toISOString(),
         reactions: [],
       };

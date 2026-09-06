@@ -8,7 +8,7 @@
  */
 
 import { supabase } from '../lib/supabase';
-import type { Conversation, ID, Member, Message } from '../types/domain';
+import type { CodeAttachment, Conversation, ID, Member, Message } from '../types/domain';
 import { mapMember, mapMessage, type MessageRow, type ProfileRow } from './communityMap';
 import { loadMemberAffiliations } from './affiliations';
 
@@ -147,6 +147,7 @@ export async function sendConversationMessage(input: {
   authorId: ID;
   body: string;
   replyToId?: ID;
+  code?: CodeAttachment;
 }): Promise<Message> {
   const { data, error } = await supabase
     .from('messages')
@@ -155,6 +156,7 @@ export async function sendConversationMessage(input: {
       author_id: input.authorId,
       body: input.body,
       reply_to_id: input.replyToId ?? null,
+      code: input.code ?? null,
     })
     .select('*')
     .single();

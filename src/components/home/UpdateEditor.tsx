@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { GithubLogoIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react';
 
 import { createCommunityUpdate } from '../../adapters/updates';
+import { spaces } from '../../data/servers';
 import { useStore } from '../../state/store';
 import type { CommunityUpdate, CommunityUpdateAudience, ID } from '../../types/domain';
 import { Button, Modal } from '../ui/primitives';
+import { parseGitHubChangeUrl } from '../../lib/githubChange';
+import { GitHubChangeCard } from '../repo/GitHubChangeCard';
 
 export function UpdateEditor({
   serverId,
@@ -24,9 +27,17 @@ export function UpdateEditor({
   const [busy, setBusy] = useState<'draft' | 'published' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const events = state.events.filter((event) => event.serverId === serverId);
+  const linkedRepositoryIds = new Set(
+    spaces.filter((space) => space.serverId === serverId && space.repositoryId).map((space) => space.repositoryId),
+  );
+  const linkedRepositories = state.repositories.filter((repository) => linkedRepositoryIds.has(repository.id));
 
   const submit = async (status: 'draft' | 'published') => {
     if (!title.trim()) return;
+    if (githubUrl.trim() && !parseGitHubChangeUrl(githubUrl)) {
+      setError('Attach a valid github.com link, or leave the product change empty.');
+      return;
+    }
     setBusy(status);
     setError(null);
     try {
@@ -89,9 +100,29 @@ export function UpdateEditor({
           </label>
         </div>
         <label className="field">
-          <span className="field__label"><GithubLogoIcon size={14} /> GitHub link</span>
-          <input className="field__input" type="url" value={githubUrl} onChange={(event) => setGithubUrl(event.target.value)} placeholder="https://github.com/…/releases/…" />
+          <span className="field__label"><GithubLogoIcon size={14} /> Product change</span>
+          <input className="field__input" type="url" value={githubUrl} onChange={(event) => setGithubUrl(event.target.value)} placeholder="Paste a commit, pull request or release URL" />
         </label>
+        {linkedRepositories.some((repository) => repository.lastCommit.url) && (
+          <div className="updateeditor__recent">
+            <span>Or attach the latest change</span>
+            <div>
+              {linkedRepositories.filter((repository) => repository.lastCommit.url).map((repository) => (
+                <button key={repository.id} type="button" onClick={() => {
+                  setGithubUrl(repository.lastCommit.url ?? '');
+                  if (!title.trim()) setTitle(repository.lastCommit.message.split('\n')[0]);
+                }}>
+                  <GithubLogoIcon size={13} />
+                  <strong>{repository.owner}/{repository.name}</strong>
+                  <code>{repository.lastCommit.sha.slice(0, 7)}</code>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {githubUrl && (parseGitHubChangeUrl(githubUrl)
+          ? <GitHubChangeCard url={githubUrl} title={title || undefined} />
+          : <p className="updateeditor__url-error">Use a link from github.com.</p>)}
         {error && <p className="addserver__error">{error}</p>}
         <div className="updateeditor__actions">
           <Button type="button" variant="ghost" loading={busy === 'draft'} disabled={!title.trim() || busy !== null} onClick={() => void submit('draft')}>Save draft</Button>

@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import type {
   ID,
+  CodeAttachment,
   Message,
   PermissionKey,
   ReputationEvent,
@@ -368,6 +369,7 @@ export async function sendLiveMessage(input: {
   authorId: ID;
   body: string;
   replyToId?: ID;
+  code?: CodeAttachment;
 }): Promise<Message> {
   const { data, error } = await supabase
     .from('messages')
@@ -376,6 +378,7 @@ export async function sendLiveMessage(input: {
       author_id: input.authorId,
       body: input.body,
       reply_to_id: input.replyToId ?? null,
+      code: input.code ?? null,
     })
     .select('*')
     .single();

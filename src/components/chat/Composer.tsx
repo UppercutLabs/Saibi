@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon } from '@phosphor-icons/react';
+import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon, XIcon } from '@phosphor-icons/react';
 
 import { MAX_ATTACHMENT_BYTES, attachmentPath, isSafeAttachment, uploadPublicFile } from '../../adapters/assets';
 import { serverEmoji } from '../../data/cosmetics';
 import { sibStickerMessage, sibStickers, type SibSticker } from '../../data/sib';
 import { useStore } from '../../state/store';
+import type { CodeAttachment } from '../../types/domain';
 import { IconButton } from '../ui/primitives';
+import { CodeSnippetEditor } from './CodeSnippetEditor';
 import { MentionMenu } from './MentionMenu';
 import { activeMention, applyMention, rankCandidates, type MentionCandidate } from './mentions';
 
@@ -18,7 +20,7 @@ interface ComposerProps {
   target: { name: string; kind: 'space' | 'conversation' };
   value: string;
   onChange: (value: string) => void;
-  onSend: (body: string) => Promise<void>;
+  onSend: (body: string, code?: CodeAttachment) => Promise<void>;
   readOnly: boolean;
   readOnlyReason: string;
   /** who "@" can reach here: the people in this space, plus its agent */
@@ -40,6 +42,8 @@ export function Composer({
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [snippetOpen, setSnippetOpen] = useState(false);
+  const [snippet, setSnippet] = useState<CodeAttachment | undefined>();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLDivElement>(null);
@@ -107,11 +111,13 @@ export function Composer({
 
   const submit = async () => {
     const body = value.trim();
-    if (!body || sending) return;
+    if ((!body && !snippet) || sending) return;
     setSending(true);
     setMention(null);
     try {
-      await onSend(body);
+      await onSend(body, snippet);
+      setSnippet(undefined);
+      setSnippetOpen(false);
     } finally {
       setSending(false);
       textarea.current?.focus();
@@ -184,7 +190,27 @@ export function Composer({
           onHover={setMentionIndex}
         />
       )}
+      {snippetOpen && (
+        <CodeSnippetEditor
+          initial={snippet}
+          onClose={() => setSnippetOpen(false)}
+          onAttach={(next) => {
+            setSnippet(next);
+            setSnippetOpen(false);
+            textarea.current?.focus();
+          }}
+        />
+      )}
       <div className="composer__box">
+        {snippet && !snippetOpen && (
+          <div className="composer__snippet" role="group" aria-label={`Attached code: ${snippet.filename}`}>
+            <button type="button" className="composer__snippet-main" onClick={() => setSnippetOpen(true)}>
+              <CodeIcon size={17} />
+              <span><strong>{snippet.filename}</strong><small>{snippet.language} · {snippet.code.split('\n').length} lines</small></span>
+            </button>
+            <IconButton label="Remove code snippet" onClick={() => setSnippet(undefined)}><XIcon size={15} /></IconButton>
+          </div>
+        )}
         {allowAttachments && (
           <>
             <IconButton label="Attach a file" disabled={uploading} onClick={() => fileInput.current?.click()}>
@@ -262,8 +288,9 @@ export function Composer({
 
         <div className="composer__tools">
           <IconButton
-            label="Insert a code block"
-            onClick={() => onChange(`${value}${value ? '\n' : ''}\`\`\`ts\n\n\`\`\``)}
+            label={snippet ? 'Edit code snippet' : 'Attach a code snippet'}
+            active={snippetOpen || Boolean(snippet)}
+            onClick={() => setSnippetOpen((open) => !open)}
           >
             <CodeIcon size={18} />
           </IconButton>
@@ -336,8 +363,8 @@ export function Composer({
             )}
           </div>
           )}
-          <IconButton label="Send message" disabled={!value.trim() || sending} onClick={submit}>
-            <PaperPlaneRightIcon size={18} weight={value.trim() ? 'fill' : 'regular'} />
+          <IconButton label="Send message" disabled={(!value.trim() && !snippet) || sending} onClick={submit}>
+            <PaperPlaneRightIcon size={18} weight={value.trim() || snippet ? 'fill' : 'regular'} />
           </IconButton>
         </div>
       </div>

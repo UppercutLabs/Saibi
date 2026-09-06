@@ -10,7 +10,7 @@ import {
   conversationTitle,
   messagesInConversation,
 } from '../../state/selectors';
-import type { Conversation, Message } from '../../types/domain';
+import type { CodeAttachment, Conversation, Message } from '../../types/domain';
 import { Composer } from '../chat/Composer';
 import { MessageRow } from '../chat/MessageRow';
 import { EmptyState } from '../ui/primitives';
@@ -46,13 +46,14 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
     bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [conversation.id, messages.length]);
 
-  const send = async (body: string) => {
+  const send = async (body: string, code?: CodeAttachment) => {
     try {
       const message = await sendConversationMessage({
         conversationId: conversation.id,
         authorId: state.currentMemberId,
         body,
         replyToId: replyTo?.id,
+        code,
       });
       dispatch({ type: 'send-message', message });
       setReplyTo(null);

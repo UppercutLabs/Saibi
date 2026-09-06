@@ -90,6 +90,25 @@
 .updateeditor__body { min-height: 190px; resize: vertical; line-height: 1.5; }
 .updateeditor__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .updateeditor__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.updateeditor__recent { display: grid; gap: 8px; margin-top: -7px; }
+.updateeditor__recent > span { color: var(--text-muted); font-family: var(--font-mono); font-size: 10px; }
+.updateeditor__recent > div { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 3px; }
+.updateeditor__recent button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; color: var(--text-secondary); background: var(--surface-input); border: 1px solid var(--border-subtle); border-radius: 8px; font-size: 10px; }
+.updateeditor__recent button:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.updateeditor__recent button svg { color: var(--text-primary); }
+.updateeditor__recent button code { color: var(--text-muted); font-size: 9px; }
+.updateeditor__url-error { margin: -8px 0 0; color: var(--danger); font-size: 11px; }
+
+.github-change { display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 17px; padding: 13px; color: var(--text-primary); background: color-mix(in srgb, var(--surface-input) 76%, transparent); border: 1px solid var(--border-subtle); border-radius: 11px; text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.github-change:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.github-change__icon { display: grid; flex: none; place-items: center; width: 35px; height: 35px; color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 9px; }
+.github-change__content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.github-change__repo { display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--text-muted); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+.github-change__title { margin-top: 3px; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.github-change__meta { display: flex; align-items: center; gap: 7px; margin-top: 5px; color: var(--text-muted); font-family: var(--font-mono); font-size: 9px; }
+.github-change__meta b { padding: 2px 5px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 4px; font-weight: 650; text-transform: uppercase; }
+.github-change__meta code { font-size: inherit; }
+.github-change__open { flex: none; color: var(--text-muted); }
 .field__label { display: flex; align-items: center; gap: 6px; }
 
 @media (max-width: 800px) {
