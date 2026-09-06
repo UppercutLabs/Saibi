@@ -700,6 +700,14 @@ export async function attachRepositoryToSpace(
   spaceId: ID,
   repositoryId: ID | null,
 ): Promise<void> {
+  if (repositoryId) {
+    const { error } = await supabase.rpc('attach_repository_to_space', {
+      p_space: spaceId,
+      p_repository: repositoryId,
+    });
+    if (error) throw error;
+    return;
+  }
   const { error } = await supabase
     .from('spaces')
     .update({ repository_id: repositoryId })
