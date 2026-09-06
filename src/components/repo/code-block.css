@@ -174,6 +174,27 @@
   background: var(--surface-raised);
 }
 
+.code-review__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 43px;
+  padding: 7px 12px;
+  color: var(--text-muted);
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.code-review__summary:hover { background: var(--surface-active); }
+.code-review__summary > span { font-size: 10px; }
+.code-review__summary > span > strong { color: var(--text-primary); }
+.code-review__avatars { display: flex; padding-left: 6px; }
+.code-review__avatars > * { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface-raised); }
+.code-review__diff-count { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-text); }
+.code-review__line-summary { overflow: hidden; color: var(--text-muted); font-family: var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.code-review__open { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--text-secondary); font-weight: 650; white-space: nowrap; }
+
 .code-review__selection {
   position: absolute;
   top: 53px;
@@ -224,7 +245,7 @@
 }
 
 .code-review__composer {
-  margin: 0 11px 11px;
+  margin: 12px;
   overflow: hidden;
   background: var(--surface-input);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border-subtle));
@@ -327,7 +348,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--border-subtle);
 }
 
 .code-review__threads > li {
@@ -345,9 +365,60 @@
 .code-review__threads p { margin: 5px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 
 .code-review__proposal { margin-top: 9px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--code-bg); }
-.code-review__proposal > span { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: var(--text-muted); background: var(--surface-content); border-bottom: 1px solid var(--border-subtle); font: 9px var(--font-mono); text-transform: uppercase; }
+.code-review__proposal > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 37px; padding: 7px 9px; color: var(--text-muted); background: var(--surface-content); text-align: left; }
+.code-review__proposal > button:hover { background: var(--surface-active); }
+.code-review__proposal > button > span { display: inline-flex; align-items: center; gap: 5px; font: 9px var(--font-mono); text-transform: uppercase; }
+.code-review__proposal > button > span:last-child { margin-left: auto; color: var(--text-secondary); text-transform: none; }
+.code-review__proposal > button > span:last-child svg { transition: transform var(--dur-fast) var(--ease-out); }
+.code-review__proposal-diff { display: grid; grid-template-columns: 1fr 1fr; max-height: 280px; overflow: auto; border-top: 1px solid var(--border-subtle); }
+.code-review__delta b,
+.code-review__delta em { font-style: normal; font-weight: 650; }
+.code-review__delta b { color: #ef5572; }
+.code-review__delta em { color: #51d58c; }
 
 .code-review__empty { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; color: var(--text-muted); font-size: 10px; }
+
+.code-review__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 79;
+  background: rgb(4 6 10 / 48%);
+  backdrop-filter: blur(2px);
+}
+
+.code-review__drawer {
+  position: fixed;
+  top: 50%;
+  right: 22px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, calc(100vw - 44px));
+  max-height: min(720px, calc(100vh - 44px));
+  overflow: hidden;
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 46%);
+  transform: translateY(-50%);
+}
+
+.code-review__drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 9px 10px 9px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.code-review__drawer-head > div { display: flex; flex-direction: column; gap: 2px; }
+.code-review__drawer-head span { font-size: 13px; font-weight: 700; }
+.code-review__drawer-head small { color: var(--text-muted); font-family: var(--font-mono); font-size: 9px; }
+.code-review__drawer .code-review__threads { flex: 1; min-height: 0; overflow-y: auto; }
+.code-review__drawer-empty { padding: 30px 20px; color: var(--text-muted); font-size: 11px; line-height: 1.5; text-align: center; }
 
 @media (max-width: 560px) {
   .code-review__selection {
@@ -361,6 +432,18 @@
   }
   .code-review__selection > span { margin-right: auto; }
   .code-review__diff-editor { grid-template-columns: 1fr; }
+  .code-review__line-summary { display: none; }
+  .code-review__drawer {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    max-height: min(78vh, 720px);
+    border-radius: 16px;
+    transform: none;
+  }
+  .code-review__proposal-diff { grid-template-columns: 1fr; }
 }
 
 /* Prism token colours resolve from theme tokens, so a theme change recolours
