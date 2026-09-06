@@ -245,7 +245,7 @@ export function LinkRepositoryModal({ spaceId, onClose }: { spaceId: ID; onClose
                   className="linkrepo__inline"
                   onClick={() => void signInWithGitHub(PRIVATE_REPO_SCOPES)}
                 >
-                  Connect GitHub
+                  {githubConnected ? 'Reconnect with private access' : 'Connect GitHub'}
                 </button>
               </>
             )}

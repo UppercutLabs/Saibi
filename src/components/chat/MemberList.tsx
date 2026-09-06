@@ -130,14 +130,16 @@ export function MemberList({ onMention }: { onMention: (member: Member) => void 
                   >
                     <Avatar member={member} size={30} presence={presenceOf(state, member.id)} />
                     <span className="memberrow__text">
-                      <RoleName
-                        className="memberrow__name"
-                        name={member.displayName}
-                        color={highest?.color ?? 'var(--text-secondary)'}
-                        colorSecondary={highest?.colorSecondary}
-                        style={highest?.style ?? 'flat'}
-                      />
-                      <CommunityAffiliation affiliation={member.affiliation} size={15} />
+                      <span className="memberrow__identity">
+                        <RoleName
+                          className="memberrow__name"
+                          name={member.displayName}
+                          color={highest?.color ?? 'var(--text-secondary)'}
+                          colorSecondary={highest?.colorSecondary}
+                          style={highest?.style ?? 'flat'}
+                        />
+                        <CommunityAffiliation affiliation={member.affiliation} size={15} />
+                      </span>
                       {member.statusText && (
                         <span className="memberrow__status">{member.statusText}</span>
                       )}

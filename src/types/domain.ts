@@ -187,6 +187,8 @@ export interface Role {
   /** shown in the roles panel so members understand how to earn it */
   earnedBy?: string;
   hoisted: boolean;
+  /** Lets members holding this role show this community beside their global name. */
+  allowsAffiliation?: boolean;
   /**
    * The role every member holds on joining. Exactly one per server, it cannot
    * be deleted, and it is what stops a fresh server from being owner-only.

@@ -178,9 +178,7 @@
   width: var(--affiliation-size);
   height: var(--affiliation-size);
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, #fff 22%, transparent);
   border-radius: 4px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / .24);
   color: #fff;
   font: 700 calc(var(--affiliation-size) * .42)/1 var(--font-ui);
   letter-spacing: -.04em;
@@ -199,10 +197,18 @@
   background: var(--surface-content);
 }
 
-.profile__affiliation-field > span { font-size: var(--text-sm); font-weight: 600; }
-.profile__affiliation-field > span small { margin-left: var(--space-3); color: var(--accent-text); font: var(--text-xs)/1 var(--font-mono); text-transform: uppercase; }
-.profile__affiliation-field select { min-height: 36px; padding: 0 var(--space-4); color: var(--text-primary); background: var(--surface-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
-.profile__affiliation-field > small { color: var(--text-muted); }
+.profile__affiliation-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+}
+
+.profile__affiliation-option input { accent-color: var(--accent); }
+.profile__affiliation-option > span:last-child { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.profile__affiliation-option strong { font-size: var(--text-sm); font-weight: 600; }
+.profile__affiliation-option small { color: var(--text-muted); }
+.profile__affiliation-option small span { margin-left: var(--space-2); color: var(--accent-text); font: var(--text-xs)/1 var(--font-mono); text-transform: uppercase; }
 
 .profile__handle {
   font-family: var(--font-mono);

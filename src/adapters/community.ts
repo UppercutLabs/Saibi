@@ -489,6 +489,7 @@ export interface RoleDraft {
   reputationThreshold: number | null;
   earnedBy: string | null;
   hoisted: boolean;
+  allowsAffiliation: boolean;
 }
 
 function roleToRow(patch: Partial<RoleDraft>) {
@@ -502,6 +503,7 @@ function roleToRow(patch: Partial<RoleDraft>) {
   if (patch.reputationThreshold !== undefined) row.reputation_threshold = patch.reputationThreshold;
   if (patch.earnedBy !== undefined) row.earned_by = patch.earnedBy;
   if (patch.hoisted !== undefined) row.hoisted = patch.hoisted;
+  if (patch.allowsAffiliation !== undefined) row.allow_affiliation = patch.allowsAffiliation;
   return row;
 }
 

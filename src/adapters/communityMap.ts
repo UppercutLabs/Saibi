@@ -83,6 +83,7 @@ export interface RoleRow {
   reputation_threshold: number | null;
   earned_by: string | null;
   hoisted: boolean;
+  allow_affiliation?: boolean;
   is_default: boolean;
 }
 
@@ -255,6 +256,7 @@ export function mapRole(row: RoleRow): Role {
     reputationThreshold: row.reputation_threshold ?? undefined,
     earnedBy: row.earned_by ?? undefined,
     hoisted: row.hoisted,
+    allowsAffiliation: row.allow_affiliation ?? false,
     isDefault: row.is_default,
   };
 }

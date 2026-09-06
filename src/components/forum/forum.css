@@ -554,7 +554,7 @@
   font-size: var(--text-xs);
   color: var(--text-secondary);
   background: var(--surface-input);
-  border-left: 2px solid var(--border-strong);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
 }
 

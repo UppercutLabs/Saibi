@@ -647,8 +647,9 @@ export async function joinProject(projectId: ID, memberId: ID, leave = false): P
  *
  * `fields` is whatever `repoToRow` produced from the GitHub API, so this stays
  * ignorant of GitHub's shape: the caller maps, this one writes. Linking the
- * same repository twice updates the row rather than adding a second card, which
- * is what the unique index on (server_id, github_id) is for.
+ * same repository twice updates the row rather than adding a second card. The
+ * database uses a full unique index here so Postgres can infer this conflict
+ * target directly; null GitHub ids remain distinct under normal unique rules.
  */
 export async function linkRepository(input: {
   serverId: ID;

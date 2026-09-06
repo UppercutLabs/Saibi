@@ -7,9 +7,10 @@ import { loadEligibleAffiliations, setProfileAffiliation } from '../../adapters/
 import { initialsFrom } from '../../adapters/communityMap';
 import { patchMember } from '../../data/members';
 import { useStore } from '../../state/store';
-import type { CommunityAffiliation, Member } from '../../types/domain';
+import type { CommunityAffiliation as CommunityAffiliationData, Member } from '../../types/domain';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/primitives';
+import { CommunityAffiliation } from './CommunityAffiliation';
 
 export function EditProfile({
   member,
@@ -26,7 +27,7 @@ export function EditProfile({
   const [pronouns, setPronouns] = useState(member.pronouns ?? '');
   const [location, setLocation] = useState(member.location ?? '');
   const [affiliationId, setAffiliationId] = useState(member.affiliation?.serverId ?? '');
-  const [eligibleAffiliations, setEligibleAffiliations] = useState<CommunityAffiliation[]>(
+  const [eligibleAffiliations, setEligibleAffiliations] = useState<CommunityAffiliationData[]>(
     member.affiliation ? [member.affiliation] : [],
   );
   const [busy, setBusy] = useState(false);
@@ -184,25 +185,26 @@ export function EditProfile({
         }}
       />
       {eligibleAffiliations.length > 0 && (
-        <label className="profile__affiliation-field">
-          <span>
-            Founder affiliation <small>Paid plan</small>
-          </span>
-          <select
-            value={affiliationId}
-            disabled={busy}
-            onChange={(event) => {
-              setAffiliationId(event.target.value);
-              setSaved(false);
-            }}
-          >
-            <option value="">Do not show a community</option>
-            {eligibleAffiliations.map((option) => (
-              <option key={option.serverId} value={option.serverId}>{option.name}</option>
-            ))}
-          </select>
-          <small>Shows this community’s square mark beside your name across Saibi.</small>
-        </label>
+        <div className="profile__affiliation-field">
+          {eligibleAffiliations.map((option) => (
+            <label className="profile__affiliation-option" key={option.serverId}>
+              <input
+                type="checkbox"
+                checked={affiliationId === option.serverId}
+                disabled={busy}
+                onChange={(event) => {
+                  setAffiliationId(event.target.checked ? option.serverId : '');
+                  setSaved(false);
+                }}
+              />
+              <CommunityAffiliation affiliation={option} size={26} />
+              <span>
+                <strong>Show Affiliation Badge</strong>
+                <small>{option.name}<span>Paid plan</span></small>
+              </span>
+            </label>
+          ))}
+        </div>
       )}
       <div className="profile__selfactions">
         <p className="profile__edithint">This identity is the same in every server.</p>

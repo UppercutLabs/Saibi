@@ -748,7 +748,16 @@
   text-align: left;
 }
 
+.memberrow__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
 .memberrow__name {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: var(--text-base);
   font-weight: 550;
   overflow: hidden;
@@ -1001,7 +1010,6 @@
   padding: var(--space-5) var(--space-5);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--toast-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   animation: toast-in var(--dur-slow) var(--ease-out);

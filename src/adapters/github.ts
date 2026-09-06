@@ -95,10 +95,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 404) {
     throw new GitHubError(
       token
-        ? 'That repository does not exist, or your GitHub authorisation does not cover it.'
+        ? 'That repository does not exist, or GitHub has not granted Saibi access to private repositories. Reconnect GitHub to grant access.'
         : 'That repository does not exist, or it is private. Connect GitHub to reach private repositories.',
       404,
-      !token,
+      true,
     );
   }
   if (response.status === 401) {

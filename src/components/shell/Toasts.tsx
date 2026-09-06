@@ -33,7 +33,7 @@ export function Toasts() {
       {state.toasts.slice(-4).map((toast) => {
         const { color, Icon } = TONE[toast.tone];
         return (
-          <div key={toast.id} className="toast" style={{ '--toast-color': color } as React.CSSProperties}>
+          <div key={toast.id} className="toast">
             <Icon size={17} weight="fill" style={{ color, flex: 'none' }} aria-hidden="true" />
             <div className="toast__text">
               <p className="toast__title">{toast.title}</p>

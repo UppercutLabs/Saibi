@@ -65,6 +65,7 @@ function draftFrom(role: Role): RoleDraft {
     reputationThreshold: role.reputationThreshold ?? null,
     earnedBy: role.earnedBy ?? null,
     hoisted: role.hoisted,
+    allowsAffiliation: role.allowsAffiliation ?? false,
   };
 }
 
@@ -135,6 +136,7 @@ export function RolesPanel() {
         reputationThreshold: null,
         earnedBy: null,
         hoisted: false,
+        allowsAffiliation: false,
       });
       upsertRole(role);
       setSelectedId(role.id);
@@ -315,6 +317,7 @@ function patchToRole(patch: Partial<RoleDraft>): Partial<Role> {
   }
   if (patch.earnedBy !== undefined) out.earnedBy = patch.earnedBy ?? undefined;
   if (patch.hoisted !== undefined) out.hoisted = patch.hoisted;
+  if (patch.allowsAffiliation !== undefined) out.allowsAffiliation = patch.allowsAffiliation;
   return out;
 }
 
@@ -524,6 +527,23 @@ function RoleEditor({
               </span>
             </span>
           </label>
+
+          {isOwner && (
+            <label className="field field--row">
+              <input
+                type="checkbox"
+                checked={role.allowsAffiliation ?? false}
+                disabled={!editable}
+                onChange={(event) => onPatch({ allowsAffiliation: event.target.checked })}
+              />
+              <span>
+                <span className="field__label">Let this role display the community affiliation</span>
+                <span className="field__hint">
+                  Members holding this role may choose to show this server’s square badge beside their name. This is a paid server feature.
+                </span>
+              </span>
+            </label>
+          )}
 
           <label className="field">
             <span className="field__label">Grant automatically at reputation</span>
