@@ -283,7 +283,12 @@ export function MessageRow({
           <div className="msg__body">{renderRichText(message.body, state.currentMemberId)}</div>
         )}
 
-        {message.code && <CodeBlock attachment={message.code} />}
+        {message.code && (
+          <CodeBlock
+            attachment={message.code}
+            messageId={isLiveCommunity && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(message.id) ? message.id : undefined}
+          />
+        )}
         {repository && <RepoCard repository={repository} compact />}
         {event && <EventCard event={event} compact />}
 

@@ -543,6 +543,18 @@ export interface CodeAttachment {
   path?: string;
 }
 
+export interface CodeComment {
+  id: ID;
+  messageId: ID;
+  authorId: ID;
+  lineStart: number;
+  lineEnd: number;
+  body: string;
+  /** replacement for the selected range; absent for an ordinary comment */
+  suggestedCode?: string;
+  createdAt: string;
+}
+
 export interface Message {
   id: ID;
   /**

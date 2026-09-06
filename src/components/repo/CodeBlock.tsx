@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowsOutSimpleIcon,
   ArrowsInSimpleIcon,
@@ -9,12 +9,14 @@ import {
 } from '@phosphor-icons/react';
 
 import { agentAdapter } from '../../adapters';
+import { loadCodeComments, subscribeCodeComments } from '../../adapters/code-review';
 import { highlightLines, languageLabel } from '../../lib/highlight';
 import { useStore } from '../../state/store';
-import type { CodeAttachment } from '../../types/domain';
+import type { CodeAttachment, CodeComment, ID } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import type { MenuSpec } from '../menu/types';
 import { Chip, IconButton } from '../ui/primitives';
+import { CodeReviewPanel, type ReviewMode } from './CodeReviewPanel';
 import './code-block.css';
 
 const COLLAPSED_LINES = 14;
@@ -25,6 +27,8 @@ interface CodeBlockProps {
   density?: 'inline' | 'full';
   onDiscussLine?: (line: number, text: string) => void;
   onCreateIssue?: (attachment: CodeAttachment) => void;
+  /** enables collaborative line comments and suggestions for a persisted message */
+  messageId?: ID;
 }
 
 /**
@@ -33,7 +37,7 @@ interface CodeBlockProps {
  * the source file rather than starting at one, so a snippet lifted out of a
  * repository still points at the right place.
  */
-export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCreateIssue }: CodeBlockProps) {
+export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCreateIssue, messageId }: CodeBlockProps) {
   const { handler, open } = useContextMenu();
   const { state } = useStore();
   const [expanded, setExpanded] = useState(density === 'full');
@@ -41,6 +45,9 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
   const [activeLine, setActiveLine] = useState<number | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [selection, setSelection] = useState<[number, number] | null>(null);
+  const [reviewMode, setReviewMode] = useState<ReviewMode | null>(null);
+  const [comments, setComments] = useState<CodeComment[]>([]);
 
   // The agent belongs to the server the block is being read in. There is no
   // global agent to fall back on, which is why an explanation is unavailable
@@ -54,6 +61,20 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
 
   const overflows = lines.length > COLLAPSED_LINES;
   const visible = expanded ? lines : lines.slice(0, COLLAPSED_LINES);
+
+  useEffect(() => {
+    if (!messageId) return;
+    let active = true;
+    const addComment = (comment: CodeComment) => {
+      if (!active) return;
+      setComments((current) => current.some((item) => item.id === comment.id) ? current : [...current, comment]);
+    };
+    void loadCodeComments(messageId)
+      .then((next) => { if (active) setComments(next); })
+      .catch(() => { /* The code remains readable if review data is unavailable. */ });
+    const unsubscribe = subscribeCodeComments(messageId, addComment);
+    return () => { active = false; unsubscribe(); };
+  }, [messageId]);
 
   const copy = async (text: string) => {
     try {
@@ -89,6 +110,26 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
   };
 
   const lineNumberOf = (index: number) => attachment.startLine + index;
+
+  const selectLine = (number: number, extend: boolean) => {
+    if (!messageId) return;
+    setReviewMode(null);
+    setSelection((current) => {
+      if (!current) return [number, number];
+      if (extend || current[0] === current[1]) {
+        if (current[0] === number && current[1] === number) return null;
+        return [Math.min(current[0], number), Math.max(current[1], number)];
+      }
+      return [number, number];
+    });
+  };
+
+  const selectedCode = selection
+    ? attachment.code.split('\n').slice(
+        selection[0] - attachment.startLine,
+        selection[1] - attachment.startLine + 1,
+      ).join('\n')
+    : '';
 
   const codeMenu = (index?: number): MenuSpec => {
     const lineNumber = index === undefined ? undefined : lineNumberOf(index);
@@ -182,6 +223,7 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
                   key={number}
                   className="code__row"
                   data-active={activeLine === number || undefined}
+                  data-selected={selection && number >= selection[0] && number <= selection[1] || undefined}
                   onMouseEnter={() => setActiveLine(number)}
                   onMouseLeave={() => setActiveLine((c) => (c === number ? null : c))}
                   onContextMenu={handler(() => codeMenu(index))}
@@ -190,9 +232,13 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
                     <button
                       type="button"
                       className="code__linebtn"
-                      aria-label={`Line ${number}. Discuss or copy`}
+                      aria-label={messageId ? `Line ${number}. Select for review` : `Line ${number}. Discuss or copy`}
                       onFocus={() => setActiveLine(number)}
                       onClick={(event) => {
+                        if (messageId) {
+                          selectLine(number, event.shiftKey);
+                          return;
+                        }
                         const rect = event.currentTarget.getBoundingClientRect();
                         open(codeMenu(index), { x: rect.right + 4, y: rect.bottom }, event.currentTarget);
                       }}
@@ -235,6 +281,28 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
             </div>
           )}
         </div>
+      )}
+
+      {messageId && (
+        <CodeReviewPanel
+          messageId={messageId}
+          authorId={state.currentMemberId}
+          selection={selection}
+          selectedCode={selectedCode}
+          sourceCode={attachment.code}
+          sourceStartLine={attachment.startLine}
+          comments={comments}
+          mode={reviewMode}
+          onModeChange={setReviewMode}
+          onCreated={(comment) => {
+            setComments((current) => current.some((item) => item.id === comment.id) ? current : [...current, comment]);
+            setSelection(null);
+          }}
+          onSelectRange={(range) => {
+            setSelection(range);
+            setExpanded(true);
+          }}
+        />
       )}
     </figure>
   );

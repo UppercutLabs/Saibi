@@ -64,6 +64,11 @@
   background: color-mix(in srgb, var(--accent-text) 7%, transparent);
 }
 
+.code__row[data-selected] {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
 .code__gutter {
   width: 1%;
   padding: 0;
@@ -89,6 +94,11 @@
 .code__row[data-active] .code__linebtn {
   color: var(--text-primary);
   background: color-mix(in srgb, var(--accent-text) 12%, transparent);
+}
+
+.code__row[data-selected] .code__linebtn {
+  color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .code__line {
@@ -154,6 +164,183 @@
   margin-top: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+/* ------------------------------------------------ collaborative code review */
+
+.code-review {
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+.code-review__selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 43px;
+  padding: 7px 10px 7px 15px;
+}
+
+.code-review__selection > span {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.code-review__selection > span strong { color: var(--accent-text); }
+.code-review__selection > div { display: flex; gap: 5px; }
+
+.code-review__selection button,
+.code-review__composer footer button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+  padding: 0 9px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.code-review__selection button:hover,
+.code-review__selection button[data-active] {
+  color: var(--text-primary);
+  background: var(--surface-active);
+  border-color: var(--border-strong);
+}
+
+.code-review__composer {
+  margin: 0 11px 11px;
+  overflow: hidden;
+  background: var(--surface-input);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border-subtle));
+  border-radius: 10px;
+}
+
+.code-review__composer > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 8px 0 12px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.code-review__note {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  padding: 11px 12px;
+  resize: vertical;
+  color: var(--text-primary);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.code-review__composer footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 42px;
+  padding: 6px 8px 6px 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.code-review__composer footer > span { color: var(--text-muted); font-family: var(--font-mono); font-size: 9px; }
+.code-review__composer footer button { color: white; background: var(--accent); border-color: transparent; }
+.code-review__composer footer button:disabled { opacity: .45; }
+.code-review__error { color: var(--danger) !important; }
+
+.code-review__diff-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--code-bg);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.code-review__removed,
+.code-review__added {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-x: auto;
+}
+
+.code-review__removed { background: color-mix(in srgb, #ef143e 8%, transparent); }
+.code-review__added { background: color-mix(in srgb, #2fbf71 8%, transparent); }
+
+.code-review__removed code,
+.code-review__added code {
+  display: flex;
+  min-height: 19px;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 19px;
+  white-space: pre;
+}
+
+.code-review__removed code i,
+.code-review__added code i {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  color: #ef5572;
+  font-style: normal;
+}
+
+.code-review__added code i { color: #51d58c; }
+.code-review__replacement { position: relative; min-height: 86px; background: color-mix(in srgb, #2fbf71 8%, transparent); }
+.code-review__replacement > i { position: absolute; top: 10px; left: 10px; color: #51d58c; font: 10px var(--font-mono); font-style: normal; pointer-events: none; }
+.code-review__replacement textarea { width: 100%; height: 100%; min-height: 86px; padding: 8px 10px 8px 28px; resize: vertical; color: var(--text-primary); background: transparent; border: 0; outline: 0; font: 10px/19px var(--font-mono); white-space: pre; tab-size: 2; }
+
+.code-review__threads {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.code-review__threads > li {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.code-review__threads > li + li { border-top: 1px solid var(--border-subtle); }
+.code-review__threads header { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.code-review__threads header strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.code-review__threads header button { flex: none; padding: 2px 5px; color: var(--accent-text); background: var(--accent-soft); border-radius: 4px; font: 9px var(--font-mono); }
+.code-review__threads header time { margin-left: auto; color: var(--text-muted); font-size: 9px; white-space: nowrap; }
+.code-review__threads p { margin: 5px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
+
+.code-review__proposal { margin-top: 9px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--code-bg); }
+.code-review__proposal > span { display: flex; align-items: center; gap: 6px; padding: 7px 9px; color: var(--text-muted); background: var(--surface-content); border-bottom: 1px solid var(--border-subtle); font: 9px var(--font-mono); text-transform: uppercase; }
+
+.code-review__empty { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; color: var(--text-muted); font-size: 10px; }
+
+@media (max-width: 560px) {
+  .code-review__selection { align-items: flex-start; flex-direction: column; padding-block: 10px; }
+  .code-review__diff-editor { grid-template-columns: 1fr; }
 }
 
 /* Prism token colours resolve from theme tokens, so a theme change recolours
