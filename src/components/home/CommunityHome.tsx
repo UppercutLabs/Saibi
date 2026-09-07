@@ -1,9 +1,11 @@
+import { FirstWeek } from './FirstWeek';
+import { visibleSpaces } from '../../state/selectors';
 import { useEffect, useState } from 'react';
 import { ArrowRightIcon, CalendarBlankIcon, ChatCircleDotsIcon, MegaphoneSimpleIcon, UsersThreeIcon } from '@phosphor-icons/react';
 
 import { loadCommunityUpdates } from '../../adapters/updates';
 import { members } from '../../data/members';
-import { serverById, spaces } from '../../data/servers';
+import { serverById } from '../../data/servers';
 import { formatCountdown, formatEventTime, formatRelative } from '../../lib/time';
 import { renderRichText } from '../../lib/richText';
 import { useStore } from '../../state/store';
@@ -31,7 +33,7 @@ export function CommunityHome({ space }: { space: Space }) {
     .filter((event) => event.serverId === space.serverId && (state.eventStatus[event.id] ?? event.proposalStatus) === 'approved')
     .filter((event) => new Date(event.startsAt).getTime() >= openedAt)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const serverSpaces = spaces.filter((item) => item.serverId === space.serverId);
+  const serverSpaces = visibleSpaces(state, space.serverId);
   const updatesSpace = serverSpaces.find((item) => item.type === 'updates');
   const eventsSpace = serverSpaces.find((item) => item.type === 'event');
   const chatSpace = serverSpaces.find((item) => item.type === 'chat' && item.name === 'general') ?? serverSpaces.find((item) => item.type === 'chat');
@@ -53,6 +55,9 @@ export function CommunityHome({ space }: { space: Space }) {
         </div>
       </section>
 
+      <FirstWeek key={`${state.currentMemberId}:${space.serverId}`} space={space} hasUpdates={updates.length > 0} onUpdate={() => {
+        void loadCommunityUpdates(space.serverId).then((items) => setUpdates(items.filter((item) => item.status === 'published'))).catch(() => undefined);
+      }} />
       <div className="communityhome__grid">
         <section className="homecard homecard--update">
           <header><span><MegaphoneSimpleIcon size={16} /> Latest from the team</span>{updatesSpace && <button onClick={() => open(updatesSpace)}>All updates <ArrowRightIcon size={13} /></button>}</header>

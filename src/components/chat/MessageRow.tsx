@@ -1,3 +1,5 @@
+import { githubLinks } from '../../lib/smartShare';
+import { GitHubChangeCard } from '../repo/GitHubChangeCard';
 import { useState } from 'react';
 import {
   ArrowBendUpLeftIcon,
@@ -283,6 +285,7 @@ export function MessageRow({
           <div className="msg__body">{renderRichText(message.body, state.currentMemberId)}</div>
         )}
 
+        {githubLinks(message.body).map((url) => <GitHubChangeCard key={url} url={url} />)}
         {message.code && (
           <CodeBlock
             attachment={message.code}

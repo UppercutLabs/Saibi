@@ -1,3 +1,4 @@
+import { CommunitySetupGuide } from '../onboarding/CommunitySetupGuide';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftIcon,
@@ -323,10 +324,7 @@ export function Onboarding({
                       disabled={busy}
                     />
                   </label>
-                  <p className="onboarding__hint">
-                    We’ll start you off with a general chat and a member role. The rest is yours to
-                    shape.
-                  </p>
+<CommunitySetupGuide />
                 </>
               ) : (
                 <>

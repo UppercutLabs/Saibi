@@ -1,3 +1,4 @@
+import { CommunitySetupGuide } from '../onboarding/CommunitySetupGuide';
 import { useState } from 'react';
 import { PlusCircleIcon, SignInIcon } from '@phosphor-icons/react';
 
@@ -120,10 +121,7 @@ function CreateServerForm({ onDone, onBack }: { onDone: () => void; onBack: () =
         />
       </label>
 
-      <p className="field__hint">
-        The rail will show <strong>{tag}</strong>. You get a General category, a{' '}
-        <code>#general</code> space and a Member role that everyone who joins receives.
-      </p>
+<CommunitySetupGuide />
 
       {error && <p className="addserver__error">{error}</p>}
 

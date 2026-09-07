@@ -1,3 +1,4 @@
+import './github-change.css';
 import { ArrowUpRightIcon, GitCommitIcon, GithubLogoIcon, GitPullRequestIcon, TagIcon } from '@phosphor-icons/react';
 import { parseGitHubChangeUrl, type GitHubChangeRef } from '../../lib/githubChange';
 

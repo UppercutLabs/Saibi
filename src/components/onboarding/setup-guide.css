@@ -1,0 +1,6 @@
+.setup-guide { padding: 16px; border: 1px solid var(--border-subtle, #343744); border-radius: 12px; background: var(--surface-raised, #161923); }
+.setup-guide > strong { font-size: 13px; }
+.setup-guide p, .setup-guide small { color: var(--text-muted, #a2a6b6); font-size: 12px; line-height: 1.5; }
+.setup-guide ol { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 12px; }
+.setup-guide li { display: grid; grid-template-columns: 72px 1fr; gap: 10px; font-size: 12px; }
+.setup-guide li span { color: var(--text-secondary, #bec1ce); }

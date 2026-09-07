@@ -99,16 +99,6 @@
 .updateeditor__recent button code { color: var(--text-muted); font-size: 9px; }
 .updateeditor__url-error { margin: -8px 0 0; color: var(--danger); font-size: 11px; }
 
-.github-change { display: flex; align-items: center; gap: 12px; min-width: 0; margin-top: 17px; padding: 13px; color: var(--text-primary); background: color-mix(in srgb, var(--surface-input) 76%, transparent); border: 1px solid var(--border-subtle); border-radius: 11px; text-decoration: none; transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-.github-change:hover { border-color: var(--border-strong); transform: translateY(-1px); }
-.github-change__icon { display: grid; flex: none; place-items: center; width: 35px; height: 35px; color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 9px; }
-.github-change__content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.github-change__repo { display: flex; align-items: center; gap: 4px; overflow: hidden; color: var(--text-muted); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
-.github-change__title { margin-top: 3px; overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.github-change__meta { display: flex; align-items: center; gap: 7px; margin-top: 5px; color: var(--text-muted); font-family: var(--font-mono); font-size: 9px; }
-.github-change__meta b { padding: 2px 5px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 4px; font-weight: 650; text-transform: uppercase; }
-.github-change__meta code { font-size: inherit; }
-.github-change__open { flex: none; color: var(--text-muted); }
 .field__label { display: flex; align-items: center; gap: 6px; }
 
 @media (max-width: 800px) {
@@ -134,3 +124,24 @@
   .updatecard__meta .chip:first-of-type { margin-left: 0; }
   .updateeditor__row { grid-template-columns: 1fr; }
 }
+.first-week, .catch-up { margin: 20px 0; padding: 22px; background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 15px; }
+.first-week > header, .catch-up > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.first-week header small, .catch-up header small { color: var(--text-muted); font: 10px var(--font-mono); letter-spacing: .06em; }
+.first-week h3, .catch-up h3 { margin: 6px 0 14px; font-size: 19px; }
+.first-week header > button, .catch-up header > span { font-size: 11px; color: var(--text-muted); }
+.first-week__host { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-secondary); }
+.first-week__steps { display: grid; gap: 8px; }
+.first-week__steps > button, .catch-up__attention > button { display: flex; align-items: center; width: 100%; gap: 12px; padding: 12px; border-radius: 9px; text-align: left; }
+.first-week__steps > button:hover, .catch-up button:hover { background: var(--surface-hover); }
+.first-week__steps > button > span, .catch-up__attention button > span { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.first-week__steps strong { font-size: 13px; }
+.first-week__steps small, .catch-up p { color: var(--text-muted); font-size: 12px; }
+.first-week__steps svg { color: var(--accent-text); flex: none; }
+.catch-up__attention > strong { font-size: 12px; }
+.catch-up__attention b { font-size: 12px; }
+.catch-up__attention small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: 11px; }
+.catch-up__attention time { color: var(--text-muted); font-size: 10px; flex: none; }
+.catch-up__spaces { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.catch-up__spaces button { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--border-subtle); border-radius: 9px; font-size: 12px; }
+.catch-up__spaces small { color: var(--text-muted); }
+@media (max-width: 520px) { .first-week, .catch-up { padding: 15px; } .catch-up > header { align-items: flex-start; flex-direction: column; } }

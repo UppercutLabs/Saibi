@@ -8,6 +8,7 @@ export interface GitHubChangeRef {
 export function parseGitHubChangeUrl(input: string): GitHubChangeRef | null {
   try {
     const url = new URL(input);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return null;
     if (!['github.com', 'www.github.com'].includes(url.hostname.toLowerCase())) return null;
     const [owner, repository, section, ref, detail] = url.pathname.split('/').filter(Boolean);
     if (!owner || !repository) return null;

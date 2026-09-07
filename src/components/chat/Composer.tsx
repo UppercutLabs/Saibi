@@ -1,3 +1,5 @@
+import { fencedSnippet, githubLinks } from '../../lib/smartShare';
+import { GitHubChangeCard } from '../repo/GitHubChangeCard';
 import { useEffect, useRef, useState } from 'react';
 import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon, XIcon } from '@phosphor-icons/react';
 
@@ -39,6 +41,8 @@ export function Composer({
   allowAttachments = true,
 }: ComposerProps) {
   const { state, dispatch } = useStore();
+  const suggestedSnippet = fencedSnippet(value);
+  const previewLinks = githubLinks(value);
   const [sending, setSending] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -190,6 +194,10 @@ export function Composer({
           onHover={setMentionIndex}
         />
       )}
+      {!snippet && suggestedSnippet && <button className="composer__smart-share" type="button" onClick={() => {
+        setSnippet(suggestedSnippet); onChange('');
+      }}><CodeIcon size={16} /> Turn this code into a highlighted snippet</button>}
+      {previewLinks.length > 0 && <details className="composer__link-preview"><summary>GitHub preview · {previewLinks.length} {previewLinks.length === 1 ? 'link' : 'links'}</summary>{previewLinks.map((url) => <GitHubChangeCard key={url} url={url} />)}</details>}
       {snippetOpen && (
         <CodeSnippetEditor
           initial={snippet}

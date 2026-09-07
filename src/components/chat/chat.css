@@ -959,3 +959,6 @@
 .pins__body { color: var(--text-secondary); line-height: var(--leading-relaxed); white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg__link { color: var(--accent-text); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; }
 .msg__link:hover { text-decoration-color: currentColor; }
+.composer__smart-share { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; color: var(--accent-text); background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 9px; font-size: 12px; }
+.composer__link-preview { margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: 9px; font-size: 11px; color: var(--text-secondary); max-height: 210px; overflow: auto; }
+.composer__link-preview summary { cursor: pointer; }
