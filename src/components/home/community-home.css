@@ -1,8 +1,11 @@
 .communityhome,
 .updatespace {
-  width: min(1080px, calc(100% - 48px));
-  margin: 0 auto;
-  padding: 36px 0 64px;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 36px max(24px, calc((100% - 1080px) / 2)) 64px;
+  overflow-y: auto;
 }
 
 .communityhome__hero {
@@ -103,7 +106,7 @@
 
 @media (max-width: 800px) {
   .communityhome,
-  .updatespace { width: min(100% - 28px, 680px); padding-top: 20px; }
+  .updatespace { padding: 20px 14px 64px; }
   .communityhome__hero { align-items: flex-start; flex-direction: column; padding: 24px; }
   .communityhome__pulse { padding-left: 94px; }
   .communityhome__grid,
