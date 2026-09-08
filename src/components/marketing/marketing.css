@@ -367,6 +367,12 @@ body.public-page {
   cursor: wait;
   opacity: 0.65;
 }
+.m-button[aria-disabled='true'] {
+  cursor: default;
+}
+.m-button[aria-disabled='true']:hover {
+  transform: none;
+}
 .marketing .m-button--red,
 .welcome .m-button--red {
   background: #d81036;

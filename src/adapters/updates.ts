@@ -1,5 +1,7 @@
 import { publishedGitHubChanges } from '../lib/publishedGitHubChange';
 import { supabase } from '../lib/supabase';
+import { isOrbitServer } from '../data/orbit';
+import { addOrbitUpdate, loadOrbitUpdates, publishOrbitUpdate } from '../data/orbitContent';
 import type {
   CommunityUpdate,
   CommunityUpdateAudience,
@@ -41,6 +43,8 @@ const mapUpdate = (row: CommunityUpdateRow): CommunityUpdate => ({
 });
 
 export async function loadCommunityUpdates(serverId: ID): Promise<CommunityUpdate[]> {
+  if (isOrbitServer(serverId)) return loadOrbitUpdates();
+
   const { data, error } = await supabase
     .from('community_updates')
     .select('*')
@@ -63,6 +67,24 @@ export async function createCommunityUpdate(input: {
   eventId?: ID;
 }): Promise<CommunityUpdate> {
   const now = new Date().toISOString();
+  if (isOrbitServer(input.serverId)) {
+    return addOrbitUpdate({
+      id: `update-orbit-${crypto.randomUUID()}`,
+      serverId: input.serverId,
+      authorId: input.authorId,
+      title: input.title.trim(),
+      body: input.body.trim(),
+      audience: input.audience,
+      status: input.status,
+      githubUrl: input.githubUrl?.trim() || undefined,
+      githubChanges: publishedGitHubChanges(input.githubChanges),
+      eventId: input.eventId || undefined,
+      publishedAt: input.status === 'published' ? now : undefined,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
   const { data, error } = await supabase
     .from('community_updates')
     .insert({
@@ -85,6 +107,12 @@ export async function createCommunityUpdate(input: {
 }
 
 export async function publishCommunityUpdate(id: ID): Promise<CommunityUpdate> {
+  if (id.startsWith('update-orbit-')) {
+    const update = publishOrbitUpdate(id);
+    if (!update) throw new Error('That Orbit update could not be found.');
+    return update;
+  }
+
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from('community_updates')

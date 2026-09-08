@@ -1,6 +1,31 @@
 import { supabase } from '../lib/supabase';
 import type { CodeComment, ID } from '../types/domain';
 
+const orbitReviewId = 'msg-orbit-review';
+let orbitComments: CodeComment[] = [
+  {
+    id: 'review-orbit-1',
+    messageId: orbitReviewId,
+    authorId: 'm-orbit-jonah',
+    lineStart: 24,
+    lineEnd: 26,
+    body: 'This is the right behaviour. Could we also keep the subscription callback stable across cache refreshes?',
+    createdAt: '2026-09-08T08:34:00Z',
+  },
+  {
+    id: 'review-orbit-2',
+    messageId: orbitReviewId,
+    authorId: 'm-orbit-amara',
+    lineStart: 28,
+    lineEnd: 28,
+    body: 'Small cleanup before merge.',
+    suggestedCode: '    return () => channel.unsubscribe();',
+    createdAt: '2026-09-08T08:48:00Z',
+  },
+];
+
+const isOrbitReview = (messageId: ID) => messageId.startsWith('msg-orbit-');
+
 interface CodeCommentRow {
   id: string;
   message_id: string;
@@ -24,6 +49,10 @@ const mapCodeComment = (row: CodeCommentRow): CodeComment => ({
 });
 
 export async function loadCodeComments(messageId: ID): Promise<CodeComment[]> {
+  if (isOrbitReview(messageId)) {
+    return orbitComments.filter((comment) => comment.messageId === messageId);
+  }
+
   const { data, error } = await supabase
     .from('message_code_comments')
     .select('*')
@@ -41,6 +70,21 @@ export async function createCodeComment(input: {
   body: string;
   suggestedCode?: string;
 }): Promise<CodeComment> {
+  if (isOrbitReview(input.messageId)) {
+    const comment: CodeComment = {
+      id: `review-orbit-${crypto.randomUUID()}`,
+      messageId: input.messageId,
+      authorId: input.authorId,
+      lineStart: input.lineStart,
+      lineEnd: input.lineEnd,
+      body: input.body.trim(),
+      suggestedCode: input.suggestedCode,
+      createdAt: new Date().toISOString(),
+    };
+    orbitComments = [...orbitComments, comment];
+    return comment;
+  }
+
   const { data, error } = await supabase
     .from('message_code_comments')
     .insert({
@@ -61,6 +105,8 @@ export function subscribeCodeComments(
   messageId: ID,
   onComment: (comment: CodeComment) => void,
 ): () => void {
+  if (isOrbitReview(messageId)) return () => undefined;
+
   const channel = supabase
     .channel(`code-review:${messageId}`)
     .on(

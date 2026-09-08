@@ -11,7 +11,6 @@ import {
   PlusIcon,
   XIcon,
 } from '@phosphor-icons/react';
-import { useAuth } from '../../auth/AuthContext';
 import { Brand } from './Brand';
 import { Companion, HeroScene } from './Scene';
 import { useMotion, useReveals } from './useMotion';
@@ -128,7 +127,7 @@ const questions = [
   ],
   [
     'How do I get started?',
-    'Continue with GitHub, then create a community or join one with an invite. A new community starts with a general chat and a member role. Add your own spaces, roles and branding as you go.',
+    'Saibi is in private development. Public access is coming soon, with a focused setup that helps founders create a community, invite their first members, and add spaces, roles and branding as they grow.',
   ],
   [
     'Do I need to connect my repositories?',
@@ -136,7 +135,7 @@ const questions = [
   ],
   [
     'What can I use today?',
-    'Chat, direct messages, repository browsing, support forums, knowledge bases, reputation, roles, projects, events and community passports are available. Saibi is still being built. Voice and video media, GitHub write actions and payments are not available yet.',
+    'The private build includes chat, direct messages, repository browsing, support forums, knowledge bases, reputation, roles, projects, events and community passports. Saibi is still being built. Voice and video media, GitHub write actions and payments are not available yet.',
   ],
   [
     'Can I use Saibi in my browser?',
@@ -144,7 +143,7 @@ const questions = [
   ],
   [
     'What does paid unlock?',
-    'Free covers belonging: spaces, roles, reputation, events, and human support forums. Pro adds a community support agent, Spaces Library, and theme authoring. Business adds product integration and extra agents. Members can join Saibi Club for identity and Community Fuel. Billing is not live yet — start free today.',
+    'Free covers belonging: spaces, roles, reputation, events, and human support forums. Pro adds a community support agent, Spaces Library, and theme authoring. Business adds product integration and extra agents. Pricing will go live when public access opens.',
   ],
 ];
 
@@ -413,14 +412,11 @@ function ProductShowcase({ motion }: { motion: boolean }) {
 }
 
 export function LandingPage() {
-  const { session } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const devRef = useRef<HTMLDivElement>(null);
   const { enabled, reduced, toggle } = useMotion();
   const root = useReveals(enabled);
-  const start = session ? '/app?intent=create' : '/login?intent=create';
-  const join = session ? '/app?intent=join' : '/login?intent=join';
   useEffect(() => {
     if (!menuOpen && !devOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -504,13 +500,9 @@ export function LandingPage() {
           </div>
         </nav>
         <div className="marketing__nav-actions">
-          <a
-            className="m-button m-button--small m-button--white"
-            href={session ? '/app' : '/login'}
-          >
-            {session ? 'Open Saibi' : 'Log in'}
-            <ArrowUpRightIcon size={16} />
-          </a>
+          <span className="m-button m-button--small m-button--white" aria-disabled="true">
+            Coming soon
+          </span>
           <button
             id="navigation-toggle"
             className="marketing__menu"
@@ -551,11 +543,9 @@ export function LandingPage() {
                 and give them reasons to stay.
               </p>
               <div className="hero__actions">
-                <a className="m-button m-button--white" href={start}>
-                  <GithubLogoIcon size={21} weight="fill" />
-                  Start your community
-                  <ArrowRightIcon size={18} />
-                </a>
+                <span className="m-button m-button--white" aria-disabled="true">
+                  Coming soon
+                </span>
                 <a className="hero__tour" href="#product">
                   Explore Saibi
                   <ArrowUpRightIcon size={18} />
@@ -852,11 +842,13 @@ export function LandingPage() {
                   href={
                     plan.hrefKey === 'contact'
                       ? 'mailto:ted.murdoch95@gmail.com?subject=Saibi%20Business'
-                      : start
+                      : '#coming-soon'
                   }
+                  aria-disabled={plan.hrefKey !== 'contact' || undefined}
+                  onClick={plan.hrefKey !== 'contact' ? (event) => event.preventDefault() : undefined}
                 >
-                  {plan.cta}
-                  <ArrowRightIcon size={18} />
+                  {plan.hrefKey === 'contact' ? plan.cta : 'Coming soon'}
+                  {plan.hrefKey === 'contact' && <ArrowRightIcon size={18} />}
                 </a>
               </article>
             ))}
@@ -913,14 +905,9 @@ export function LandingPage() {
                 with <span>your people.</span>
               </h2>
               <div className="closing__actions">
-                <a className="m-button m-button--white" href={start}>
-                  Start your community
-                  <ArrowRightIcon size={20} />
-                </a>
-                <a className="m-text-link" href={join}>
-                  Have an invite?
-                  <ArrowUpRightIcon size={19} />
-                </a>
+                <span className="m-button m-button--white" id="coming-soon" aria-disabled="true">
+                  Coming soon
+                </span>
               </div>
             </div>
             <img
@@ -936,10 +923,7 @@ export function LandingPage() {
           <Brand />
           <p>A home for people who build.</p>
           <a href="#product">Explore Saibi</a>
-          <a href={session ? '/app' : '/login'}>
-            {session ? 'Open Saibi' : 'Log in'}
-            <ArrowUpRightIcon size={15} />
-          </a>
+          <span>Coming soon</span>
           <span>© {new Date().getFullYear()} Saibi</span>
           </footer>
         </div>

@@ -22,8 +22,17 @@ import type {
 } from '../types/domain';
 import { people as conceptPeople, conversation } from '../components/concept/conceptData';
 import type { CommunitySnapshot } from '../adapters/communityMap';
+import {
+  ORBIT_ID,
+  orbitArticles,
+  orbitPassportFor,
+  orbitProjects,
+  orbitQuestions,
+  orbitRepository,
+  orbitStamps,
+} from './orbitContent';
 
-export const ORBIT_SERVER_ID = 'srv-orbit';
+export const ORBIT_SERVER_ID = ORBIT_ID;
 
 export const orbitServer: Server = {
   id: ORBIT_SERVER_ID,
@@ -51,12 +60,12 @@ export const orbitServer: Server = {
     memberPlural: 'members',
     reputation: 'reputation',
   },
-  repositoryIds: [],
+  repositoryIds: ['repo-orbit-app'],
   categories: [
     {
       id: 'cat-orbit-start',
       name: 'Start here',
-      spaceIds: ['sp-orbit-welcome', 'sp-orbit-updates'],
+      spaceIds: ['sp-orbit-home', 'sp-orbit-updates', 'sp-orbit-welcome'],
     },
     {
       id: 'cat-orbit-community',
@@ -71,7 +80,14 @@ export const orbitServer: Server = {
     {
       id: 'cat-orbit-product',
       name: 'Around the product',
-      spaceIds: ['sp-orbit-feedback', 'sp-orbit-help'],
+      spaceIds: [
+        'sp-orbit-repository',
+        'sp-orbit-roadmap',
+        'sp-orbit-feedback',
+        'sp-orbit-support',
+        'sp-orbit-knowledge',
+        'sp-orbit-help',
+      ],
     },
     {
       id: 'cat-orbit-local',
@@ -88,6 +104,15 @@ export const orbitServer: Server = {
 
 export const orbitSpaces: Space[] = [
   {
+    id: 'sp-orbit-home',
+    serverId: ORBIT_SERVER_ID,
+    type: 'home',
+    name: 'community-home',
+    topic: 'Everything worth returning for, in one place.',
+    permissionOverrides: [],
+    unread: { hasUnread: false, mentions: 0, count: 0 },
+  },
+  {
     id: 'sp-orbit-welcome',
     serverId: ORBIT_SERVER_ID,
     type: 'chat',
@@ -102,7 +127,7 @@ export const orbitSpaces: Space[] = [
   {
     id: 'sp-orbit-updates',
     serverId: ORBIT_SERVER_ID,
-    type: 'chat',
+    type: 'updates',
     name: 'updates',
     topic: 'Founder notes and product stories. Read-only for members.',
     permissionOverrides: [
@@ -128,6 +153,43 @@ export const orbitSpaces: Space[] = [
     topic: 'Digital sessions and IRL meetups. Propose something, or just turn up.',
     permissionOverrides: [],
     unread: { hasUnread: true, mentions: 0, count: 1 },
+  },
+  {
+    id: 'sp-orbit-repository',
+    serverId: ORBIT_SERVER_ID,
+    type: 'repository',
+    name: 'orbit-repository',
+    topic: 'The private repository, active work and the code behind each release.',
+    repositoryId: orbitRepository.id,
+    permissionOverrides: [],
+    unread: { hasUnread: true, mentions: 0, count: 2 },
+  },
+  {
+    id: 'sp-orbit-roadmap',
+    serverId: ORBIT_SERVER_ID,
+    type: 'project',
+    name: 'product-roadmap',
+    topic: 'What the team is building and where members can take part.',
+    permissionOverrides: [],
+    unread: { hasUnread: true, mentions: 0, count: 1 },
+  },
+  {
+    id: 'sp-orbit-support',
+    serverId: ORBIT_SERVER_ID,
+    type: 'forum',
+    name: 'support',
+    topic: 'Questions become answers, and the best answers become lasting knowledge.',
+    permissionOverrides: [],
+    unread: { hasUnread: true, mentions: 1, count: 3 },
+  },
+  {
+    id: 'sp-orbit-knowledge',
+    serverId: ORBIT_SERVER_ID,
+    type: 'knowledge',
+    name: 'knowledge-base',
+    topic: 'Trusted answers shaped by the team and community.',
+    permissionOverrides: [],
+    unread: { hasUnread: false, mentions: 0, count: 0 },
   },
 ];
 
@@ -212,9 +274,24 @@ export const orbitRoles: Role[] = [
       'moderate.members',
       'events.approve',
       'events.propose',
+      'events.checkIn',
+      'events.manageHosts',
       'message.send',
+      'message.attach',
       'message.pin',
       'message.react',
+      'knowledge.promote',
+      'knowledge.edit',
+      'solution.markAny',
+      'live.connect',
+      'live.speak',
+      'live.video',
+      'live.openRoom',
+      'live.moderate',
+      'repo.link',
+      'repo.comment',
+      'repo.viewPrivate',
+      'reputation.award',
     ],
   },
   {
@@ -460,6 +537,22 @@ export const orbitMessages: Message[] = [
     body: 'London meetup is still open for the 24th if anyone local wants a seat. Shoreditch, bring something you are making or just come talk.',
     reactions: [],
   },
+  {
+    id: 'msg-orbit-review',
+    spaceId: 'sp-orbit-feedback',
+    authorId: 'm-orbit-maya',
+    sentAt: '2026-09-08T08:12:00Z',
+    body: 'Could use another pair of eyes on the reconnect path before we ship this. I left the optimistic item in place so the collection never jumps.',
+    code: {
+      filename: 'useCollectionSync.ts',
+      language: 'typescript',
+      startLine: 18,
+      repositoryId: orbitRepository.id,
+      path: 'src/collections/useCollectionSync.ts',
+      code: orbitRepository.files[0]?.code ?? '',
+    },
+    reactions: [{ emoji: '👀', memberIds: ['m-orbit-jonah', 'm-orbit-amara'] }],
+  },
 ];
 
 const personId = (index: number) => `m-orbit-${conceptPeople[index].photo}`;
@@ -658,8 +751,8 @@ export function attachOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot 
   const you: ServerMembership = {
     memberId: snapshot.currentMemberId,
     serverId: ORBIT_SERVER_ID,
-    roleIds: ['role-orbit-member'],
-    reputation: 0,
+    roleIds: ['role-orbit-founder'],
+    reputation: 2400,
     joinedOn: new Date().toISOString().slice(0, 10),
   };
 
@@ -672,6 +765,9 @@ export function attachOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot 
             visibleServerIds: member.visibleServerIds.includes(ORBIT_SERVER_ID)
               ? member.visibleServerIds
               : [...member.visibleServerIds, ORBIT_SERVER_ID],
+            showcaseStampIds: Array.from(
+              new Set([...orbitStamps.slice(0, 3).map((stamp) => stamp.id), ...member.showcaseStampIds]),
+            ).slice(0, 5),
           }
         : member,
     ),
@@ -685,7 +781,12 @@ export function attachOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot 
     members,
     servers: [
       ...snapshot.servers,
-      { ...orbitServer, memberCount, onlineCount: Math.min(memberCount, orbitServer.onlineCount) },
+      {
+        ...orbitServer,
+        ownerId: snapshot.currentMemberId,
+        memberCount,
+        onlineCount: Math.min(memberCount, orbitServer.onlineCount),
+      },
     ],
     spaces: [...snapshot.spaces, ...orbitSpaces],
     memberships: [...snapshot.memberships, ...fixtureMemberships, you],
@@ -694,10 +795,27 @@ export function attachOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot 
     rooms: { ...snapshot.rooms, ...orbitRooms },
     events: [...snapshot.events, ...orbitEvents],
     chapters: [...snapshot.chapters, ...orbitChapters],
+    questions: [...snapshot.questions, ...orbitQuestions],
+    articles: [...(snapshot.articles ?? []), ...orbitArticles],
+    projects: [...snapshot.projects, ...orbitProjects],
+    repositories: [...snapshot.repositories, orbitRepository],
+    stamps: [...snapshot.stamps, ...orbitStamps],
+    passport: {
+      ...snapshot.passport,
+      [snapshot.currentMemberId]: [
+        ...(snapshot.passport[snapshot.currentMemberId] ?? []),
+        ...orbitPassportFor(snapshot.currentMemberId),
+      ],
+      'm-orbit-maya': orbitPassportFor('m-orbit-maya'),
+      'm-orbit-amara': orbitPassportFor('m-orbit-amara').slice(0, 2),
+    },
+    showcaseStampIds: Array.from(
+      new Set([...orbitStamps.slice(0, 3).map((stamp) => stamp.id), ...snapshot.showcaseStampIds]),
+    ).slice(0, 5),
     activeServerId: snapshot.activeServerId || ORBIT_SERVER_ID,
     activeSpaceIdByServer: {
       ...snapshot.activeSpaceIdByServer,
-      [ORBIT_SERVER_ID]: 'sp-orbit-general',
+      [ORBIT_SERVER_ID]: 'sp-orbit-home',
     },
     activeThemeByServer: {
       ...snapshot.activeThemeByServer,

@@ -1,5 +1,7 @@
 import { supabase } from '../lib/supabase';
 import type { PublishedGitHubChange, Repository } from '../types/domain';
+import { isOrbitServer } from '../data/orbit';
+import { orbitProductChanges, orbitRepository } from '../data/orbitContent';
 
 export interface GitHubConnectionStatus {
   configured: boolean;
@@ -20,11 +22,31 @@ export async function githubApp<T>(input: Record<string, unknown>): Promise<T> {
   if (data?.error) throw new Error(data.error);
   return data as T;
 }
-export const githubConnection = (serverId: string) => githubApp<GitHubConnectionStatus>({ action: 'status', serverId });
-export const connectedRepositories = (serverId: string) => githubApp<{ repositories: ConnectedGitHubRepository[] }>({ action: 'repositories', serverId });
-export const productChanges = (serverId: string, githubId: number, kind: 'releases' | 'pulls' | 'commits') => githubApp<{ changes: GitHubProductChange[] }>({ action: 'changes', serverId, githubId, kind });
+export const githubConnection = (serverId: string) => isOrbitServer(serverId)
+  ? Promise.resolve<GitHubConnectionStatus>({ configured: true, owner: true, connection: { account: 'orbit-labs', status: 'connected', syncedAt: orbitRepository.syncedAt ?? null, connectedAt: '2026-01-14T10:00:00Z' } })
+  : githubApp<GitHubConnectionStatus>({ action: 'status', serverId });
+export const connectedRepositories = (serverId: string) => isOrbitServer(serverId)
+  ? Promise.resolve({ repositories: [{ server_id: serverId, github_id: orbitRepository.githubId!, full_name: `${orbitRepository.owner}/${orbitRepository.name}`, private: true }] })
+  : githubApp<{ repositories: ConnectedGitHubRepository[] }>({ action: 'repositories', serverId });
+export const productChanges = (serverId: string, githubId: number, kind: 'releases' | 'pulls' | 'commits') => {
+  if (isOrbitServer(serverId) && githubId === orbitRepository.githubId) {
+    const expected = kind === 'releases' ? 'release' : kind === 'pulls' ? 'pull request' : 'commit';
+    return Promise.resolve({ changes: orbitProductChanges.filter((change) => change.kind === expected) });
+  }
+  return githubApp<{ changes: GitHubProductChange[] }>({ action: 'changes', serverId, githubId, kind });
+};
 
 export async function connectedRepositoryContent(serverId: string, spaceId: string, githubId: number) {
+  if (isOrbitServer(serverId) && githubId === orbitRepository.githubId) {
+    return {
+      files: orbitRepository.files,
+      readme: orbitRepository.readmeExcerpt ?? '',
+      lastCommit: orbitRepository.lastCommit ?? null,
+      issues: orbitRepository.issues ?? [],
+      pulls: orbitRepository.pullRequests ?? [],
+    };
+  }
+
   const result = await githubApp<{
     repo: { default_branch: string }; issues: any[]; pulls: any[]; commits: any[];
     files: Repository['files']; readme: string;

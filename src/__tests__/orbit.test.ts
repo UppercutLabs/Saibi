@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CommunitySnapshot } from '../adapters/communityMap';
+import { connectedRepositoryContent, githubConnection, productChanges } from '../adapters/github-app';
+import { createCommunityUpdate, loadCommunityUpdates } from '../adapters/updates';
 import {
   ORBIT_SERVER_ID,
   attachOrbitDemo,
@@ -102,5 +104,51 @@ describe('Orbit demo', () => {
         expect(members.has(participant.memberId)).toBe(true);
       }
     }
+  });
+
+  it('contains a complete founder demo across product, support and belonging', () => {
+    const next = attachOrbitDemo(empty('founder-demo'));
+    const orbit = next.servers.find((server) => server.id === ORBIT_SERVER_ID);
+    const spaceTypes = new Set(
+      next.spaces.filter((space) => space.serverId === ORBIT_SERVER_ID).map((space) => space.type),
+    );
+
+    expect(orbit?.ownerId).toBe('founder-demo');
+    expect(next.memberships.find((membership) => membership.memberId === 'founder-demo')?.roleIds)
+      .toContain('role-orbit-founder');
+    expect(next.activeSpaceIdByServer[ORBIT_SERVER_ID]).toBe('sp-orbit-home');
+    for (const type of ['home', 'updates', 'repository', 'project', 'forum', 'knowledge', 'event']) {
+      expect(spaceTypes.has(type as never)).toBe(true);
+    }
+    expect(next.repositories.some((repository) => repository.id === 'repo-orbit-app')).toBe(true);
+    expect(next.questions.some((question) => question.spaceId === 'sp-orbit-support')).toBe(true);
+    expect(next.articles?.some((article) => article.serverId === ORBIT_SERVER_ID)).toBe(true);
+    expect(next.projects.some((project) => project.spaceId === 'sp-orbit-roadmap')).toBe(true);
+    expect(next.passport['founder-demo']).toHaveLength(3);
+    expect(next.messages.some((message) => message.id === 'msg-orbit-review' && message.code)).toBe(true);
+  });
+
+  it('keeps the private repository and product-update demo self-contained', async () => {
+    const status = await githubConnection(ORBIT_SERVER_ID);
+    const changes = await productChanges(ORBIT_SERVER_ID, 7_100_042, 'pulls');
+    const repository = await connectedRepositoryContent(
+      ORBIT_SERVER_ID,
+      'sp-orbit-repository',
+      7_100_042,
+    );
+    const update = await createCommunityUpdate({
+      serverId: ORBIT_SERVER_ID,
+      authorId: 'founder-demo',
+      title: 'Demo release',
+      body: 'A founder note with product context.',
+      audience: 'everyone',
+      status: 'published',
+      githubChanges: changes.changes,
+    });
+
+    expect(status.connection?.status).toBe('connected');
+    expect(changes.changes[0]?.private).toBe(true);
+    expect(repository.files.length).toBeGreaterThan(0);
+    expect((await loadCommunityUpdates(ORBIT_SERVER_ID)).map((item) => item.id)).toContain(update.id);
   });
 });
