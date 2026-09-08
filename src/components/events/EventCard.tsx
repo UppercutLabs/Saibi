@@ -78,17 +78,6 @@ export function EventCard({
 
   return (
     <article className="event" data-variant={variant} data-compact={compact || undefined}>
-      <div
-        className="event__cover"
-        style={
-          {
-            '--ev-1': event.coverGradient[0],
-            '--ev-2': event.coverGradient[1],
-          } as React.CSSProperties
-        }
-        aria-hidden="true"
-      />
-
       <div className="event__body">
         <div className="event__labels">
           <Chip tone="neutral">{BLUEPRINT_LABEL[event.blueprint]}</Chip>

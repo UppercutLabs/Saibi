@@ -289,7 +289,12 @@ export function MessageRow({
         {message.code && (
           <CodeBlock
             attachment={message.code}
-            messageId={isLiveCommunity && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(message.id) ? message.id : undefined}
+            messageId={
+              message.id.startsWith('msg-orbit-') ||
+              (isLiveCommunity && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(message.id))
+                ? message.id
+                : undefined
+            }
           />
         )}
         {repository && <RepoCard repository={repository} compact />}
