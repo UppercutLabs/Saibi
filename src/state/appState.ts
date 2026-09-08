@@ -45,7 +45,7 @@ export type Overlay =
   | { kind: 'profile'; memberId: ID }
   | {
       kind: 'server-settings';
-      tab: 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' | 'agent';
+      tab: 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' | 'agent' | 'integrations';
     }
   | { kind: 'inventory' }
   | { kind: 'boundaries' }

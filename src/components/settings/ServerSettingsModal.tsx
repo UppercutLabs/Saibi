@@ -1,3 +1,4 @@
+import { GitHubIntegration } from './GitHubIntegration';
 import { useState } from 'react';
 import { CheckIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 
@@ -17,7 +18,7 @@ import { InvitesPanel } from './InvitesPanel';
 import { RolesPanel } from './RolesPanel';
 import './settings.css';
 
-type Tab = 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' | 'agent';
+type Tab = 'overview' | 'themes' | 'roles' | 'invites' | 'cosmetics' | 'agent' | 'integrations';
 
 export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const { state, dispatch } = useStore();
@@ -42,6 +43,7 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
           { id: 'roles', label: 'Roles', count: rolesForServer(server.id).length },
           { id: 'invites', label: 'Invites' },
           { id: 'agent', label: 'Agent' },
+          { id: 'integrations', label: 'Integrations' },
           { id: 'cosmetics', label: 'Cosmetics' },
         ]}
       />
@@ -105,6 +107,7 @@ export function ServerSettingsModal({ tab, onClose }: { tab: Tab; onClose: () =>
         {active === 'invites' && <InvitesPanel />}
 
         {active === 'agent' && <AgentPanel />}
+        {active === 'integrations' && <GitHubIntegration />}
 
         {active === 'cosmetics' && (
           <div>

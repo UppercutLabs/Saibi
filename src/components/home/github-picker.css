@@ -1,0 +1,16 @@
+.github-picker { padding: 15px; border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--surface-raised); }
+.github-picker > header { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.github-picker header small { margin-left: auto; color: var(--text-muted); }
+.github-picker p { font-size: 11px; line-height: 1.5; color: var(--text-secondary); }
+.github-picker button { color: var(--accent-text); font-size: 11px; }
+.github-picker__filters { display: flex; gap: 8px; }
+.github-picker select, .github-picker__selected input { min-width: 0; width: 100%; padding: 8px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--surface-input); color: var(--text-primary); font-size: 11px; }
+.github-picker__list { max-height: 220px; overflow-y: auto; margin-top: 10px; }
+.github-picker__list label { display: flex; align-items: center; gap: 10px; padding: 9px 3px; cursor: pointer; }
+.github-picker__list label > span { display: grid; gap: 4px; min-width: 0; }
+.github-picker__list strong { font-size: 12px; overflow-wrap: anywhere; }
+.github-picker__list small { font-size: 10px; color: var(--text-muted); }
+.github-picker__selected { display: grid; gap: 10px; margin-top: 12px; border-top: 1px solid var(--border-subtle); padding-top: 12px; font-size: 11px; }
+.github-picker__selected label > span { display: block; color: var(--text-muted); margin-bottom: 5px; }
+.github-picker__selected label > div { display: flex; gap: 8px; }
+@media (max-width: 520px) { .github-picker__filters { flex-direction: column; } }

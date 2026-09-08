@@ -98,6 +98,7 @@ export function UpdatesSpace({ space }: { space: Space }) {
                 </div>
                 <h3>{update.title}</h3>
                 {update.body && <div className="updatecard__body">{renderRichText(update.body, state.currentMemberId)}</div>}
+                {update.githubChanges?.map((change) => <GitHubChangeCard key={change.url} url={change.url} title={change.title} />)}
                 {update.githubUrl && <GitHubChangeCard url={update.githubUrl} />}
                 <div className="updatecard__links">
                   {update.githubUrl && <a href={update.githubUrl} target="_blank" rel="noreferrer noopener"><ArrowSquareOutIcon size={15} /> Open change</a>}

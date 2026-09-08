@@ -1,9 +1,11 @@
+import { publishedGitHubChanges } from '../lib/publishedGitHubChange';
 import { supabase } from '../lib/supabase';
 import type {
   CommunityUpdate,
   CommunityUpdateAudience,
   CommunityUpdateStatus,
   ID,
+  PublishedGitHubChange,
 } from '../types/domain';
 
 interface CommunityUpdateRow {
@@ -15,6 +17,7 @@ interface CommunityUpdateRow {
   status: CommunityUpdateStatus;
   audience: CommunityUpdateAudience;
   github_url: string | null;
+  github_changes?: PublishedGitHubChange[];
   event_id: string | null;
   published_at: string | null;
   created_at: string;
@@ -30,6 +33,7 @@ const mapUpdate = (row: CommunityUpdateRow): CommunityUpdate => ({
   status: row.status,
   audience: row.audience,
   githubUrl: row.github_url ?? undefined,
+  githubChanges: publishedGitHubChanges(row.github_changes),
   eventId: row.event_id ?? undefined,
   publishedAt: row.published_at ?? undefined,
   createdAt: row.created_at,
@@ -55,6 +59,7 @@ export async function createCommunityUpdate(input: {
   audience: CommunityUpdateAudience;
   status: Extract<CommunityUpdateStatus, 'draft' | 'published'>;
   githubUrl?: string;
+  githubChanges?: PublishedGitHubChange[];
   eventId?: ID;
 }): Promise<CommunityUpdate> {
   const now = new Date().toISOString();
@@ -68,6 +73,7 @@ export async function createCommunityUpdate(input: {
       audience: input.audience,
       status: input.status,
       github_url: input.githubUrl?.trim() || null,
+      github_changes: publishedGitHubChanges(input.githubChanges),
       event_id: input.eventId || null,
       published_at: input.status === 'published' ? now : null,
       updated_at: now,

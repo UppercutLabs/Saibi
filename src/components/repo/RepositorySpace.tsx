@@ -1,3 +1,4 @@
+import { connectedRepositoryContent } from '../../adapters/github-app';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowClockwiseIcon,
@@ -59,6 +60,7 @@ export function RepositorySpace({ space }: { space: Space }) {
   const { githubConnected, signInWithGitHub } = useAuth();
   const permissions = usePermissions(space.id);
 
+  const [appLoaded, setAppLoaded] = useState(false);
   const [tab, setTab] = useState<Tab>('code');
   const [file, setFile] = useState(0);
   const [live, setLive] = useState<Live | null>(null);
@@ -75,7 +77,18 @@ export function RepositorySpace({ space }: { space: Space }) {
     if (!owner || !name) return;
     setLoading(true);
     setError(null);
+    setAppLoaded(false);
     try {
+      if (repository?.githubId) {
+        try {
+          const result = await connectedRepositoryContent(space.serverId, space.id, repository.githubId);
+          setLive(result); setAppLoaded(true); setFile(0); return;
+        } catch (cause) {
+          if (repository.visibility === 'private') throw cause;
+          // Public repositories remain accessible without an installation.
+        }
+      }
+      await fetchRepository(owner, name);
       // Issues, pulls, the head commit, the readme and a handful of files, in
       // parallel. Any one of them failing on its own leaves the rest readable.
       const [issues, pulls, lastCommit, readme, files] = await Promise.all([
@@ -92,7 +105,7 @@ export function RepositorySpace({ space }: { space: Space }) {
     } finally {
       setLoading(false);
     }
-  }, [owner, name, branch]);
+  }, [owner, name, branch, repository, space.id, space.serverId]);
 
   useEffect(() => {
     setLive(null);
@@ -156,6 +169,7 @@ export function RepositorySpace({ space }: { space: Space }) {
     if (!owner || !name) return;
     setSyncing(true);
     try {
+      if (repository.visibility === 'private') { await load(); return; }
       const fresh = await fetchRepository(owner, name);
       const readme = await fetchReadme(owner, name).catch(() => '');
       const updated = await syncRepository(repository.id, repoToRow(fresh), readme.slice(0, 600));
@@ -203,7 +217,7 @@ export function RepositorySpace({ space }: { space: Space }) {
   const issues = live?.issues ?? [];
   const pulls = live?.pulls ?? [];
   const files = live?.files ?? [];
-  const readme = live?.readme || repository.readmeExcerpt;
+  const readme = live?.readme || (repository.visibility === 'private' ? '' : repository.readmeExcerpt);
   const needsConnect = error instanceof GitHubError && error.needsAuth;
 
   return (
@@ -257,6 +271,7 @@ export function RepositorySpace({ space }: { space: Space }) {
         </div>
       </div>
 
+      {error && repository.visibility === 'private' && <p className="repospace__error"><button type="button" className="linkrepo__inline" onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'server-settings', tab: 'integrations' } })}>Open server GitHub integration</button></p>}
       {error && (
         <p className="repospace__error">
           {error.message}
@@ -275,7 +290,7 @@ export function RepositorySpace({ space }: { space: Space }) {
         </p>
       )}
 
-      {repository.visibility === 'private' && !githubConnected && !error && (
+      {repository.visibility === 'private' && !appLoaded && !githubConnected && !error && (
         <p className="repospace__error">
           <LockSimpleIcon size={13} weight="fill" /> This repository is private. Connect GitHub to
           load its code, issues and pull requests.{' '}

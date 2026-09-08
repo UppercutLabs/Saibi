@@ -78,9 +78,14 @@ function WorkspaceEntry() {
     () => !servers.some((server) => !isOrbitServer(server.id)) || Boolean(intent),
   );
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get('server');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('github_server') ?? params.get('server');
     if (!requested || !servers.some((server) => server.id === requested)) return;
     dispatch({ type: 'select-server', serverId: requested });
+    if (params.get('github') === 'connected') {
+      dispatch({ type: 'set-overlay', overlay: { kind: 'server-settings', tab: 'integrations' } });
+      dispatch({ type: 'push-toast', toast: { title: 'GitHub connected to your community', tone: 'success' } });
+    }
     navigate('/app', true);
   }, [dispatch]);
   if (onboarding) {

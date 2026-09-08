@@ -1,0 +1,13 @@
+.github-integration { display: grid; gap: 16px; }
+.github-integration > header { display: flex; gap: 14px; align-items: flex-start; }
+.github-integration h3, .github-integration h4 { margin: 0; }
+.github-integration p { font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+.github-integration__status, .github-integration__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.github-integration__status { border: 1px solid var(--border-subtle); padding: 14px; border-radius: 10px; font-size: 12px; }
+.github-integration__status small { color: var(--text-muted); }
+.github-integration__error { color: var(--danger) !important; }
+.github-integration__repos { display: grid; gap: 10px; }
+.github-integration__repos > div { border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.github-integration__repos strong { font-size: 12px; overflow-wrap: anywhere; }
+.github-integration__repos > div > div { display: flex; gap: 8px; }
+.github-integration select { min-width: 0; flex: 1; padding: 8px; background: var(--surface-input); color: var(--text-primary); border: 1px solid var(--border-subtle); border-radius: 8px; }

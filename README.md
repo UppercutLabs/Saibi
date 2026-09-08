@@ -386,3 +386,49 @@ cosmetic studio, a compact profile card, and the layout at a narrow desktop widt
 Server discovery, notification settings, typing indicators, the connector, host and
 insights agents, and any mobile navigation. The canvas describes all of them; none is needed to
 judge whether this shape works.
+
+## Server GitHub integration
+
+GitHub sign-in and server repository access are separate. The **Saibi Community**
+GitHub App is owned by the personal `UppercutLabs` account. Server owners connect
+it in **Server settings → Integrations → Connect GitHub**, choose repositories
+and authorise their GitHub identity. Only repositories that installer administers
+are authorised for the server. Attach an authorised repository to a Repository
+space in Integrations or through that space's **Link a repository** dialog.
+
+Installation tokens are created on the backend for each request and restricted
+to the requested repository; they do not depend on a browser's GitHub login token.
+Private source requires `manage.server` or the new **Read private repository
+content** role permission, alongside access to the repository space. Repository
+names/links are metadata visible through linked spaces; owners should make the
+space private if its existence or discussion is confidential too.
+
+Update authors can attach up to ten releases, merged pull requests or commits,
+edit their public titles, and review their cards. Private change cards require
+an explicit acknowledgement before saving. Only titles, links, kind and a private
+source flag are copied to an update; code and raw PR/commit bodies are not copied.
+The picker fetches the latest 50 entries of each type (merged PRs are filtered
+from the latest 50 closed PRs). Webhooks invalidate the last-checked timestamp;
+they never automatically publish updates. Adding repositories on GitHub requires
+reconnecting from Saibi to verify the installer's access to the new selections.
+
+Backend deployment:
+
+```sh
+supabase db push
+supabase functions deploy github --no-verify-jwt --use-api
+```
+
+The function validates Saibi sessions itself; its callback uses one-use state
+and PKCE, and its webhook checks GitHub's HMAC signature. Installation bindings
+and pending OAuth states are service-role-only tables. Required Supabase secrets:
+`GITHUB_APP_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`,
+`GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` (PKCS8 PEM),
+`GITHUB_WEBHOOK_SECRET`, and `SAIBI_SITE_URL`.
+
+`scripts/register-github-app.mjs` is a one-time manifest registration helper for
+a new environment. It saves credentials in ignored `.github-app.env.local`
+(mode 0600) and uploads them to Supabase without printing them. Do not rerun it
+to reconnect a server or create a duplicate production app. GitHub permissions
+are read-only contents, metadata, issues and pull requests; events are push,
+pull request and release, plus GitHub's installation lifecycle events.

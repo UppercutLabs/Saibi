@@ -242,6 +242,7 @@ export type PermissionKey =
   /* repositories */
   | 'repo.link'
   | 'repo.comment'
+  | 'repo.viewPrivate'
   /* reputation */
   | 'reputation.award';
 
@@ -329,7 +330,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     id: 'repositories',
     label: 'Repositories',
     description: 'Code attached to the community.',
-    permissions: ['repo.link', 'repo.comment'],
+    permissions: ['repo.link', 'repo.comment', 'repo.viewPrivate'],
   },
 ];
 
@@ -375,6 +376,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   'live.moderate': 'Mute and move others in a room',
   'repo.link': 'Link repositories',
   'repo.comment': 'Comment on code',
+  'repo.viewPrivate': 'Read private repository content',
   'reputation.award': 'Award reputation directly',
 };
 
@@ -478,6 +480,7 @@ export interface CommunityUpdate {
   status: CommunityUpdateStatus;
   audience: CommunityUpdateAudience;
   githubUrl?: string;
+  githubChanges?: PublishedGitHubChange[];
   eventId?: ID;
   publishedAt?: string;
   createdAt: string;
@@ -1180,3 +1183,11 @@ export const REPUTATION_REASON_LABELS: Record<ReputationReason, string> = {
   'event-hosted': 'Hosted an event',
   'review-completed': 'Completed a review',
 };
+
+/** Only these publisher-reviewed fields are visible to the update audience. */
+export interface PublishedGitHubChange {
+  url: string;
+  title: string;
+  kind: 'release' | 'pull request' | 'commit';
+  private: boolean;
+}
