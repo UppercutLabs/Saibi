@@ -497,6 +497,85 @@ body.public-page {
   gap: 25px;
   margin-top: 29px;
 }
+.waitlist {
+  width: min(100%, 510px);
+}
+.waitlist__form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 6px;
+  border: 1px solid #aebcff52;
+  border-radius: 15px;
+  background: #080c20b8;
+  box-shadow: 0 18px 48px #00000032, inset 0 1px #ffffff0f;
+  backdrop-filter: blur(18px);
+}
+.waitlist__form:focus-within {
+  border-color: #aebcffad;
+  box-shadow: 0 18px 48px #00000032, 0 0 0 3px #879dff20;
+}
+.waitlist__form input[type='email'] {
+  min-width: 0;
+  flex: 1;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  color: #fff;
+  background: transparent;
+  font: 520 14px/1 var(--font-ui);
+}
+.waitlist__form input[type='email']::placeholder { color: #8f9ac1; }
+.waitlist__form button {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 18px;
+  border-radius: 10px;
+  color: #11162b;
+  background: #f8f9ff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform .2s, background .2s, opacity .2s;
+}
+.waitlist__form button:hover:not(:disabled) { transform: translateY(-1px); background: #fff; }
+.waitlist__form button:disabled { opacity: .65; cursor: wait; }
+.waitlist > p {
+  margin: 10px 3px 0;
+  color: #929fc8;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.waitlist > p a { color: #cbd4ff; text-decoration: underline; text-underline-offset: 2px; }
+.waitlist > .waitlist__message[data-error='true'] { color: #ff9bb0; }
+.waitlist__trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.waitlist-success {
+  display: inline-flex;
+  max-width: 510px;
+  min-height: 60px;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 18px;
+  border: 1px solid #6de4bd55;
+  border-radius: 14px;
+  color: #eafff8;
+  background: #0b2d2caa;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.waitlist-success svg { flex-shrink: 0; color: #6de4bd; }
 .hero__tour {
   display: inline-flex;
   align-items: center;
@@ -1866,6 +1945,9 @@ body.public-page {
   gap: 32px;
   margin-top: 35px;
 }
+.closing__actions .waitlist,
+.closing__actions .waitlist-success { width: min(100%, 510px); text-align: left; }
+.closing__actions .waitlist__form { background: #0b102bcc; }
 .m-text-link {
   display: inline-flex;
   gap: 14px;
@@ -1893,6 +1975,15 @@ body.public-page {
   filter: blur(1px);
   animation: key-float 7s ease-in-out infinite;
 }
+.privacy-page { min-height: 100vh; background: radial-gradient(circle at 70% 0%, #213372 0, transparent 34rem), #090c1b; }
+.privacy-page__content { max-width: 760px; padding-block: 70px 110px; }
+.privacy-page__content h1 { margin: 12px 0 24px; font-size: clamp(44px, 8vw, 76px); }
+.privacy-page__lede { margin-bottom: 48px; color: #d1d8f2; font-size: 19px; line-height: 1.65; }
+.privacy-page__content section { padding-block: 24px; border-top: 1px solid #ffffff1c; }
+.privacy-page__content h2 { margin-bottom: 10px; font-size: 20px; }
+.privacy-page__content section p { color: #abb5d6; line-height: 1.75; }
+.privacy-page__content section a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.privacy-page__updated { margin-top: 34px; color: #7f8aad; font: 11px var(--font-mono); }
 .marketing__footer-band {
   position: relative;
   isolation: isolate;
@@ -2248,12 +2339,7 @@ body.public-page {
     gap: 19px;
     margin-top: 26px;
   }
-  .hero__actions .m-button {
-    padding: 15px 17px;
-    font-size: 12px;
-    min-height: 51px;
-    gap: 11px;
-  }
+  .hero__actions { align-items: flex-start; flex-direction: column; }
   .hero__tour {
     font-size: 11px;
   }
@@ -2571,6 +2657,9 @@ body.public-page {
     gap: 25px;
     margin-top: 29px;
   }
+  .waitlist__form { min-height: 56px; }
+  .waitlist__form input[type='email'] { width: 100%; height: 42px; padding-inline: 11px; font-size: 13px; }
+  .waitlist__form button { min-height: 42px; padding-inline: 13px; font-size: 11px; }
   .closing__key {
     height: auto;
     width: 90px;

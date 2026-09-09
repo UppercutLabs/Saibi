@@ -214,6 +214,34 @@ enforced there as well as in the client: `has_server_permission()` resolves a me
 the same way `src/state/permissions.ts` does, and every policy is written against it, so a control
 the interface hides is also one the database refuses.
 
+### Launch waitlist
+
+The public landing-page forms submit to `supabase/functions/waitlist`. Valid emails are stored in
+`launch_waitlist`; browser roles have no direct access to that table. The function normalises and
+deduplicates addresses, keeps campaign attribution, uses a honeypot and applies a per-request-source
+rate limit. Aggregate totals appear in the owner-only Saibi control center.
+
+Deploy the public endpoint with:
+
+```bash
+supabase secrets set WAITLIST_HASH_SALT=YOUR_LONG_RANDOM_VALUE
+supabase functions deploy waitlist --no-verify-jwt --use-api
+```
+
+Saibi can collect interest before an email provider is ready. To forward new signups to a Loops
+newsletter form, create the form in Loops and add its generated endpoint. A mailing-list ID is
+optional:
+
+```bash
+supabase secrets set \
+  LOOPS_FORM_ENDPOINT=https://app.loops.so/api/newsletter-form/YOUR_FORM_ID \
+  LOOPS_MAILING_LIST_ID=YOUR_OPTIONAL_MAILING_LIST_ID
+supabase functions deploy waitlist --no-verify-jwt --use-api
+```
+
+Enable double opt-in on the Loops form before launch. Addresses collected before Loops is connected
+remain in Supabase and can be exported from the project dashboard for the initial import.
+
 ## Component structure
 
 ```

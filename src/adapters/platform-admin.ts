@@ -34,6 +34,12 @@ export interface PlatformAdminOverview {
     communitiesWithMessages30d: number;
     communitiesWithUpcomingEvent: number;
   };
+  waitlist: {
+    total: number;
+    last7d: number;
+    submitted: number;
+    needsSync: number;
+  };
   series: Array<{ day: string; messages: number; users: number; communities: number }>;
   topCommunities: Array<{
     id: string;
@@ -46,8 +52,17 @@ export interface PlatformAdminOverview {
 }
 
 export async function loadPlatformAdminOverview(): Promise<PlatformAdminOverview> {
-  const { data, error } = await supabase.rpc('platform_admin_overview');
-  if (error) throw error;
-  if (!data || typeof data !== 'object') throw new Error('The platform overview returned no data.');
-  return data as PlatformAdminOverview;
+  const [platform, waitlist] = await Promise.all([
+    supabase.rpc('platform_admin_overview'),
+    supabase.rpc('platform_waitlist_overview'),
+  ]);
+  if (platform.error) throw platform.error;
+  if (waitlist.error) throw waitlist.error;
+  if (!platform.data || typeof platform.data !== 'object') {
+    throw new Error('The platform overview returned no data.');
+  }
+  return {
+    ...(platform.data as Omit<PlatformAdminOverview, 'waitlist'>),
+    waitlist: waitlist.data as PlatformAdminOverview['waitlist'],
+  };
 }

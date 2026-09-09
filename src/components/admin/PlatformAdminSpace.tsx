@@ -6,6 +6,7 @@ import {
   CheckCircleIcon,
   ClockCountdownIcon,
   CpuIcon,
+  EnvelopeSimpleIcon,
   GaugeIcon,
   LifebuoyIcon,
   PulseIcon,
@@ -193,6 +194,19 @@ export function PlatformAdminSpace({ space }: { space: Space }) {
           <Metric label="Support questions" value={overview.totals.questions} />
           <Metric label="Kept answers" value={overview.totals.knowledgeArticles} />
           <Metric label="Sib runs" value={overview.totals.agentRuns} />
+        </div>
+      </section>
+
+      <section className="platform-admin__section" aria-labelledby="platform-waitlist">
+        <div className="platform-admin__heading">
+          <div><EnvelopeSimpleIcon size={18} /><h2 id="platform-waitlist">Launch interest</h2></div>
+          <span>Private waitlist</span>
+        </div>
+        <div className="platform-admin__metrics platform-admin__metrics--four">
+          <Metric label="Interested people" value={overview.waitlist.total} />
+          <Metric label="Joined in 7 days" value={overview.waitlist.last7d} />
+          <Metric label="Email provider synced" value={overview.waitlist.submitted} />
+          <Metric label="Waiting to sync" value={overview.waitlist.needsSync} />
         </div>
       </section>
 

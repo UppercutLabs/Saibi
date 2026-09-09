@@ -4,6 +4,7 @@ import { entryIntentFromUrl, navigate, saveEntryIntent, useLocation } from './au
 import { AuthGate } from './components/auth/AuthGate';
 import { LandingPage } from './components/marketing/LandingPage';
 import { DocsPage } from './components/marketing/DocsPage';
+import { PrivacyPage } from './components/marketing/PrivacyPage';
 
 // Public visitors do not download the community shell, fixtures or editor code.
 const CommunityConcept = lazy(() => import('./components/concept/CommunityConcept'));
@@ -16,16 +17,19 @@ export function App() {
   const publicPage = path === '/';
   const conceptPage = path === '/concept';
   const docsPage = path === '/docs';
+  const privacyPage = path === '/privacy';
 
   useEffect(() => {
-    if (!session || publicPage || conceptPage || docsPage || path === '/app') return;
+    if (!session || publicPage || conceptPage || docsPage || privacyPage || path === '/app') return;
     const intent = entryIntentFromUrl(location);
     if (intent) saveEntryIntent(intent);
     navigate('/app', true);
-  }, [session, path, location, publicPage, conceptPage, docsPage]);
+  }, [session, path, location, publicPage, conceptPage, docsPage, privacyPage]);
 
   useEffect(() => {
-    document.title = docsPage
+    document.title = privacyPage
+      ? 'Waitlist privacy · Saibi'
+      : docsPage
       ? 'Docs · Saibi'
       : conceptPage
         ? 'Orbit community · Saibi concept'
@@ -37,10 +41,10 @@ export function App() {
     // The workspace controls its own scrolling. Public pages use the document.
     document.body.classList.toggle(
       'public-page',
-      publicPage || conceptPage || docsPage || !session,
+      publicPage || conceptPage || docsPage || privacyPage || !session,
     );
     return () => document.body.classList.remove('public-page');
-  }, [publicPage, conceptPage, docsPage, session]);
+  }, [publicPage, conceptPage, docsPage, privacyPage, session]);
 
   if (conceptPage)
     return (
@@ -49,6 +53,7 @@ export function App() {
       </Suspense>
     );
   if (docsPage) return <DocsPage />;
+  if (privacyPage) return <PrivacyPage />;
   if (publicPage) return <LandingPage />;
   if (loading) return <AuthGate statusMessage="Getting things ready…" />;
   if (!session) return <AuthGate />;

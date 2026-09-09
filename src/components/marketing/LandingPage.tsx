@@ -14,6 +14,7 @@ import {
 import { Brand } from './Brand';
 import { Companion, HeroScene } from './Scene';
 import { useMotion, useReveals } from './useMotion';
+import { WaitlistForm } from './WaitlistForm';
 import './marketing.css';
 
 const previews = [
@@ -127,7 +128,7 @@ const questions = [
   ],
   [
     'How do I get started?',
-    'Saibi is in private development. Public access is coming soon, with a focused setup that helps founders create a community, invite their first members, and add spaces, roles and branding as they grow.',
+    'Saibi is in private development. Join the waitlist for private-access news and launch updates. The setup will help founders create a community, invite their first members, and add spaces, roles and branding as they grow.',
   ],
   [
     'Do I need to connect my repositories?',
@@ -500,9 +501,9 @@ export function LandingPage() {
           </div>
         </nav>
         <div className="marketing__nav-actions">
-          <span className="m-button m-button--small m-button--white" aria-disabled="true">
-            Coming soon
-          </span>
+          <a className="m-button m-button--small m-button--white" href="#waitlist" onClick={() => setMenuOpen(false)}>
+            Join the waitlist
+          </a>
           <button
             id="navigation-toggle"
             className="marketing__menu"
@@ -542,10 +543,8 @@ export function LandingPage() {
                 Bring builders and believers together. Share what’s happening, gather your people
                 and give them reasons to stay.
               </p>
-              <div className="hero__actions">
-                <span className="m-button m-button--white" aria-disabled="true">
-                  Coming soon
-                </span>
+              <div className="hero__actions" id="waitlist">
+                <WaitlistForm source="landing-hero" />
                 <a className="hero__tour" href="#product">
                   Explore Saibi
                   <ArrowUpRightIcon size={18} />
@@ -842,13 +841,11 @@ export function LandingPage() {
                   href={
                     plan.hrefKey === 'contact'
                       ? 'mailto:ted.murdoch95@gmail.com?subject=Saibi%20Business'
-                      : '#coming-soon'
+                      : '#waitlist'
                   }
-                  aria-disabled={plan.hrefKey !== 'contact' || undefined}
-                  onClick={plan.hrefKey !== 'contact' ? (event) => event.preventDefault() : undefined}
                 >
-                  {plan.hrefKey === 'contact' ? plan.cta : 'Coming soon'}
-                  {plan.hrefKey === 'contact' && <ArrowRightIcon size={18} />}
+                  {plan.hrefKey === 'contact' ? plan.cta : 'Join the waitlist'}
+                  <ArrowRightIcon size={18} />
                 </a>
               </article>
             ))}
@@ -905,9 +902,7 @@ export function LandingPage() {
                 with <span>your people.</span>
               </h2>
               <div className="closing__actions">
-                <span className="m-button m-button--white" id="coming-soon" aria-disabled="true">
-                  Coming soon
-                </span>
+                <WaitlistForm source="landing-footer" compact />
               </div>
             </div>
             <img
@@ -923,7 +918,7 @@ export function LandingPage() {
           <Brand />
           <p>A home for people who build.</p>
           <a href="#product">Explore Saibi</a>
-          <span>Coming soon</span>
+          <a href="#waitlist">Join the waitlist</a>
           <span>© {new Date().getFullYear()} Saibi</span>
           </footer>
         </div>
