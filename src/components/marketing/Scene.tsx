@@ -63,7 +63,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
     <div
       className="hero-scene"
       ref={ref}
-      aria-label="Saibi community home and an active voice room, with Sib waving nearby"
+      aria-label="Example Saibi community home and a preview of planned voice rooms, with Sib waving nearby"
       role="img"
     >
       <div className="hero-scene__orbit hero-scene__orbit--one" aria-hidden="true" />
@@ -77,7 +77,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
             <span />
             <span />
             <span />
-            <b>your people, right here</b>
+            <b>your team and community, connected</b>
           </div>
           <img
             src="/landing/community-home.webp"
@@ -96,7 +96,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
             </span>
             <span>
               <strong>The studio</strong>
-              <small>Live voice room · 3 here</small>
+              <small>Voice preview · 3 here</small>
             </span>
           </div>
           <div className="hero-scene__voice-people">
@@ -109,7 +109,7 @@ export function HeroScene({ motion }: { motion: boolean }) {
                 height="64"
               />
             ))}
-            <span>Amara, Leo and Eli are making together.</span>
+            <span>Amara, Leo and Eli are catching up.</span>
           </div>
         </div>
       </div>

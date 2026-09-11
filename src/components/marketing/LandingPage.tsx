@@ -21,45 +21,45 @@ const previews = [
   {
     id: 'community-home',
     label: 'Community home',
-    title: 'A front door that always feels alive.',
+    title: 'Find your way into the community.',
     description:
-      'Give every member a clear view of what is happening, who is around and where they can take part.',
+      'See the latest product update, find the next gathering and pick a conversation to join. A clear starting point for your first visit and every one after.',
     alt: 'Orbit community home in Saibi with updates, gatherings, conversations and active members',
   },
   {
     id: 'conversation',
     label: 'Conversations',
-    title: 'The conversations people come back for.',
+    title: 'Get closer to the people behind it.',
     description:
-      'Create familiar spaces for product talk, useful feedback, local chapters and the everyday moments that build real relationships.',
+      'Ask the team a question, share something you made or dig into a code snippet together. Line comments and suggested changes keep technical discussions easy to follow.',
     alt: 'A busy Orbit conversation in Saibi with member photos, reactions, spaces and voice rooms',
   },
   {
     id: 'gatherings',
     label: 'Gatherings',
-    title: 'Turn users into familiar faces.',
+    title: 'Go from a username to “see you there”.',
     description:
-      'Host first looks, online sessions and local meetups. Give people shared experiences that make your product mean more.',
+      'RSVP to a first look, meet the founders or find a local meetup. Come back to the same community afterwards, with a few more people you know.',
     alt: 'Orbit gatherings in Saibi showing an upcoming online event and community calendar',
   },
 ];
 const capabilityGroups = [
   {
-    title: 'Keep people close to the product',
+    title: 'For the team behind the product',
     items: [
-      ['Founder updates', 'Turn releases and product activity into stories people understand.'],
-      ['Projects and repositories', 'Bring GitHub context into the community without losing the human story.'],
-      ['Feedback and support', 'Give questions, useful answers and customer insight a lasting home.'],
-      ['Community agent', 'Answer from knowledge you approve, with clear sources and human handoff.'],
+      ['Private team spaces', 'Keep internal conversations and project work in spaces only the right roles can access. Choose what your community sees.'],
+      ['Code you can discuss', 'Highlight lines in a snippet to comment or suggest a change. Keep the detail beside the code and the conversation readable.'],
+      ['GitHub where you work', 'Browse connected repositories and attach selected releases, commits or merged pull requests to a product update.'],
+      ['Answers you can reuse', 'Mark helpful answers, share credit and turn resolved questions into approved knowledge for the next person.'],
     ],
   },
   {
-    title: 'Turn participation into belonging',
+    title: 'For the people who love it',
     items: [
-      ['Digital and IRL gatherings', 'Host first looks, workshops and local meetups in one calendar.'],
-      ['Drop-in voice rooms', 'Planned rooms will make time together feel easier than another call.'],
-      ['Chapters and spaces', 'Give local groups and shared interests somewhere distinct to grow.'],
-      ['Profiles and passports', 'Let roles, recognition and shared moments become part of someone’s identity.'],
+      ['Updates worth following', 'See what shipped, hear why it matters and talk with the people making the product you use.'],
+      ['Digital and IRL gatherings', 'Join a demo or meet up in person. Keep the event, its RSVPs and the community around it together.'],
+      ['Local chapters and shared interests', 'Find people nearby or a group that is into the same things. Make a big community feel more like your own.'],
+      ['A history that is yours', 'Show earned roles, recognition and event stamps on your profile. Let people see how you have been part of it.'],
     ],
   },
 ];
@@ -70,16 +70,16 @@ const plans = [
     name: 'Free',
     price: '£0',
     period: 'forever',
-    blurb: 'A real community home. Belonging is not paywalled.',
+    blurb: 'A home for your team, with room for everyone who wants to join.',
     cta: 'Start free',
     hrefKey: 'start' as const,
     featured: false,
     features: [
-      'Unlimited members & first-party spaces',
-      'Chat, DMs, forum, knowledge, repos, events',
-      'Roles, private spaces, reputation',
-      'Server branding & theme library',
-      'Human support loop — no AI agent on Free',
+      'Unlimited members & built-in spaces',
+      'Chat, DMs, repositories & events',
+      'Private spaces, roles & earned reputation',
+      'Your branding & a library of themes',
+      'Support forums & shared knowledge',
     ],
   },
   {
@@ -87,18 +87,18 @@ const plans = [
     name: 'Pro',
     price: '£39',
     period: '/ month per server',
-    blurb: 'Customise the platform and raise the ceilings.',
-    cta: 'Start free — upgrade when ready',
+    blurb: 'Give your community its own look, tools and helpful agent.',
+    cta: 'Start free, upgrade when ready',
     hrefKey: 'start' as const,
     featured: true,
     features: [
       'Everything in Free',
-      'Community support agent (always on)',
-      'Spaces Library — install custom spaces',
-      'Theme authoring studio',
-      'Founder affiliation mark on your profile',
-      'GitHub write actions (when shipping)',
-      'Priority docs & publisher review',
+      'Community support agent',
+      'Custom Spaces Library (planned)',
+      'Theme authoring studio (planned)',
+      'Community affiliation badges',
+      'GitHub write actions (planned)',
+      'Priority docs & publisher review (planned)',
     ],
   },
   {
@@ -106,17 +106,17 @@ const plans = [
     name: 'Business',
     price: '£99',
     period: '/ month per server',
-    blurb: 'Product hooks and the full agent set for serious teams.',
+    blurb: 'Connect your product more deeply as your community grows.',
     cta: 'Talk to us',
     hrefKey: 'contact' as const,
     featured: false,
     features: [
       'Everything in Pro',
-      'Product account integration',
-      'Extra agents — connector, host, insights',
-      'Private / org extension packages',
-      'Higher storage & live-media budget',
-      'Early access to SSO & audit exports',
+      'Product account integration (planned)',
+      'Connector, host & insights agents (planned)',
+      'Private extensions for your team (planned)',
+      'Higher storage & media limits (planned)',
+      'SSO & audit exports (planned)',
     ],
   },
 ];
@@ -124,60 +124,64 @@ const plans = [
 const questions = [
   [
     'Who is Saibi for?',
-    'Founders and product teams building with a community around them. Bring your teammates, early users, advocates and most engaged customers into a place they can make their own.',
+    'Software teams who want to work together and build lasting relationships with the people using their product. And those people: the early adopters, regulars and curious newcomers who want to meet the team, get useful help and find others who share their interests. You do not have to write code to belong here.',
   ],
   [
-    'How do I get started?',
-    'Saibi is in private development. Join the waitlist for private-access news and launch updates. The setup will help founders create a community, invite their first members, and add spaces, roles and branding as they grow.',
+    'Why use Saibi if we already have Slack or Discord?',
+    'Saibi connects your team’s workspace with your product community. Attach a GitHub release to an update with a discussion and a linked launch gathering. Reuse solved support questions as approved knowledge, and recognise the members who helped. Private spaces keep internal work separate while your team stays close to customers.',
+  ],
+  [
+    'Will our community see our private team work?',
+    'You control access through roles and private spaces, and choose the audience for each product update. Connecting a private GitHub repository does not make it public. When you attach changes from it, you review the titles and links you are sharing; opening the source on GitHub still requires repository access.',
+  ],
+  [
+    'Do we have to move everyone at once?',
+    'Start with one product, a few teammates and your early users. Share an update, run a gathering and see how people use the space before expanding it. You can add more spaces and roles as you need them. Saibi runs in the browser, so members do not need to install an app.',
   ],
   [
     'Do I need to connect my repositories?',
     'No. GitHub sign-in uses your profile and email to create your identity. Connecting a repository is a separate choice. Private repository access is requested only when you choose to connect one.',
   ],
   [
-    'What can I use today?',
-    'The private build includes chat, direct messages, repository browsing, support forums, knowledge bases, reputation, roles, projects, events and community passports. Saibi is still being built. Voice and video media, GitHub write actions and payments are not available yet.',
+    'When can I try it, and what is still being built?',
+    'Saibi is in private development. Join the waitlist for access news and launch updates. The current build includes chat, code comments and suggestions, GitHub connections, product updates, support, knowledge, private spaces, events and passports. Voice and video, custom extensions, GitHub write actions and billing are still ahead. The page shows Orbit, an example community, rather than a live customer.',
   ],
   [
-    'Can I use Saibi in my browser?',
-    'Yes. There’s nothing to download. The workspace is currently designed for desktop, where code and conversations have room to breathe.',
-  ],
-  [
-    'What does paid unlock?',
-    'Free covers belonging: spaces, roles, reputation, events, and human support forums. Pro adds a community support agent, Spaces Library, and theme authoring. Business adds product integration and extra agents. Pricing will go live when public access opens.',
+    'Will members have to pay to join?',
+    'Joining a community is planned to be free. Server plans fund extra tools for the teams running them, including a support agent on Pro and deeper product integrations on Business. Core community features stay on Free. The prices shown are planned; billing is not open yet.',
   ],
 ];
 
 const journeyStages = [
   {
     label: 'Start',
-    title: 'Begin with what you’re building.',
-    description: 'Sign in with GitHub and turn a product into a community home in a few deliberate steps.',
+    title: 'Start with a product and a few people.',
+    description: 'Sign in with GitHub and create a home for your team and early users. You can build the community while you build the product.',
   },
   {
     label: 'Create',
-    title: 'Give your product a place of its own.',
-    description: 'Set the name, identity and first spaces. The structure starts simple and grows with you.',
+    title: 'Make room for work and community.',
+    description: 'Give the place your identity. Keep team work in private spaces and open others for updates, questions and getting to know each other.',
   },
   {
     label: 'Gather',
-    title: 'Turn early users into familiar people.',
-    description: 'Bring in customers, contributors and believers. Let conversation, roles and shared context build up.',
+    title: 'Give people something to join in on.',
+    description: 'Share what you shipped and why it matters. Invite questions, show what is coming and give early users a way to stay close to the team.',
   },
   {
     label: 'Meet',
-    title: 'Make moments happen online and IRL.',
-    description: 'Run first looks, build nights and local meetups, with one community around them before and after.',
+    title: 'Meet the people behind the profiles.',
+    description: 'Host a first look or a local meetup. Members RSVP in the community and have a place to keep talking when the event is over.',
   },
   {
     label: 'Belong',
-    title: 'Let participation become identity.',
-    description: 'Recognition, roles and passport stamps give members a visible history with the product and each other.',
+    title: 'Make being part of it mean something.',
+    description: 'Recognise useful answers with reputation and earned roles. Award event stamps when people attend, so their profile tells a story of being here.',
   },
   {
     label: 'Advocate',
-    title: 'Build a community that carries the story.',
-    description: 'The people closest to your product welcome newcomers, share releases and keep the energy moving.',
+    title: 'Give your regulars a reason to spread the word.',
+    description: 'Give people recognition and a team that listens. Build the kind of place members want to bring friends into and help newcomers feel at home.',
   },
 ];
 
@@ -216,9 +220,9 @@ function CommunityJourney({ motion }: { motion: boolean }) {
       data-motion={motion ? 'on' : 'off'}
     >
       <div className="journey__intro wrap" data-reveal>
-        <p className="m-eyebrow">From product to belonging</p>
-        <h2 id="journey-title">See what grows when people have somewhere to stay.</h2>
-        <p>A community is not one launch. It is a history you build together.</p>
+        <p className="m-eyebrow">From first visit to familiar faces</p>
+        <h2 id="journey-title">Give people a reason to come back.</h2>
+        <p>An update starts a conversation. Shared experiences give people a history together. See how that could grow in Orbit, our example community.</p>
       </div>
 
       <div className="journey__body wrap">
@@ -230,7 +234,7 @@ function CommunityJourney({ motion }: { motion: boolean }) {
               <div className="journey-auth-card">
                 <img src="/saibi-icon-dark.png" alt="" width="80" height="80" />
                 <span>Your community starts here</span>
-                <strong>Bring your product and your people together.</strong>
+                <strong>A place for your team and your first fans.</strong>
                 <div><GithubLogoIcon size={18} weight="fill" /> Continue with GitHub</div>
               </div>
               <img className="journey-object journey-object--create" src="/landing/journey-create-key.webp" alt="" width="900" height="847" loading="lazy" />
@@ -285,7 +289,7 @@ function CommunityJourney({ motion }: { motion: boolean }) {
                 <img src="/landing/conversation.webp" alt="" width="1600" height="1000" loading="lazy" />
               </div>
               <img className="journey-object journey-object--broadcast" src="/landing/journey-broadcast-key.webp" alt="" width="900" height="822" loading="lazy" />
-              <div className="journey-impact"><small>COMMUNITY MOMENTUM</small><strong>4.8×</strong><span>more member-led welcomes this month</span></div>
+              <div className="journey-impact"><small>FROM ONE MEMBER TO ANOTHER</small><strong>Welcome in.</strong><span>A familiar face helps someone new find their feet.</span></div>
             </div>
 
             <div className="journey-scene__progress" aria-hidden="true">
@@ -388,7 +392,7 @@ function ProductShowcase({ motion }: { motion: boolean }) {
         </p>
       </div>
       <div className="product-tour__copy" aria-live={manual ? 'polite' : 'off'}>
-        <p className="m-eyebrow">A space for every way you build</p>
+        <p className="m-eyebrow">Your way into the community</p>
         <h2 key={active.id}>{active.title}</h2>
         <p>{active.description}</p>
         <div className="product-tour__pagination" aria-hidden="true">
@@ -531,22 +535,23 @@ export function LandingPage() {
 
           <section className="hero wrap" aria-labelledby="hero-title">
             <div className="hero__copy">
-              <p className="m-eyebrow">A home for people who build</p>
+              <p className="m-eyebrow">Team workspace meets product community</p>
               <h1 id="hero-title">
-                Your product.
+                Build it.
                 <br />
-                <span>Your people.</span>
+                <span>Bring people</span>
                 <br />
-                One place.
+                closer.
               </h1>
               <p className="hero__description">
-                Bring builders and believers together. Share what’s happening, gather your people
-                and give them reasons to stay.
+                Saibi brings your team’s work and your product’s community into one home.
+                Discuss code in private, share releases and host gatherings that turn new faces
+                into familiar ones.
               </p>
               <div className="hero__actions" id="waitlist">
                 <WaitlistForm source="landing-hero" />
                 <a className="hero__tour" href="#product">
-                  Explore Saibi
+                  See how it works
                   <ArrowUpRightIcon size={18} />
                 </a>
               </div>
@@ -555,9 +560,9 @@ export function LandingPage() {
           </section>
           <div className="launch__bottom wrap">
             <p>
-              Built for your team.
+              Private spaces for your team.
               <br />
-              <strong>Room for your whole community.</strong>
+              <strong>Shared moments for your community.</strong>
             </p>
             <button
               className="motion-control"
@@ -595,16 +600,17 @@ export function LandingPage() {
         <section className="feature-walkthrough wrap" aria-label="What communities can do in Saibi">
           <article className="feature-chapter feature-chapter--release" data-reveal>
             <div className="feature-chapter__copy">
-              <p>Product updates</p>
-              <h2>Keep everyone close to what you’re building.</h2>
+              <p>From GitHub to your community</p>
+              <h2>You shipped it. Bring people into the story.</h2>
               <p>
-                Turn releases, GitHub activity and founder context into updates the whole community
-                can follow, discuss and care about.
+                Pick a release, commit or merged pull request from your connected GitHub. Add why
+                it matters, publish an update and link the demo. Members can follow the progress
+                and ask the team about it in the same place.
               </p>
               <div className="feature-chapter__facts" aria-label="Product update features">
-                <span>Founder-reviewed stories</span>
-                <span>Product activity with context</span>
-                <span>Discussion beside every update</span>
+                <span>You choose what gets shared</span>
+                <span>GitHub changes attached</span>
+                <span>Discussion and event connected</span>
               </div>
             </div>
             <div className="feature-chapter__frame">
@@ -620,17 +626,18 @@ export function LandingPage() {
 
           <article className="feature-chapter feature-chapter--voice feature-chapter--flip" data-reveal>
             <div className="feature-chapter__copy">
-              <p>Coming next: drop-in voice</p>
-              <h2>A room people can simply join.</h2>
+              <p>In development: drop-in voice</p>
+              <h2>“Got a minute?” Meet you in the studio.</h2>
               <p>
-                We’re building a low-pressure place to work alongside each other, ask something or
-                stay for the company.
+                We’re building rooms for a quick team catch-up, a founder hangout or just some
+                company while you work. Somewhere to spend time with the people you keep seeing
+                in the chat.
               </p>
             </div>
             <div className="feature-chapter__frame">
               <img
                 src="/landing/voice.webp"
-                alt="An active Orbit voice room in Saibi with three community members and a conversation"
+                alt="Preview of a planned Orbit voice room in Saibi with three members and a conversation"
                 width="1600"
                 height="1000"
                 loading="lazy"
@@ -641,10 +648,11 @@ export function LandingPage() {
           <article className="feature-chapter feature-chapter--gatherings" data-reveal>
             <div className="feature-chapter__copy">
               <p>Online and in person</p>
-              <h2>Make moments people remember.</h2>
+              <h2>Next time, you’ll know a few faces.</h2>
               <p>
-                Run demos, founder conversations and local meetups. Keep the story and the people
-                connected before and after.
+                Host a first look, take questions from your users or get the local chapter together.
+                RSVPs live beside the conversation. Attendance can earn a passport stamp, so the
+                time you spent together becomes part of your shared history.
               </p>
             </div>
             <div className="feature-chapter__frame">
@@ -669,10 +677,10 @@ export function LandingPage() {
             loading="lazy"
           />
           <div className="capability-section__heading">
-            <h2 id="capability-title">One place for the whole relationship.</h2>
+            <h2 id="capability-title">Work on the product. Stay close to its people.</h2>
             <p>
-              From the first release note to the fifth meetup, Saibi keeps product activity and
-              community life connected.
+              Keep your team’s daily work and your community in the same home, with a clear say
+              over what stays private and what brings everyone together.
             </p>
           </div>
           <div className="capability-groups">
@@ -700,23 +708,23 @@ export function LandingPage() {
           <Companion pose="sneak" className="community-section__sib" />
           <div className="community-section__heading" data-reveal>
             <h2 id="community-title">
-              Don’t just build an audience.
+              You found a product you love.
               <br />
-              <span>Build a reason to stay.</span>
+              <span>Find your people here.</span>
             </h2>
-            <p>People come for the product. They stay for what they become part of.</p>
+            <p>Meet the team, get a first look at what’s next and spend time with people who get why you’re excited about it.</p>
           </div>
           <div className="community-grid">
             <article className="community-card community-card--credit" data-reveal>
               <div className="community-card__copy">
                 <h3>
-                  Good contributions.
+                  Your help matters.
                   <br />
-                  Well earned credit.
+                  People can see it.
                 </h3>
                 <p>
-                  Share reputation between the people who helped. Let useful contributions unlock
-                  trusted roles. Make showing up mean something.
+                  Help someone get unstuck and share the credit with others who pitched in.
+                  Useful answers earn reputation and can unlock trusted roles in your community.
                 </p>
               </div>
               <div className="credit-visual">
@@ -728,18 +736,18 @@ export function LandingPage() {
                   loading="lazy"
                 />
               </div>
-              <span className="community-card__caption">Help each other. Grow together.</span>
+              <span className="community-card__caption">Good help deserves shared credit.</span>
             </article>
             <article className="community-card community-card--passport" data-reveal>
               <div className="community-card__copy">
                 <h3>
-                  Make it more
+                  You were there.
                   <br />
-                  than a username.
+                  Make it part of you.
                 </h3>
                 <p>
-                  Build nights, local chapters, shared projects. Collect the moments that made you
-                  part of it, in a passport that goes with you.
+                  Collect a stamp from the first demo or the meetup where you finally met.
+                  Your passport keeps those moments on your profile, wherever you go in Saibi.
                 </p>
               </div>
               <div className="identity-visual">
@@ -751,7 +759,7 @@ export function LandingPage() {
                   loading="lazy"
                 />
               </div>
-              <span className="community-card__caption">Your identity. A little more you.</span>
+              <span className="community-card__caption">Your people. Your shared history.</span>
             </article>
           </div>
         </section>
@@ -762,28 +770,28 @@ export function LandingPage() {
             <Companion pose="sit" />
           </div>
           <div className="agent-section__copy">
-            <p className="m-eyebrow">A little help goes a long way</p>
+            <p className="m-eyebrow">Meet Sib, your community agent</p>
             <h2 id="agent-title">
-              Your community.
+              Help with the questions.
               <br />
-              Its own copilot.
+              Time for the people.
             </h2>
             <p>
-              Give your people a helpful first stop. Your community’s agent answers from the
-              knowledge you approve, with sources and a clear place for humans to step in.
+              Give members answers from knowledge your team approves, with sources they can check
+              and a way to ask a person. Your team gets more room for the conversations that need them.
             </p>
             <ul>
               <li>
                 <CheckIcon size={17} />
-                One agent for your community
+                A support agent on Pro
               </li>
               <li>
                 <CheckIcon size={17} />
-                Grounded in your approved knowledge
+                Answers grounded in approved knowledge
               </li>
               <li>
                 <CheckIcon size={17} />
-                People always have the final say
+                Human handoff when help is needed
               </li>
             </ul>
           </div>
@@ -799,16 +807,16 @@ export function LandingPage() {
             loading="lazy"
           />
           <div className="pricing__intro">
-            <p className="m-eyebrow">Pricing</p>
+            <p className="m-eyebrow">Planned pricing</p>
             <h2 id="pricing-title">
               Free for belonging.
               <br />
               Paid for power.
             </h2>
             <p>
-              Build a real community on Free. Upgrade to Pro when you want a community agent,
-              Spaces Library, or theme authoring — or Business to plug your product in. Billing
-              is coming — prices below are the plan we are building toward.
+              Start with a free home for your team and community. Paid plans add tools for the
+              people running it, without charging for every member. These are the plans we’re
+              building towards; billing is not open yet.
             </p>
           </div>
           <div className="pricing__grid">
@@ -851,9 +859,8 @@ export function LandingPage() {
             ))}
           </div>
           <p className="pricing__footnote">
-            Support agent ships with Pro (not Free). Spaces Library and theme authoring are Pro
-            when they ship. Saibi Club is a separate member plan for cosmetics, passport, and
-            Community Fuel. Member seats stay unlimited unless abuse forces a soft cap.
+            Community plans are priced per server. Features marked planned are still in development.
+            Optional Saibi Club member extras will be separate from these plans.
           </p>
         </section>
 
@@ -895,7 +902,7 @@ export function LandingPage() {
           <section className="closing" aria-labelledby="closing-title">
             <div className="closing__orb" aria-hidden="true" />
             <div className="wrap closing__inner" data-reveal>
-              <p className="m-eyebrow">There’s something here to build on</p>
+              <p className="m-eyebrow">Be here from the beginning</p>
               <h2 id="closing-title">
                 Great things start
                 <br />
@@ -916,7 +923,7 @@ export function LandingPage() {
           </section>
           <footer className="marketing__footer wrap">
           <Brand />
-          <p>A home for people who build.</p>
+          <p>Where product teams and communities meet.</p>
           <a href="#product">Explore Saibi</a>
           <a href="#waitlist">Join the waitlist</a>
           <span>© {new Date().getFullYear()} Saibi</span>

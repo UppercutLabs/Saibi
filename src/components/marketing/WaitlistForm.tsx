@@ -24,7 +24,7 @@ export function WaitlistForm({ id, source, compact = false }: WaitlistFormProps)
       setMessage(
         result.confirmationRequired
           ? 'Check your inbox to confirm your place.'
-          : 'You’re on the list. We’ll keep you close to the launch.',
+          : 'You’re on the list. We’ll email you with access news and launch updates.',
       );
     } catch (error) {
       setStatus('error');
@@ -51,7 +51,7 @@ export function WaitlistForm({ id, source, compact = false }: WaitlistFormProps)
           type="email"
           inputMode="email"
           autoComplete="email"
-          placeholder="you@company.com"
+          placeholder="Your email address"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -76,7 +76,7 @@ export function WaitlistForm({ id, source, compact = false }: WaitlistFormProps)
       </form>
       {!compact && (
         <p>
-          Get private-access news and occasional product updates. Unsubscribe anytime.{' '}
+          For teams and future members. Get access news and launch updates. Unsubscribe anytime.{' '}
           <a href="/privacy">Privacy</a>
         </p>
       )}

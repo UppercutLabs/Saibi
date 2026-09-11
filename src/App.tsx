@@ -34,7 +34,7 @@ export function App() {
       : conceptPage
         ? 'Orbit community · Saibi concept'
         : publicPage
-          ? 'Saibi | Build your product. Bring your people.'
+          ? 'Saibi | Your team and product community, connected.'
           : session
             ? 'Saibi'
             : 'Welcome to Saibi';
