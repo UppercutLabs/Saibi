@@ -385,6 +385,38 @@ export function patchSpace(id: string, patch: Partial<Space>) {
   spaces[index] = { ...spaces[index], ...patch };
 }
 
+/**
+ * Applies a space write to the client cache immediately. The Realtime event
+ * that follows is still authoritative, but nobody should wait for a round trip
+ * to see a channel they just created or moved.
+ */
+export function upsertSpace(space: Space, categoryId: string | null) {
+  const index = spaces.findIndex((candidate) => candidate.id === space.id);
+  if (index === -1) spaces.push(space);
+  else spaces[index] = space;
+
+  const server = servers.find((candidate) => candidate.id === space.serverId);
+  if (!server) return;
+  server.categories = server.categories.map((category) => {
+    const withoutSpace = category.spaceIds.filter((id) => id !== space.id);
+    return category.id === categoryId
+      ? { ...category, spaceIds: [...withoutSpace, space.id] }
+      : { ...category, spaceIds: withoutSpace };
+  });
+}
+
+export function removeSpace(id: string) {
+  const index = spaces.findIndex((space) => space.id === id);
+  if (index === -1) return;
+  const [removed] = spaces.splice(index, 1);
+  const server = servers.find((candidate) => candidate.id === removed.serverId);
+  if (!server) return;
+  server.categories = server.categories.map((category) => ({
+    ...category,
+    spaceIds: category.spaceIds.filter((spaceId) => spaceId !== id),
+  }));
+}
+
 export function patchServer(id: string, patch: Partial<Server>) {
   const index = servers.findIndex((server) => server.id === id);
   if (index === -1) return;

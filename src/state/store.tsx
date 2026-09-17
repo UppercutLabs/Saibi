@@ -11,7 +11,11 @@ import {
   type ReactNode,
 } from 'react';
 
-import { loadCommunity, subscribeMessages } from '../adapters/community';
+import {
+  loadCommunity,
+  subscribeCommunityStructure,
+  subscribeMessages,
+} from '../adapters/community';
 import { loadDirect, markConversationRead, subscribeConversations } from '../adapters/direct';
 import { markRead, subscribePresence } from '../adapters/presence';
 import { useAuth } from '../auth/AuthContext';
@@ -33,9 +37,9 @@ interface StoreValue {
   state: AppState;
   dispatch: Dispatch<Action>;
   /**
-   * Re-runs the hydrate. Creating or joining a server writes across five tables
-   * at once, so refetching is more honest than trying to patch the snapshot the
-   * client already holds.
+   * Reconciles community data in the background after the first hydrate.
+   * Multi-table writes still get an authoritative refetch without replacing
+   * the workspace with its loading screen.
    */
   reload: () => void;
   /** re-reads private conversations only, which no server reload touches */
@@ -83,7 +87,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    dispatch({ type: 'begin-hydrate' });
+    // Only the first request owns the full-screen loading gate. Later reloads
+    // are background reconciliations: the current community stays usable while
+    // fresh data is fetched, just as a realtime client should behave.
+    const isInitialHydrate = !stateRef.current.communityHydrated;
+    if (isInitialHydrate) dispatch({ type: 'begin-hydrate' });
 
     void loadCommunity(user)
       .then((snapshot) => {
@@ -114,7 +122,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .catch((error: unknown) => {
         if (cancelled) return;
         const detail = error instanceof Error ? error.message : 'Could not load your community.';
-        dispatch({ type: 'hydrate-failed', error: detail });
+        if (isInitialHydrate) {
+          dispatch({ type: 'hydrate-failed', error: detail });
+          return;
+        }
+        dispatch({
+          type: 'push-toast',
+          toast: {
+            title: 'Community changes could not be synced',
+            detail,
+            tone: 'warning',
+          },
+        });
       });
 
     const unsubscribe = subscribeMessages((message) => {
@@ -126,6 +145,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [user, nonce, dispatch]);
+
+  // Server structure changes are low-volume control-plane events. Realtime
+  // tells every open client that something changed, then one debounced
+  // background hydrate reconciles the related rows without blanking the UI.
+  useEffect(() => {
+    if (!user || !state.communityHydrated) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = subscribeCommunityStructure(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(reload, 120);
+    });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [user, state.communityHydrated, reload]);
 
   // Private conversations load on their own track. They belong to no server, so
   // nothing about them changes when the member switches server, joins one or

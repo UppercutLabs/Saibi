@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import type { CommunitySnapshot } from '../adapters/communityMap';
+import { servers, spaces } from '../data/servers';
 import { initialState, reducer, type AppState } from '../state/appState';
 import { splitReputation } from '../state/reputation';
 import { reputationOf } from '../state/selectors';
@@ -9,6 +11,42 @@ const question = (state: AppState, id: string) => {
   if (!found) throw new Error(`no question ${id}`);
   return found;
 };
+
+const snapshot = (overrides: Partial<CommunitySnapshot> = {}): CommunitySnapshot => ({
+  currentMemberId: initialState.currentMemberId,
+  members: [],
+  servers,
+  spaces,
+  memberships: [],
+  messages: [],
+  activeServerId: 'srv-hermes',
+  activeSpaceIdByServer: {
+    'srv-hermes': 'sp-general',
+    'srv-halyard': 'sp-hal-general',
+  },
+  activeThemeByServer: {},
+  unread: {},
+  reads: {},
+  reputation: {},
+  roles: [],
+  ledger: [],
+  questions: [],
+  articles: [],
+  chapters: [],
+  events: [],
+  projects: [],
+  repositories: [],
+  cosmetics: [],
+  themes: [],
+  rooms: {},
+  rsvps: {},
+  agents: {},
+  stamps: [],
+  passport: {},
+  showcaseStampIds: [],
+  equipped: { frameId: null, bannerId: null, badgeIds: [] },
+  ...overrides,
+});
 
 describe('navigation', () => {
   it('remembers the last space per server, so switching back returns you there', () => {
@@ -59,6 +97,54 @@ describe('navigation', () => {
     let state = reducer(initialState, { type: 'send-message', message });
     state = reducer(state, { type: 'send-message', message });
     expect(state.messages.filter((item) => item.id === 'live-1')).toHaveLength(1);
+  });
+
+  it('keeps the current server, channel, direct messages and presence during a background hydrate', () => {
+    const directMessage = {
+      id: 'dm-1',
+      spaceId: null,
+      conversationId: 'conversation-1',
+      authorId: 'm-hana',
+      body: 'still here',
+      sentAt: '2026-09-17T12:00:00Z',
+      reactions: [],
+    };
+    const before: AppState = {
+      ...initialState,
+      activeServerId: 'srv-halyard',
+      activeSpaceIdByServer: {
+        ...initialState.activeSpaceIdByServer,
+        'srv-halyard': 'sp-hal-help',
+      },
+      messages: [...initialState.messages, directMessage],
+      presence: { 'm-hana': 'online' },
+    };
+
+    const state = reducer(before, { type: 'hydrate-community', snapshot: snapshot() });
+
+    expect(state.activeServerId).toBe('srv-halyard');
+    expect(state.activeSpaceIdByServer['srv-halyard']).toBe('sp-hal-help');
+    expect(state.messages).toContainEqual(directMessage);
+    expect(state.presence).toEqual({ 'm-hana': 'online' });
+  });
+
+  it('falls back to the server default when the selected channel was deleted elsewhere', () => {
+    const before: AppState = {
+      ...initialState,
+      activeServerId: 'srv-halyard',
+      activeSpaceIdByServer: {
+        ...initialState.activeSpaceIdByServer,
+        'srv-halyard': 'sp-hal-help',
+      },
+    };
+    const withoutSelected = spaces.filter((space) => space.id !== 'sp-hal-help');
+
+    const state = reducer(before, {
+      type: 'hydrate-community',
+      snapshot: snapshot({ spaces: withoutSelected }),
+    });
+
+    expect(state.activeSpaceIdByServer['srv-halyard']).toBe('sp-hal-general');
   });
 });
 

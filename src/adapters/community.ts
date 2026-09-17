@@ -403,6 +403,32 @@ export function subscribeMessages(onMessage: (message: Message) => void): () => 
   };
 }
 
+/**
+ * Notifies the store when the shape of a community changes in another client.
+ *
+ * These tables change rarely compared with messages, so Postgres Changes is a
+ * good fit here: one private, RLS-filtered stream and a single background
+ * reconciliation. If structure traffic ever becomes high-volume, this seam can
+ * move to database Broadcast without changing the store or any component.
+ */
+export function subscribeCommunityStructure(onChange: () => void): () => void {
+  const channel = supabase
+    .channel('saibi-community-structure')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'servers' }, onChange)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'server_categories' },
+      onChange,
+    )
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'spaces' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships' }, onChange)
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
+}
+
 
 export async function updateServerBrand(
   serverId: ID,

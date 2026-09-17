@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { TrashIcon } from '@phosphor-icons/react';
 
 import { createSpace, deleteSpace, updateSpace } from '../../adapters/shell';
-import { patchServer, serverById, spaceById, spaces as allSpaces } from '../../data/servers';
+import {
+  removeSpace as removeCachedSpace,
+  serverById,
+  spaceById,
+  spaces as allSpaces,
+  upsertSpace,
+} from '../../data/servers';
 import { useStore } from '../../state/store';
 import type { ID, SpaceType } from '../../types/domain';
 import { Button, Modal } from '../ui/primitives';
@@ -39,7 +45,7 @@ export function SpaceEditor({
   categoryId: ID | null;
   onClose: () => void;
 }) {
-  const { state, dispatch, reload } = useStore();
+  const { state, dispatch } = useStore();
   const server = serverById(state.activeServerId);
   const existing = spaceId ? spaceById(spaceId) : undefined;
   const protectedSpace = isPlatformAdminSpace(existing?.id);
@@ -65,26 +71,24 @@ export function SpaceEditor({
     setBusy(true);
     setError(null);
     try {
-      if (existing) {
-        await updateSpace(existing.id, {
-          name: clean,
-          topic: topic.trim(),
-          type,
-          category_id: category,
-        });
-      } else {
-        const position = allSpaces.filter((space) => space.serverId === server.id).length;
-        await createSpace({
-          serverId: server.id,
-          categoryId: category,
-          type,
-          name: clean,
-          topic: topic.trim(),
-          position,
-        });
-      }
+      const saved = existing
+        ? await updateSpace(existing.id, {
+            name: clean,
+            topic: topic.trim(),
+            type,
+            category_id: category,
+          })
+        : await createSpace({
+            serverId: server.id,
+            categoryId: category,
+            type,
+            name: clean,
+            topic: topic.trim(),
+            position: allSpaces.filter((space) => space.serverId === server.id).length,
+          });
+      upsertSpace(saved, category);
+      dispatch({ type: 'upsert-space', space: saved });
       onClose();
-      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save the space.');
     } finally {
@@ -98,16 +102,8 @@ export function SpaceEditor({
     try {
       await deleteSpace(existing.id);
       dispatch({ type: 'remove-space', spaceId: existing.id });
-      // Drop it out of the category before the reload so the sidebar does not
-      // flash a space that no longer exists.
-      patchServer(server.id, {
-        categories: server.categories.map((c) => ({
-          ...c,
-          spaceIds: c.spaceIds.filter((id) => id !== existing.id),
-        })),
-      });
+      removeCachedSpace(existing.id);
       onClose();
-      reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not delete the space.');
       setBusy(false);

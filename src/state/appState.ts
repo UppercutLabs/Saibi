@@ -778,17 +778,33 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'hydrate-community': {
       const snapshot = action.snapshot;
+      const serverIds = new Set(snapshot.servers.map((server) => server.id));
+      const spacesByServer = new Map<ID, Set<ID>>();
+      for (const space of snapshot.spaces) {
+        const ids = spacesByServer.get(space.serverId) ?? new Set<ID>();
+        ids.add(space.id);
+        spacesByServer.set(space.serverId, ids);
+      }
+      const activeSpaceIdByServer = { ...snapshot.activeSpaceIdByServer };
+      for (const [serverId, spaceId] of Object.entries(state.activeSpaceIdByServer)) {
+        if (spacesByServer.get(serverId)?.has(spaceId)) activeSpaceIdByServer[serverId] = spaceId;
+      }
+      const conversationMessages = state.messages.filter((message) => message.conversationId);
       // Live data replaces the fixtures outright rather than merging with them.
-      // Merging is what left a live server showing Hermes' events and repos.
+      // Merging domain rows is what left a live server showing Hermes' events
+      // and repos. Navigation and private messages are client session state,
+      // though, so a background sync must preserve them when still valid.
       return {
         ...state,
         communityHydrated: true,
         communityError: null,
         currentMemberId: snapshot.currentMemberId,
-        activeServerId: snapshot.activeServerId || state.activeServerId,
-        activeSpaceIdByServer: { ...state.activeSpaceIdByServer, ...snapshot.activeSpaceIdByServer },
+        activeServerId: serverIds.has(state.activeServerId)
+          ? state.activeServerId
+          : snapshot.activeServerId || state.activeServerId,
+        activeSpaceIdByServer,
         activeThemeByServer: { ...state.activeThemeByServer, ...snapshot.activeThemeByServer },
-        messages: snapshot.messages,
+        messages: [...snapshot.messages, ...conversationMessages],
         unread: snapshot.unread,
         reads: snapshot.reads,
         reputation: snapshot.reputation,
@@ -809,7 +825,7 @@ export function reducer(state: AppState, action: Action): AppState {
         showcase: snapshot.showcaseStampIds ?? [],
         eventStatus: Object.fromEntries(snapshot.events.map((e) => [e.id, e.proposalStatus])),
         equipped: snapshot.equipped,
-        presence: {},
+        presence: state.presence,
       };
     }
 
@@ -926,7 +942,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, presence: action.presence };
 
     case 'upsert-space': {
-      const exists = spaceFixtures.some((space) => space.id === action.space.id);
+      const exists = action.space.id in state.unread;
       return {
         ...state,
         unread: exists ? state.unread : { ...state.unread, [action.space.id]: cleared },
@@ -936,9 +952,19 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'remove-space': {
       const unread = { ...state.unread };
       delete unread[action.spaceId];
+      const removed = spaceFixtures.find((space) => space.id === action.spaceId);
+      const activeSpaceIdByServer = { ...state.activeSpaceIdByServer };
+      if (removed && activeSpaceIdByServer[removed.serverId] === action.spaceId) {
+        const replacement = spaceFixtures.find(
+          (space) => space.serverId === removed.serverId && space.id !== action.spaceId,
+        );
+        if (replacement) activeSpaceIdByServer[removed.serverId] = replacement.id;
+        else delete activeSpaceIdByServer[removed.serverId];
+      }
       return {
         ...state,
         unread,
+        activeSpaceIdByServer,
         messages: state.messages.filter((message) => message.spaceId !== action.spaceId),
       };
     }
