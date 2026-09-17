@@ -82,6 +82,12 @@
   font-size: var(--text-sm);
 }
 
+.customspace__draft-note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
 .customspace__prompt {
   margin-top: var(--space-4);
   border-top: 1px solid var(--border-subtle);
@@ -133,6 +139,34 @@
 
 .customspace__record .chip { margin-bottom: var(--space-2); }
 .customspace__record p { margin: var(--space-2) 0 0; color: var(--text-secondary); line-height: 1.5; }
+
+.customspace__record-fields {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.customspace__record-fields div {
+  min-width: 0;
+}
+
+.customspace__record-fields dt {
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.customspace__record-fields dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
 
 .customspace__table-wrap { overflow-x: auto; }
 .customspace__table { width: 100%; border-collapse: collapse; }

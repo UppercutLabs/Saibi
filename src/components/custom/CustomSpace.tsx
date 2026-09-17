@@ -4,6 +4,8 @@ import { CheckIcon, CopyIcon, PuzzlePieceIcon } from '@phosphor-icons/react';
 import {
   customSpaceBootstrapPrompt,
   getCustomSpace,
+  publishCustomSpace,
+  subscribeCustomSpace,
   updateCustomSpaceBrief,
 } from '../../adapters/customSpaces';
 import { serverById } from '../../data/servers';
@@ -17,6 +19,7 @@ function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return value.map(displayValue).join('\n');
   return JSON.stringify(value);
 }
 
@@ -29,28 +32,42 @@ export function CustomSpace({ space }: { space: Space }) {
   const [brief, setBrief] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void getCustomSpace(space.id)
-      .then((result) => {
-        if (cancelled) return;
-        setInstall(result.install);
-        setRecords(result.records);
-        setBrief(result.install.agentInstructions);
-      })
-      .catch((cause) => {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : 'Could not load this custom space.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const load = (showLoading: boolean) => {
+      if (showLoading) setLoading(true);
+      void getCustomSpace(space.id)
+        .then((result) => {
+          if (cancelled) return;
+          setInstall(result.install);
+          setRecords(result.records);
+          setBrief(result.install.agentInstructions);
+          setError(null);
+        })
+        .catch((cause) => {
+          if (!cancelled) {
+            setError(cause instanceof Error ? cause.message : 'Could not load this custom space.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    };
+    const unsubscribe = subscribeCustomSpace(space.id, () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => load(false), 120);
+    });
+    load(true);
+
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
+      unsubscribe();
     };
   }, [space.id]);
 
@@ -96,6 +113,23 @@ export function CustomSpace({ space }: { space: Space }) {
     }
   };
 
+  const publish = async () => {
+    setPublishing(true);
+    setError(null);
+    try {
+      const next = await publishCustomSpace(space.id);
+      setInstall(next);
+      dispatch({
+        type: 'push-toast',
+        toast: { title: `${space.name} v${next.publishedVersion} is live`, tone: 'success' },
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not publish this custom space.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) return <div className="customspace__loading">Loading custom space…</div>;
 
   if (error && !install) {
@@ -105,11 +139,29 @@ export function CustomSpace({ space }: { space: Space }) {
   if (!install) return null;
 
   const { display } = install.manifest;
-  const fields = install.manifest.recordTypes.flatMap((type) => type.fields);
+  const fields = [
+    ...new Map(
+      install.manifest.recordTypes
+        .flatMap((type) => type.fields)
+        .map((field) => [field.name, field]),
+    ).values(),
+  ];
+  const canManage = permissions.can('manage.spaces');
+  const recordDetails = (record: CustomSpaceRecord) => {
+    const recordType = install.manifest.recordTypes.find((type) => type.name === record.recordType);
+    const displayFields = new Set([
+      display.titleField,
+      display.summaryField,
+      display.statusField,
+    ].filter(Boolean));
+    return (recordType?.fields ?? fields).filter(
+      (field) => !displayFields.has(field.name) && record.data[field.name] !== undefined,
+    );
+  };
 
   return (
     <div className="customspace" data-layout={display.layout}>
-      {permissions.can('manage.spaces') && (
+      {canManage && (
         <section className="customspace__setup">
           <div className="customspace__setup-head">
             <div>
@@ -117,7 +169,7 @@ export function CustomSpace({ space }: { space: Space }) {
               <h3>Build this space with an agent</h3>
               <p>
                 Save the brief, then paste the generated prompt into Codex or another MCP client.
-                It is locked to this community and space; credentials are handled by browser OAuth.
+                Agent changes appear here automatically; publish only after you have reviewed them.
               </p>
             </div>
             <Chip tone={install.status === 'published' ? 'positive' : 'warning'}>
@@ -136,6 +188,12 @@ export function CustomSpace({ space }: { space: Space }) {
               onChange={(event) => setBrief(event.target.value)}
             />
           </label>
+
+          {install.status === 'draft' && (
+            <p className="customspace__draft-note">
+              You are previewing a draft. Members will see it after you publish it.
+            </p>
+          )}
 
           {error && <p className="customspace__error">{error}</p>}
 
@@ -156,6 +214,16 @@ export function CustomSpace({ space }: { space: Space }) {
             >
               {copied ? 'Copied' : 'Copy agent setup prompt'}
             </Button>
+            {install.status === 'draft' && (
+              <Button
+                size="sm"
+                variant="primary"
+                loading={publishing}
+                onClick={() => void publish()}
+              >
+                Publish v{install.publishedVersion + 1}
+              </Button>
+            )}
           </div>
 
           <details className="customspace__prompt">
@@ -174,14 +242,20 @@ export function CustomSpace({ space }: { space: Space }) {
           <Chip>{display.layout}</Chip>
         </div>
 
-        {records.length === 0 ? (
+        {!canManage && install.status !== 'published' ? (
           <EmptyState
             icon={<PuzzlePieceIcon />}
-            title="Nothing here yet"
+            title="This space is still being built"
+            body="The community team has not published it yet."
+          />
+        ) : records.length === 0 ? (
+          <EmptyState
+            icon={<PuzzlePieceIcon />}
+            title="The layout is ready; it needs a record"
             body={
-              permissions.can('manage.spaces')
-                ? 'Connect a developer agent with the setup prompt above. It can define the manifest and add the first records through Saibi MCP.'
-                : 'The community team is still building this space.'
+              canManage
+                ? `The ${install.manifest.recordTypes.map((type) => type.label).join(' and ')} manifest is loaded. Ask the connected agent to add a representative record, then it will appear here automatically.`
+                : 'The community team has not added any content yet.'
             }
           />
         ) : display.layout === 'table' ? (
@@ -208,6 +282,16 @@ export function CustomSpace({ space }: { space: Space }) {
                 )}
                 <h4>{displayValue(record.data[display.titleField])}</h4>
                 {display.summaryField && <p>{displayValue(record.data[display.summaryField])}</p>}
+                {recordDetails(record).length > 0 && (
+                  <dl className="customspace__record-fields">
+                    {recordDetails(record).map((field) => (
+                      <div key={field.name}>
+                        <dt>{field.label ?? field.name}</dt>
+                        <dd>{displayValue(record.data[field.name])}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </article>
             ))}
           </div>

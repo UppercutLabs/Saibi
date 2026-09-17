@@ -565,6 +565,11 @@ reputation.award`}</pre>
                 <Col>saibi_upsert_record</Col> and <Col>saibi_delete_record</Col>. Stable{' '}
                 <Col>external_key</Col> values make retries idempotent.
               </li>
+              <li>
+                Add at least one representative record—the manifest defines presentation but does
+                not create content—then call <Col>saibi_publish_space</Col> after explicit owner
+                approval. Open Saibi clients update over Realtime without a refresh.
+              </li>
             </ul>
             <p>
               The API is the durable contract; MCP is a focused adapter for agents. Supabase owns
