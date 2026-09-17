@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckIcon, CopyIcon, PuzzlePieceIcon } from '@phosphor-icons/react';
+import {
+  CheckIcon,
+  CopyIcon,
+  GearSixIcon,
+  PuzzlePieceIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 
 import {
   customSpaceBootstrapPrompt,
@@ -12,11 +18,11 @@ import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import type { CustomSpaceInstall, CustomSpaceRecord, Space } from '../../types/domain';
-import { Button, Chip, EmptyState } from '../ui/primitives';
+import { Button, Chip, EmptyState, IconButton } from '../ui/primitives';
 import './custom-space.css';
 
 function displayValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '—';
+  if (value === null || value === undefined || value === '') return 'Not set';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (Array.isArray(value)) return value.map(displayValue).join('\n');
@@ -34,6 +40,7 @@ export function CustomSpace({ space }: { space: Space }) {
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [developerToolsOpen, setDeveloperToolsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -119,6 +126,7 @@ export function CustomSpace({ space }: { space: Space }) {
     try {
       const next = await publishCustomSpace(space.id);
       setInstall(next);
+      setDeveloperToolsOpen(false);
       dispatch({
         type: 'push-toast',
         toast: { title: `${space.name} v${next.publishedVersion} is live`, tone: 'success' },
@@ -147,6 +155,7 @@ export function CustomSpace({ space }: { space: Space }) {
     ).values(),
   ];
   const canManage = permissions.can('manage.spaces');
+  const isPublished = install.status === 'published';
   const recordDetails = (record: CustomSpaceRecord) => {
     const recordType = install.manifest.recordTypes.find((type) => type.name === record.recordType);
     const displayFields = new Set([
@@ -160,9 +169,19 @@ export function CustomSpace({ space }: { space: Space }) {
   };
 
   return (
-    <div className="customspace" data-layout={display.layout}>
-      {canManage && (
-        <section className="customspace__setup">
+    <div className="customspace" data-layout={display.layout} data-status={install.status}>
+      {canManage && isPublished && !developerToolsOpen && (
+        <IconButton
+          className="customspace__tools-trigger"
+          label="Open custom space developer tools"
+          onClick={() => setDeveloperToolsOpen(true)}
+        >
+          <GearSixIcon size={17} />
+        </IconButton>
+      )}
+
+      {canManage && (!isPublished || developerToolsOpen) && (
+        <section className="customspace__setup" data-overlay={isPublished || undefined}>
           <div className="customspace__setup-head">
             <div>
               <p className="customspace__eyebrow">Developer setup</p>
@@ -175,6 +194,15 @@ export function CustomSpace({ space }: { space: Space }) {
             <Chip tone={install.status === 'published' ? 'positive' : 'warning'}>
               {install.status} · v{install.publishedVersion}
             </Chip>
+            {isPublished && (
+              <IconButton
+                className="customspace__tools-close"
+                label="Close custom space developer tools"
+                onClick={() => setDeveloperToolsOpen(false)}
+              >
+                <XIcon size={17} />
+              </IconButton>
+            )}
           </div>
 
           <label className="field customspace__brief">
@@ -233,14 +261,16 @@ export function CustomSpace({ space }: { space: Space }) {
         </section>
       )}
 
-      <section className="customspace__content">
-        <div className="customspace__content-head">
-          <div>
-            <p className="customspace__eyebrow">Custom space</p>
-            <h3>{space.name}</h3>
+      <section className="customspace__content" aria-label={`${space.name} custom space`}>
+        {!isPublished && (
+          <div className="customspace__content-head">
+            <div>
+              <p className="customspace__eyebrow">Custom space</p>
+              <h3>{space.name}</h3>
+            </div>
+            <Chip>{display.layout}</Chip>
           </div>
-          <Chip>{display.layout}</Chip>
-        </div>
+        )}
 
         {!canManage && install.status !== 'published' ? (
           <EmptyState

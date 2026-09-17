@@ -1,8 +1,15 @@
 .customspace {
+  position: relative;
   flex: 1;
+  width: 100%;
   min-height: 0;
   padding: var(--space-6);
   overflow-y: auto;
+}
+
+.customspace[data-status='published'] {
+  padding: 0;
+  overflow: hidden;
 }
 
 .customspace__loading {
@@ -26,6 +33,32 @@
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 55%),
     var(--surface-raised);
+}
+
+.customspace__setup[data-overlay] {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: min(680px, calc(100% - (var(--space-4) * 2)));
+  max-height: calc(100% - (var(--space-4) * 2));
+  margin: 0;
+  overflow-y: auto;
+  box-shadow: 0 18px 60px color-mix(in srgb, var(--surface-base) 58%, transparent);
+}
+
+.customspace__tools-trigger {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-4);
+  right: var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--surface-base) 38%, transparent);
+}
+
+.customspace__tools-close {
+  flex: none;
 }
 
 .customspace__setup-head,
@@ -120,10 +153,27 @@
   margin-bottom: var(--space-4);
 }
 
+.customspace[data-status='published'] .customspace__content {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-6);
+  overflow-y: auto;
+  background: var(--surface-content);
+  border: 0;
+  border-radius: 0;
+}
+
 .customspace__records {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-content: start;
   gap: var(--space-3);
+}
+
+.customspace[data-status='published'] .customspace__records--cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
 }
 
 .customspace__records--feed {
@@ -177,9 +227,19 @@
 
 @media (max-width: 720px) {
   .customspace { padding: var(--space-3); }
+  .customspace[data-status='published'] { padding: 0; }
   .customspace__setup,
   .customspace__content { padding: var(--space-4); }
+  .customspace__setup[data-overlay] {
+    top: var(--space-3);
+    right: var(--space-3);
+    width: calc(100% - (var(--space-3) * 2));
+    max-height: calc(100% - (var(--space-3) * 2));
+  }
+  .customspace[data-status='published'] .customspace__content { padding: var(--space-4); }
   .customspace__setup-head,
   .customspace__content-head { flex-direction: column; }
+  .customspace__setup[data-overlay] .customspace__setup-head { padding-right: var(--space-8); }
+  .customspace__tools-close { position: absolute; top: var(--space-4); right: var(--space-4); }
   .customspace__actions { flex-direction: column; }
 }
