@@ -30,7 +30,8 @@ describe('custom spaces', () => {
     expect(prompt).toContain('space-2');
     expect(prompt).toContain('saibi_get_space_context');
     expect(prompt).toContain('saibi_publish_space');
-    expect(prompt).toContain('at least one representative record');
+    expect(prompt).toContain('schemaVersion 2');
+    expect(prompt).toContain('every interaction in Saibi');
     expect(prompt).toContain('Use one request per record.');
     expect(prompt).not.toContain('Authorization: Bearer');
   });

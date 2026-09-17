@@ -302,9 +302,9 @@ export function CustomSpace({ space }: { space: Space }) {
               ]);
             }}
             onRecordDeleted={(key) => {
-              const suffix = `:${key}`;
+              const externalKey = `member:${viewer.id}:${key}`;
               setRecords((current) => current.filter((record) => !(
-                record.createdBy === viewer.id && record.externalKey?.endsWith(suffix)
+                record.createdBy === viewer.id && record.externalKey === externalKey
               )));
             }}
             onToast={(title, tone) => dispatch({
