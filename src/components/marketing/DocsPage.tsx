@@ -568,11 +568,17 @@ reputation.award`}</pre>
                 <Col>external_key</Col> values make retries idempotent.
               </li>
               <li>
-                Exercise every interactive path in the draft preview, then call{' '}
-                <Col>saibi_publish_space</Col> after explicit owner approval. Open Saibi clients
-                update over Realtime without a refresh.
+                Exercise every interactive path in the unpublished preview, then call{' '}
+                <Col>saibi_publish_space</Col> after explicit owner approval. Call{' '}
+                <Col>saibi_unpublish_space</Col> to take it offline without losing its app or data.
+                Open Saibi clients update over Realtime without a refresh.
               </li>
             </ul>
+            <p>
+              Custom spaces have two reversible states: <Col>published</Col> fills the channel with
+              the app, while <Col>unpublished</Col> shows members an Under Construction screen.
+              Owners can still open developer tools and preview the unpublished app before launch.
+            </p>
             <p>
               The API is the durable contract; MCP is a focused adapter for agents. Supabase owns
               identity, RLS, manifests and records. The Cloudflare gateway remains stateless and

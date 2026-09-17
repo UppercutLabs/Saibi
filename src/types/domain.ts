@@ -528,7 +528,7 @@ export type CustomSpaceManifest = CustomSpaceManifestV1 | CustomSpaceManifestV2;
 
 export interface CustomSpaceInstall {
   spaceId: ID;
-  status: 'draft' | 'published' | 'suspended';
+  status: 'unpublished' | 'published';
   manifest: CustomSpaceManifest;
   agentInstructions: string;
   publishedVersion: number;

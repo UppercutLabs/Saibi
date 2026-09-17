@@ -12,6 +12,7 @@ import {
   getCustomSpace,
   publishCustomSpace,
   subscribeCustomSpace,
+  unpublishCustomSpace,
   updateCustomSpaceBrief,
 } from '../../adapters/customSpaces';
 import { memberById } from '../../data/members';
@@ -41,8 +42,10 @@ export function CustomSpace({ space }: { space: Space }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [unpublishing, setUnpublishing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [developerToolsOpen, setDeveloperToolsOpen] = useState(false);
+  const [previewRevision, setPreviewRevision] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -128,6 +131,7 @@ export function CustomSpace({ space }: { space: Space }) {
     try {
       const next = await publishCustomSpace(space.id);
       setInstall(next);
+      setPreviewRevision(null);
       setDeveloperToolsOpen(false);
       dispatch({
         type: 'push-toast',
@@ -137,6 +141,25 @@ export function CustomSpace({ space }: { space: Space }) {
       setError(cause instanceof Error ? cause.message : 'Could not publish this custom space.');
     } finally {
       setPublishing(false);
+    }
+  };
+
+  const unpublish = async () => {
+    setUnpublishing(true);
+    setError(null);
+    try {
+      const next = await unpublishCustomSpace(space.id);
+      setInstall(next);
+      setPreviewRevision(null);
+      setDeveloperToolsOpen(false);
+      dispatch({
+        type: 'push-toast',
+        toast: { title: `${space.name} is now unpublished`, tone: 'success' },
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not unpublish this custom space.');
+    } finally {
+      setUnpublishing(false);
     }
   };
 
@@ -160,6 +183,8 @@ export function CustomSpace({ space }: { space: Space }) {
   ];
   const canManage = permissions.can('manage.spaces');
   const isPublished = install.status === 'published';
+  const previewUnpublished = previewRevision === install.updatedAt;
+  const showUnpublishedPreview = canManage && !isPublished && previewUnpublished;
   const viewer = memberById(state.currentMemberId);
   const recordDetails = (record: CustomSpaceRecord) => {
     const recordType = manifest.recordTypes.find((type) => type.name === record.recordType);
@@ -179,8 +204,9 @@ export function CustomSpace({ space }: { space: Space }) {
       data-layout={display?.layout ?? 'app'}
       data-runtime={isApp ? 'app' : 'records'}
       data-status={install.status}
+      data-visible={isPublished || showUnpublishedPreview ? 'true' : 'false'}
     >
-      {canManage && isPublished && !developerToolsOpen && (
+      {canManage && !developerToolsOpen && (
         <IconButton
           className="customspace__tools-trigger"
           label="Open custom space developer tools"
@@ -190,8 +216,8 @@ export function CustomSpace({ space }: { space: Space }) {
         </IconButton>
       )}
 
-      {canManage && (!isPublished || developerToolsOpen) && (
-        <section className="customspace__setup" data-overlay={isPublished || undefined}>
+      {canManage && developerToolsOpen && (
+        <section className="customspace__setup" data-overlay>
           <div className="customspace__setup-head">
             <div>
               <p className="customspace__eyebrow">Developer setup</p>
@@ -204,15 +230,13 @@ export function CustomSpace({ space }: { space: Space }) {
             <Chip tone={install.status === 'published' ? 'positive' : 'warning'}>
               {install.status} · v{install.publishedVersion}
             </Chip>
-            {isPublished && (
-              <IconButton
-                className="customspace__tools-close"
-                label="Close custom space developer tools"
-                onClick={() => setDeveloperToolsOpen(false)}
-              >
-                <XIcon size={17} />
-              </IconButton>
-            )}
+            <IconButton
+              className="customspace__tools-close"
+              label="Close custom space developer tools"
+              onClick={() => setDeveloperToolsOpen(false)}
+            >
+              <XIcon size={17} />
+            </IconButton>
           </div>
 
           <label className="field customspace__brief">
@@ -227,9 +251,9 @@ export function CustomSpace({ space }: { space: Space }) {
             />
           </label>
 
-          {install.status === 'draft' && (
+          {!isPublished && (
             <p className="customspace__draft-note">
-              You are previewing a draft. Members will see it after you publish it.
+              Members see the Under Construction screen until this space is published.
             </p>
           )}
 
@@ -252,7 +276,18 @@ export function CustomSpace({ space }: { space: Space }) {
             >
               {copied ? 'Copied' : 'Copy agent setup prompt'}
             </Button>
-            {install.status === 'draft' && (
+            {!isPublished && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  setPreviewRevision(previewUnpublished ? null : install.updatedAt);
+                  setDeveloperToolsOpen(false);
+                }}
+              >
+                {previewUnpublished ? 'Show construction screen' : 'Preview unpublished app'}
+              </Button>
+            )}
+            {!isPublished ? (
               <Button
                 size="sm"
                 variant="primary"
@@ -260,6 +295,15 @@ export function CustomSpace({ space }: { space: Space }) {
                 onClick={() => void publish()}
               >
                 Publish v{install.publishedVersion + 1}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="danger"
+                loading={unpublishing}
+                onClick={() => void unpublish()}
+              >
+                Unpublish
               </Button>
             )}
           </div>
@@ -272,22 +316,16 @@ export function CustomSpace({ space }: { space: Space }) {
       )}
 
       <section className="customspace__content" aria-label={`${space.name} custom space`}>
-        {!isPublished && (
-          <div className="customspace__content-head">
-            <div>
-              <p className="customspace__eyebrow">Custom space</p>
-              <h3>{space.name}</h3>
-            </div>
-            <Chip>{display?.layout ?? 'app preview'}</Chip>
+        {!isPublished && !showUnpublishedPreview ? (
+          <div className="customspace__construction" role="status">
+            <img
+              src="https://img.itch.zone/aW1hZ2UvNjY5Njc3LzM2NTIxNzcuZ2lm/original/jhrXYp.gif"
+              alt=""
+              draggable={false}
+              referrerPolicy="no-referrer"
+            />
+            <p>Under Construction</p>
           </div>
-        )}
-
-        {!canManage && install.status !== 'published' ? (
-          <EmptyState
-            icon={<PuzzlePieceIcon />}
-            title="This space is still being built"
-            body="The community team has not published it yet."
-          />
         ) : isApp ? (
           <CustomSpaceApp
             space={space}
