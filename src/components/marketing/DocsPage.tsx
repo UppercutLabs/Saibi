@@ -138,9 +138,10 @@ export function DocsPage() {
               <Col>src/adapters/communityMap.ts</Col>.
             </p>
             <div className="docs__callout">
-              <strong>Custom Spaces developer preview.</strong> A custom space is a declarative,
-              versioned manifest plus isolated JSON records. Developers work through Saibi MCP;
-              there is no raw DB, service-role, or arbitrary remote JavaScript access.
+              <strong>Custom Spaces developer preview.</strong> A custom space is a complete,
+              versioned web app plus isolated JSON records. Developers work through Saibi MCP.
+              App code runs in an opaque-origin sandbox and uses the Saibi bridge instead of raw
+              database credentials.
             </div>
           </section>
 
@@ -558,7 +559,8 @@ reputation.award`}</pre>
               </li>
               <li>
                 Call <Col>saibi_get_space_manifest</Col>, then use{' '}
-                <Col>saibi_update_space_manifest</Col> to define a cards, table or feed UI.
+                <Col>saibi_update_space_manifest</Col> to upload a self-contained HTML, CSS and
+                JavaScript app. The app fills the space canvas when published.
               </li>
               <li>
                 Read and change data with <Col>saibi_list_records</Col>,{' '}
@@ -566,9 +568,9 @@ reputation.award`}</pre>
                 <Col>external_key</Col> values make retries idempotent.
               </li>
               <li>
-                Add at least one representative record—the manifest defines presentation but does
-                not create content—then call <Col>saibi_publish_space</Col> after explicit owner
-                approval. Open Saibi clients update over Realtime without a refresh.
+                Exercise every interactive path in the draft preview, then call{' '}
+                <Col>saibi_publish_space</Col> after explicit owner approval. Open Saibi clients
+                update over Realtime without a refresh.
               </li>
             </ul>
             <p>
@@ -577,24 +579,84 @@ reputation.award`}</pre>
               grants only the tools and capabilities approved for the install.
             </p>
 
-            <h3>Manifest v1</h3>
+            <h3>Manifest v2</h3>
             <pre className="docs__pre">{`{
-  "schemaVersion": 1,
-  "display": {
-    "layout": "cards", // cards | table | feed
-    "titleField": "title",
-    "summaryField": "summary",
-    "statusField": "status"
+  "schemaVersion": 2,
+  "app": {
+    "kind": "sandboxed-app",
+    "bridgeVersion": 1,
+    "document": "<!doctype html><html>...</html>",
+    "permissions": [
+      "records.read",
+      "records.write.own",
+      "viewer.read",
+      "toast.show"
+    ]
   },
   "recordTypes": [{
-    "name": "item",
-    "label": "Item",
+    "name": "vote",
+    "label": "Vote",
     "fields": [
-      { "name": "title", "type": "text", "required": true }
+      { "name": "pollKey", "type": "text", "required": true },
+      { "name": "choice", "type": "text", "required": true }
     ]
   }],
   "capabilities": ["records.read", "records.write"]
 }`}</pre>
+
+            <h3>App bridge</h3>
+            <p>
+              The sandbox has no direct network access. It receives live state from the parent and
+              sends typed requests back. Every write is validated by Saibi and Supabase RLS.
+            </p>
+            <pre className="docs__pre">{`const pending = new Map();
+
+window.addEventListener('message', (event) => {
+  const message = event.data;
+  if (message?.source !== 'saibi.host') return;
+  if (message.type === 'space.sync') render(message.payload);
+  if (message.type === 'response') {
+    pending.get(message.requestId)?.(message);
+    pending.delete(message.requestId);
+  }
+});
+
+window.parent.postMessage({
+  source: 'saibi.custom-space',
+  type: 'ready'
+}, '*');
+
+function request(type, payload) {
+  const requestId = crypto.randomUUID();
+  const promise = new Promise(resolve => pending.set(requestId, resolve));
+  window.parent.postMessage({
+    source: 'saibi.custom-space', type, requestId, payload
+  }, '*');
+  return promise;
+}
+
+// The host prefixes the key with the signed-in member id.
+await request('records.upsert', {
+  recordType: 'vote',
+  key: 'vote:weekly-poll',
+  data: { pollKey: 'weekly-poll', choice: 'option-a' }
+});
+
+await request('records.delete', { key: 'vote:weekly-poll' });
+
+window.parent.postMessage({
+  source: 'saibi.custom-space',
+  type: 'toast.show',
+  payload: { title: 'Vote saved', tone: 'success' }
+}, '*');`}</pre>
+
+            <p>
+              <Col>space.sync</Col> includes the space, published version, granted permissions,
+              theme tokens, the viewer when <Col>viewer.read</Col> is granted, and live records
+              when <Col>records.read</Col> is granted. Each record includes its trusted creator and
+              public actor profile so apps can render member names and avatars. Manifest v1 remains
+              available as a compatibility fallback for simple cards, tables and feeds.
+            </p>
           </section>
 
           <section id="sdk">
@@ -605,7 +667,7 @@ reputation.award`}</pre>
                 Typed reads/writes through Saibi APIs using the same names as above (
                 <Col>space_id</Col>, <Col>server_id</Col>, permission keys)
               </li>
-              <li>Declarative manifests only; Saibi renders trusted first-party components</li>
+              <li>Sandboxed app documents with an explicit, typed Saibi bridge</li>
               <li>Declared capabilities reviewed before publishing</li>
               <li>Isolation per server install</li>
             </ul>

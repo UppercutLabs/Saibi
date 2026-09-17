@@ -22,6 +22,7 @@ interface RecordRow {
   record_type: string;
   external_key: string | null;
   data: Record<string, unknown>;
+  created_by: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -54,7 +55,46 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 /** Keep malformed or future manifests from breaking the whole workspace. */
 export function normaliseCustomSpaceManifest(value: unknown): CustomSpaceManifest {
-  if (!isObject(value) || value.schemaVersion !== 1 || !isObject(value.display)) {
+  if (!isObject(value)) {
+    return DEFAULT_CUSTOM_SPACE_MANIFEST;
+  }
+
+  const recordTypes = Array.isArray(value.recordTypes)
+    ? (value.recordTypes as CustomSpaceManifest['recordTypes'])
+    : DEFAULT_CUSTOM_SPACE_MANIFEST.recordTypes;
+  const capabilities = Array.isArray(value.capabilities)
+    ? (value.capabilities.filter((item) =>
+        ['records.read', 'records.write', 'server.spaces.read'].includes(String(item)),
+      ) as CustomSpaceManifest['capabilities'])
+    : DEFAULT_CUSTOM_SPACE_MANIFEST.capabilities;
+
+  if (value.schemaVersion === 2 && isObject(value.app)) {
+    const permissions = Array.isArray(value.app.permissions)
+      ? value.app.permissions.filter((item) =>
+          ['records.read', 'records.write.own', 'viewer.read', 'toast.show'].includes(String(item)),
+        )
+      : [];
+    if (
+      value.app.kind === 'sandboxed-app'
+      && value.app.bridgeVersion === 1
+      && typeof value.app.document === 'string'
+      && value.app.document.length <= 500_000
+    ) {
+      return {
+        schemaVersion: 2,
+        app: {
+          kind: 'sandboxed-app',
+          bridgeVersion: 1,
+          document: value.app.document,
+          permissions: permissions as Extract<CustomSpaceManifest, { schemaVersion: 2 }>['app']['permissions'],
+        },
+        recordTypes,
+        capabilities,
+      };
+    }
+  }
+
+  if (value.schemaVersion !== 1 || !isObject(value.display)) {
     return DEFAULT_CUSTOM_SPACE_MANIFEST;
   }
 
@@ -67,21 +107,15 @@ export function normaliseCustomSpaceManifest(value: unknown): CustomSpaceManifes
   return {
     schemaVersion: 1,
     display: {
-      layout: layout as CustomSpaceManifest['display']['layout'],
+      layout: layout as Extract<CustomSpaceManifest, { schemaVersion: 1 }>['display']['layout'],
       titleField,
       summaryField:
         typeof value.display.summaryField === 'string' ? value.display.summaryField : undefined,
       statusField:
         typeof value.display.statusField === 'string' ? value.display.statusField : undefined,
     },
-    recordTypes: Array.isArray(value.recordTypes)
-      ? (value.recordTypes as CustomSpaceManifest['recordTypes'])
-      : DEFAULT_CUSTOM_SPACE_MANIFEST.recordTypes,
-    capabilities: Array.isArray(value.capabilities)
-      ? (value.capabilities.filter((item) =>
-          ['records.read', 'records.write', 'server.spaces.read'].includes(String(item)),
-        ) as CustomSpaceManifest['capabilities'])
-      : DEFAULT_CUSTOM_SPACE_MANIFEST.capabilities,
+    recordTypes,
+    capabilities,
   };
 }
 
@@ -104,9 +138,36 @@ function mapRecord(row: RecordRow): CustomSpaceRecord {
     recordType: row.record_type,
     externalKey: row.external_key ?? undefined,
     data: row.data,
+    createdBy: row.created_by ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+export async function upsertCustomSpaceMemberRecord(input: {
+  spaceId: ID;
+  recordType: string;
+  key: string;
+  data: Record<string, unknown>;
+}): Promise<CustomSpaceRecord> {
+  const { data, error } = await supabase
+    .rpc('upsert_custom_space_member_record', {
+      p_space: input.spaceId,
+      p_record_type: input.recordType,
+      p_key: input.key,
+      p_data: input.data,
+    })
+    .single();
+  if (error) throw error;
+  return mapRecord(data as RecordRow);
+}
+
+export async function deleteCustomSpaceMemberRecord(spaceId: ID, key: string): Promise<void> {
+  const { error } = await supabase.rpc('delete_custom_space_member_record', {
+    p_space: spaceId,
+    p_key: key,
+  });
+  if (error) throw error;
 }
 
 export async function getCustomSpace(spaceId: ID): Promise<{
@@ -226,7 +287,9 @@ Connection
 
 Build contract
 - Saibi's API and Supabase database are the source of truth; MCP is the agent-facing gateway. Do not connect directly to Postgres or request a service-role key.
-- Define the UI with saibi_update_space_manifest. Manifests are declarative JSON: schemaVersion 1, a cards/table/feed display, record types, fields, and the minimum capabilities needed.
+- Build the complete interactive UI with saibi_update_space_manifest using schemaVersion 2. Put a self-contained HTML/CSS/JavaScript document in app.document and declare only the bridge permissions it needs. The app runs in a sandboxed iframe with no direct network or database access.
+- Use the Saibi bridge from app.document for member interactions. Post { source: 'saibi.custom-space', type: 'ready' } to parent, listen for source 'saibi.host', and use request messages records.upsert / records.delete plus toast.show. The docs contain the exact protocol.
+- Use schemaVersion 1 cards/table/feed only when the owner explicitly asks for the simple built-in renderer.
 - Use saibi_list_records to inspect existing data and saibi_upsert_record / saibi_delete_record for content. Prefer stable external_key values so retries are idempotent.
 - A manifest alone does not create visible content. Add at least one representative record and verify it in Saibi.
 - Keep the install in draft while iterating. After the owner explicitly approves the result, call saibi_publish_space. Never describe a draft as live.

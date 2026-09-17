@@ -40,4 +40,27 @@ describe('custom spaces', () => {
       DEFAULT_CUSTOM_SPACE_MANIFEST,
     );
   });
+
+  it('keeps a valid sandboxed app manifest intact', () => {
+    const manifest = {
+      schemaVersion: 2,
+      app: {
+        kind: 'sandboxed-app',
+        bridgeVersion: 1,
+        document: '<!doctype html><button>Vote</button>',
+        permissions: ['records.read', 'records.write.own', 'not-real'],
+      },
+      recordTypes: [{
+        name: 'vote',
+        label: 'Vote',
+        fields: [{ name: 'choice', type: 'text', required: true }],
+      }],
+      capabilities: ['records.read', 'records.write'],
+    };
+
+    expect(normaliseCustomSpaceManifest(manifest)).toEqual({
+      ...manifest,
+      app: { ...manifest.app, permissions: ['records.read', 'records.write.own'] },
+    });
+  });
 });

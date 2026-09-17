@@ -484,12 +484,19 @@ export interface CustomSpaceRecordType {
   fields: CustomSpaceField[];
 }
 
-/**
- * A reviewed, data-only description of a custom space. It deliberately cannot
- * contain JavaScript or remote component URLs: Saibi owns the renderer while
- * developers describe the data and layout it should use.
- */
-export interface CustomSpaceManifest {
+export type CustomSpaceCapability =
+  | 'records.read'
+  | 'records.write'
+  | 'server.spaces.read';
+
+export type CustomSpaceAppPermission =
+  | 'records.read'
+  | 'records.write.own'
+  | 'viewer.read'
+  | 'toast.show';
+
+/** The original first-party record renderer, retained as a safe fallback. */
+export interface CustomSpaceManifestV1 {
   schemaVersion: 1;
   display: {
     layout: CustomSpaceLayout;
@@ -498,8 +505,26 @@ export interface CustomSpaceManifest {
     statusField?: string;
   };
   recordTypes: CustomSpaceRecordType[];
-  capabilities: Array<'records.read' | 'records.write' | 'server.spaces.read'>;
+  capabilities: CustomSpaceCapability[];
 }
+
+/**
+ * A complete custom app. Its document runs in an opaque-origin iframe and can
+ * reach Saibi only through the reviewed, typed bridge permissions below.
+ */
+export interface CustomSpaceManifestV2 {
+  schemaVersion: 2;
+  app: {
+    kind: 'sandboxed-app';
+    bridgeVersion: 1;
+    document: string;
+    permissions: CustomSpaceAppPermission[];
+  };
+  recordTypes: CustomSpaceRecordType[];
+  capabilities: CustomSpaceCapability[];
+}
+
+export type CustomSpaceManifest = CustomSpaceManifestV1 | CustomSpaceManifestV2;
 
 export interface CustomSpaceInstall {
   spaceId: ID;
@@ -517,6 +542,7 @@ export interface CustomSpaceRecord {
   recordType: string;
   externalKey?: string;
   data: Record<string, unknown>;
+  createdBy?: ID;
   createdAt: string;
   updatedAt: string;
 }

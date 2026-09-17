@@ -14,11 +14,13 @@ import {
   subscribeCustomSpace,
   updateCustomSpaceBrief,
 } from '../../adapters/customSpaces';
+import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import type { CustomSpaceInstall, CustomSpaceRecord, Space } from '../../types/domain';
 import { Button, Chip, EmptyState, IconButton } from '../ui/primitives';
+import { CustomSpaceApp } from './CustomSpaceApp';
 import './custom-space.css';
 
 function displayValue(value: unknown): string {
@@ -30,7 +32,7 @@ function displayValue(value: unknown): string {
 }
 
 export function CustomSpace({ space }: { space: Space }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const server = serverById(space.serverId);
   const permissions = usePermissions(space.id);
   const [install, setInstall] = useState<CustomSpaceInstall | null>(null);
@@ -146,22 +148,25 @@ export function CustomSpace({ space }: { space: Space }) {
 
   if (!install) return null;
 
-  const { display } = install.manifest;
+  const manifest = install.manifest;
+  const isApp = manifest.schemaVersion === 2;
+  const display = manifest.schemaVersion === 1 ? manifest.display : null;
   const fields = [
     ...new Map(
-      install.manifest.recordTypes
+      manifest.recordTypes
         .flatMap((type) => type.fields)
         .map((field) => [field.name, field]),
     ).values(),
   ];
   const canManage = permissions.can('manage.spaces');
   const isPublished = install.status === 'published';
+  const viewer = memberById(state.currentMemberId);
   const recordDetails = (record: CustomSpaceRecord) => {
-    const recordType = install.manifest.recordTypes.find((type) => type.name === record.recordType);
+    const recordType = manifest.recordTypes.find((type) => type.name === record.recordType);
     const displayFields = new Set([
-      display.titleField,
-      display.summaryField,
-      display.statusField,
+      display?.titleField,
+      display?.summaryField,
+      display?.statusField,
     ].filter(Boolean));
     return (recordType?.fields ?? fields).filter(
       (field) => !displayFields.has(field.name) && record.data[field.name] !== undefined,
@@ -169,7 +174,12 @@ export function CustomSpace({ space }: { space: Space }) {
   };
 
   return (
-    <div className="customspace" data-layout={display.layout} data-status={install.status}>
+    <div
+      className="customspace"
+      data-layout={display?.layout ?? 'app'}
+      data-runtime={isApp ? 'app' : 'records'}
+      data-status={install.status}
+    >
       {canManage && isPublished && !developerToolsOpen && (
         <IconButton
           className="customspace__tools-trigger"
@@ -268,7 +278,7 @@ export function CustomSpace({ space }: { space: Space }) {
               <p className="customspace__eyebrow">Custom space</p>
               <h3>{space.name}</h3>
             </div>
-            <Chip>{display.layout}</Chip>
+            <Chip>{display?.layout ?? 'app preview'}</Chip>
           </div>
         )}
 
@@ -278,17 +288,41 @@ export function CustomSpace({ space }: { space: Space }) {
             title="This space is still being built"
             body="The community team has not published it yet."
           />
+        ) : isApp ? (
+          <CustomSpaceApp
+            space={space}
+            install={install}
+            manifest={manifest}
+            records={records}
+            viewer={viewer}
+            onRecordUpserted={(record) => {
+              setRecords((current) => [
+                record,
+                ...current.filter((item) => item.id !== record.id),
+              ]);
+            }}
+            onRecordDeleted={(key) => {
+              const suffix = `:${key}`;
+              setRecords((current) => current.filter((record) => !(
+                record.createdBy === viewer.id && record.externalKey?.endsWith(suffix)
+              )));
+            }}
+            onToast={(title, tone) => dispatch({
+              type: 'push-toast',
+              toast: { title, tone },
+            })}
+          />
         ) : records.length === 0 ? (
           <EmptyState
             icon={<PuzzlePieceIcon />}
             title="The layout is ready; it needs a record"
             body={
               canManage
-                ? `The ${install.manifest.recordTypes.map((type) => type.label).join(' and ')} manifest is loaded. Ask the connected agent to add a representative record, then it will appear here automatically.`
+                ? `The ${manifest.recordTypes.map((type) => type.label).join(' and ')} manifest is loaded. Ask the connected agent to add a representative record, then it will appear here automatically.`
                 : 'The community team has not added any content yet.'
             }
           />
-        ) : display.layout === 'table' ? (
+        ) : display?.layout === 'table' ? (
           <div className="customspace__table-wrap">
             <table className="customspace__table">
               <thead>
@@ -304,14 +338,14 @@ export function CustomSpace({ space }: { space: Space }) {
             </table>
           </div>
         ) : (
-          <div className={`customspace__records customspace__records--${display.layout}`}>
+          <div className={`customspace__records customspace__records--${display?.layout ?? 'cards'}`}>
             {records.map((record) => (
               <article className="customspace__record" key={record.id}>
-                {display.statusField && record.data[display.statusField] !== undefined && (
+                {display?.statusField && record.data[display.statusField] !== undefined && (
                   <Chip>{displayValue(record.data[display.statusField])}</Chip>
                 )}
-                <h4>{displayValue(record.data[display.titleField])}</h4>
-                {display.summaryField && <p>{displayValue(record.data[display.summaryField])}</p>}
+                <h4>{displayValue(record.data[display?.titleField ?? 'title'])}</h4>
+                {display?.summaryField && <p>{displayValue(record.data[display.summaryField])}</p>}
                 {recordDetails(record).length > 0 && (
                   <dl className="customspace__record-fields">
                     {recordDetails(record).map((field) => (
