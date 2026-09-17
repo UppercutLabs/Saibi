@@ -1,0 +1,23 @@
+# Only settings Saibi intentionally manages live here. `supabase config push`
+# leaves every undeclared hosted setting (including GitHub provider secrets)
+# unchanged.
+project_id = "Saibi"
+
+[auth]
+site_url = "https://saibi.pages.dev"
+additional_redirect_urls = [
+  "http://localhost:5173/auth",
+  "http://localhost:5173/oauth/consent",
+  "https://saibi.pages.dev/auth",
+  "https://saibi.pages.dev/oauth/consent",
+]
+
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
+[functions.custom-spaces-mcp]
+# OAuth discovery must be reachable before a caller has a JWT. The function's
+# own middleware validates the user token and creates an RLS-scoped client.
+verify_jwt = false

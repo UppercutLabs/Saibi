@@ -46,6 +46,7 @@ import { PlatformAdminSpace } from './components/admin/PlatformAdminSpace';
 import { PinnedMessagesModal } from './components/chat/PinnedMessagesModal';
 import { CommunityHome } from './components/home/CommunityHome';
 import { UpdatesSpace } from './components/home/UpdatesSpace';
+import { CustomSpace } from './components/custom/CustomSpace';
 import { isOrbitServer } from './data/orbit';
 import './components/shell/shell.css';
 
@@ -291,5 +292,7 @@ function SpaceBody({ spaceId }: { spaceId: string }) {
     case 'audio':
     case 'video':
       return <LiveSpace space={space} />;
+    case 'custom':
+      return <CustomSpace key={space.id} space={space} />;
   }
 }

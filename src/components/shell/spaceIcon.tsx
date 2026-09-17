@@ -11,6 +11,7 @@ import {
   GaugeIcon,
   HouseIcon,
   MegaphoneSimpleIcon,
+  PuzzlePieceIcon,
 } from '@phosphor-icons/react';
 
 import type { SpaceType } from '../../types/domain';
@@ -43,6 +44,8 @@ export function SpaceIcon({ type, size = 16 }: { type: SpaceType; size?: number 
       return <SpeakerHighIcon {...props} />;
     case 'video':
       return <VideoCameraIcon {...props} />;
+    case 'custom':
+      return <PuzzlePieceIcon {...props} />;
   }
 }
 
@@ -59,4 +62,5 @@ export const SPACE_TYPE_LABEL: Record<SpaceType, string> = {
   admin: 'Platform control center',
   audio: 'Audio room',
   video: 'Video room',
+  custom: 'Custom space',
 };

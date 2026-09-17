@@ -465,7 +465,61 @@ export type SpaceType =
   | 'chapter'
   | 'admin'
   | 'audio'
-  | 'video';
+  | 'video'
+  | 'custom';
+
+export type CustomSpaceLayout = 'cards' | 'table' | 'feed';
+export type CustomSpaceFieldType = 'text' | 'textarea' | 'number' | 'boolean' | 'date' | 'url';
+
+export interface CustomSpaceField {
+  name: string;
+  label?: string;
+  type: CustomSpaceFieldType;
+  required?: boolean;
+}
+
+export interface CustomSpaceRecordType {
+  name: string;
+  label: string;
+  fields: CustomSpaceField[];
+}
+
+/**
+ * A reviewed, data-only description of a custom space. It deliberately cannot
+ * contain JavaScript or remote component URLs: Saibi owns the renderer while
+ * developers describe the data and layout it should use.
+ */
+export interface CustomSpaceManifest {
+  schemaVersion: 1;
+  display: {
+    layout: CustomSpaceLayout;
+    titleField: string;
+    summaryField?: string;
+    statusField?: string;
+  };
+  recordTypes: CustomSpaceRecordType[];
+  capabilities: Array<'records.read' | 'records.write' | 'server.spaces.read'>;
+}
+
+export interface CustomSpaceInstall {
+  spaceId: ID;
+  status: 'draft' | 'published' | 'suspended';
+  manifest: CustomSpaceManifest;
+  agentInstructions: string;
+  publishedVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CustomSpaceRecord {
+  id: ID;
+  spaceId: ID;
+  recordType: string;
+  externalKey?: string;
+  data: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export type CommunityUpdateStatus = 'draft' | 'published' | 'archived';
 export type CommunityUpdateAudience = 'everyone' | 'members' | 'team';

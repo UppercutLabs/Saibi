@@ -19,6 +19,7 @@ const SPACE_TYPES: { type: SpaceType; label: string; blurb: string }[] = [
   { type: 'repository', label: 'Repository', blurb: 'Code as a first-class object.' },
   { type: 'audio', label: 'Audio room', blurb: 'A room that can be opened and closed.' },
   { type: 'video', label: 'Video room', blurb: 'The same, with tiles.' },
+  { type: 'custom', label: 'Custom', blurb: 'Build a data-backed space with an agent.' },
 ];
 
 /**

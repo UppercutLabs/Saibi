@@ -125,6 +125,7 @@ const SPACE_TYPES: SpaceType[] = [
   'admin',
   'audio',
   'video',
+  'custom',
 ];
 
 export function initialsFrom(name: string): string {

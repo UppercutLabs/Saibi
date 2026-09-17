@@ -3,7 +3,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { AuthGate } from '../components/auth/AuthGate';
-import { readEntryIntent } from '../auth/navigation';
+import {
+  readEntryIntent,
+  readOAuthAuthorization,
+  saveOAuthAuthorization,
+} from '../auth/navigation';
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -57,6 +61,13 @@ afterEach(async () => {
 });
 
 describe('GitHub login', () => {
+  it('preserves an MCP authorization request across GitHub sign-in', () => {
+    saveOAuthAuthorization('authorization_123');
+    expect(readOAuthAuthorization()).toBe('authorization_123');
+    saveOAuthAuthorization(null);
+    expect(readOAuthAuthorization()).toBeNull();
+  });
+
   it('preserves invite intent and the existing callback/scopes', async () => {
     window.history.replaceState({}, '', '/invite/ABCD2345');
     await mount();

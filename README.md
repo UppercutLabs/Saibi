@@ -11,6 +11,11 @@ and reputation loop, events and chapters, projects, repositories, cosmetics, the
 reactions, unread and presence. What remains genuinely unbuilt is listed under *What is not built*
 below.
 
+Custom Spaces are in developer preview. Owners can add a `custom` space, save a build brief and
+copy a server/space-scoped prompt into an MCP-capable agent. The authenticated MCP endpoint runs as
+a Supabase Edge Function; Supabase OAuth reuses the member's GitHub-backed Saibi identity and every
+tool call remains subject to the same row-level security as the browser.
+
 The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
 agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
 kinds of space, four repositories, five events across two local chapters, six support threads and a
@@ -71,6 +76,17 @@ Root directory: /
 Cloudflare Pages rebuilds the production site whenever `main` is updated and creates preview
 deployments for other branches and pull requests. The Node.js version is pinned in `.node-version`
 so local and Cloudflare builds use a compatible runtime.
+
+The Custom Spaces MCP endpoint is deployed separately from Pages:
+
+```bash
+npx supabase functions deploy custom-spaces-mcp --no-verify-jwt --use-api
+```
+
+Its OAuth discovery route must stay public so MCP clients can find Supabase Auth; the function's
+own middleware validates the resulting user token. Hosted Auth settings are intentionally limited
+to the declarations in `supabase/config.toml`, so `supabase config push` does not overwrite the
+existing GitHub provider or its secret.
 
 ## What to try
 

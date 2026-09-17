@@ -12,7 +12,7 @@ const sections = [
   { id: 'permissions', label: 'Permissions' },
   { id: 'content', label: 'Content by type' },
   { id: 'spaces-library', label: 'Spaces Library' },
-  { id: 'sdk', label: 'SDK (planned)' },
+  { id: 'sdk', label: 'SDK principles' },
 ] as const;
 
 function Col({ children }: { children: string }) {
@@ -138,9 +138,9 @@ export function DocsPage() {
               <Col>src/adapters/communityMap.ts</Col>.
             </p>
             <div className="docs__callout">
-              <strong>Spaces Library status.</strong> Custom / extension space packages are not
-              shipping yet. First-party <Col>spaces.type</Col> values below are live. Extension
-              packages will be sandboxed through an SDK — no raw DB or service-role access.
+              <strong>Custom Spaces developer preview.</strong> A custom space is a declarative,
+              versioned manifest plus isolated JSON records. Developers work through Saibi MCP;
+              there is no raw DB, service-role, or arbitrary remote JavaScript access.
             </div>
           </section>
 
@@ -367,6 +367,7 @@ export function DocsPage() {
                     ['chapter', 'Chapter home', 'chapters (+ chapter_ambassadors)'],
                     ['audio', 'Live audio room', 'live_rooms + live_participants'],
                     ['video', 'Live video room', 'same live_* tables'],
+                    ['custom', 'Manifest-driven cards, table or feed', 'custom_space_installs + custom_space_records'],
                   ].map(([t, pane, data]) => (
                     <tr key={t}>
                       <td>
@@ -541,38 +542,66 @@ reputation.award`}</pre>
           </section>
 
           <section id="spaces-library">
-            <h2>Spaces Library (paid, planned)</h2>
+            <h2>Custom Spaces developer pipeline</h2>
             <p>
-              Goal: developers ship custom space UIs (main pane + right rail) that install beside
-              first-party types. Likely shape (not migrated yet):
+              Owners create a <Col>custom</Col> space from the normal New space picker. Saibi
+              creates the space and its install atomically, then generates a bootstrap prompt tied
+              to the exact <Col>server_id</Col> and <Col>space_id</Col>.
             </p>
             <ul className="docs__plain-list">
               <li>
-                New <Col>spaces.type</Col> value such as <Col>extension</Col> (name TBD)
+                Connect an MCP client to the generated, space-scoped Edge Function URL and complete
+                browser OAuth. Prompts never contain credentials.
               </li>
               <li>
-                Package metadata: id, name, version, capabilities, entry for main + right rail
+                Call <Col>saibi_get_space_context</Col> first and verify both IDs before doing work.
               </li>
               <li>
-                Install row linking <Col>server_id</Col> / <Col>space_id</Col> → package version
+                Call <Col>saibi_get_space_manifest</Col>, then use{' '}
+                <Col>saibi_update_space_manifest</Col> to define a cards, table or feed UI.
               </li>
-              <li>Saibi review before public library listing; private/org packages possible</li>
+              <li>
+                Read and change data with <Col>saibi_list_records</Col>,{' '}
+                <Col>saibi_upsert_record</Col> and <Col>saibi_delete_record</Col>. Stable{' '}
+                <Col>external_key</Col> values make retries idempotent.
+              </li>
             </ul>
             <p>
-              Until that lands, do not invent types clients do not know — unknown{' '}
-              <Col>type</Col> strings render as chat.
+              The API is the durable contract; MCP is a focused adapter for agents. Supabase owns
+              identity, RLS, manifests and records. The Cloudflare gateway remains stateless and
+              grants only the tools and capabilities approved for the install.
             </p>
+
+            <h3>Manifest v1</h3>
+            <pre className="docs__pre">{`{
+  "schemaVersion": 1,
+  "display": {
+    "layout": "cards", // cards | table | feed
+    "titleField": "title",
+    "summaryField": "summary",
+    "statusField": "status"
+  },
+  "recordTypes": [{
+    "name": "item",
+    "label": "Item",
+    "fields": [
+      { "name": "title", "type": "text", "required": true }
+    ]
+  }],
+  "capabilities": ["records.read", "records.write"]
+}`}</pre>
           </section>
 
           <section id="sdk">
-            <h2>SDK principles (planned)</h2>
+            <h2>SDK principles</h2>
             <ul className="docs__plain-list">
               <li>No service-role keys; no direct Postgres from extension code</li>
               <li>
                 Typed reads/writes through Saibi APIs using the same names as above (
                 <Col>space_id</Col>, <Col>server_id</Col>, permission keys)
               </li>
-              <li>Declared capabilities reviewed with the package</li>
+              <li>Declarative manifests only; Saibi renders trusted first-party components</li>
+              <li>Declared capabilities reviewed before publishing</li>
               <li>Isolation per server install</li>
             </ul>
             <div className="docs__callout">

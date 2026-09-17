@@ -143,4 +143,19 @@ describe('community mappers', () => {
     });
     expect(mapMessage({ ...base, code: { language: 'typescript' } }).code).toBeUndefined();
   });
+
+  it('keeps custom spaces as custom instead of falling back to chat', () => {
+    expect(
+      mapSpace({
+        id: 'sp-custom',
+        server_id: 'srv-saibi',
+        category_id: null,
+        type: 'custom',
+        name: 'requests',
+        topic: '',
+        position: 4,
+        permission_overrides: [],
+      }).type,
+    ).toBe('custom');
+  });
 });

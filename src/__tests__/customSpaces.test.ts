@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  customSpaceBootstrapPrompt,
+  customSpaceMcpUrl,
+  DEFAULT_CUSTOM_SPACE_MANIFEST,
+  normaliseCustomSpaceManifest,
+} from '../adapters/customSpaces';
+
+describe('custom spaces', () => {
+  it('scopes the MCP endpoint to one server and space', () => {
+    expect(customSpaceMcpUrl('https://saibi.pages.dev', 'server-1', 'space-2')).toBe(
+      'https://iihhokxuotokipksmqvw.supabase.co/functions/v1/custom-spaces-mcp?server_id=server-1&space_id=space-2',
+    );
+  });
+
+  it('generates a credential-free, target-specific bootstrap prompt', () => {
+    const prompt = customSpaceBootstrapPrompt({
+      origin: 'https://saibi.pages.dev',
+      serverId: 'server-1',
+      serverName: 'Saibi',
+      spaceId: 'space-2',
+      spaceName: 'component-requests',
+      topic: 'Plan UI work.',
+      agentInstructions: 'Use one request per record.',
+    });
+
+    expect(prompt).toContain('codex mcp add saibi');
+    expect(prompt).toContain('server-1');
+    expect(prompt).toContain('space-2');
+    expect(prompt).toContain('saibi_get_space_context');
+    expect(prompt).toContain('Use one request per record.');
+    expect(prompt).not.toContain('Authorization: Bearer');
+  });
+
+  it('falls back safely when a manifest is malformed', () => {
+    expect(normaliseCustomSpaceManifest({ schemaVersion: 99 })).toEqual(
+      DEFAULT_CUSTOM_SPACE_MANIFEST,
+    );
+  });
+});

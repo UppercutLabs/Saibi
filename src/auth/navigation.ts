@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 const NAVIGATION_EVENT = 'saibi:navigate';
 const INTENT_KEY = 'saibi.entry-intent';
+const OAUTH_AUTHORIZATION_KEY = 'saibi.oauth-authorization';
 
 export interface EntryIntent {
   mode: 'create' | 'join';
@@ -53,6 +54,24 @@ export function readEntryIntent(): EntryIntent | null {
       code:
         'code' in value && typeof value.code === 'string' ? normalizeInvite(value.code) : undefined,
     };
+  } catch {
+    return null;
+  }
+}
+
+export function saveOAuthAuthorization(authorizationId: string | null): void {
+  try {
+    if (authorizationId) sessionStorage.setItem(OAUTH_AUTHORIZATION_KEY, authorizationId);
+    else sessionStorage.removeItem(OAUTH_AUTHORIZATION_KEY);
+  } catch {
+    // The user can restart the authorization flow if browser storage is unavailable.
+  }
+}
+
+export function readOAuthAuthorization(): string | null {
+  try {
+    const value = sessionStorage.getItem(OAUTH_AUTHORIZATION_KEY);
+    return value && /^[a-zA-Z0-9_-]+$/.test(value) ? value : null;
   } catch {
     return null;
   }

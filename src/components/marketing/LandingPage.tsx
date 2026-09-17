@@ -94,7 +94,7 @@ const plans = [
     features: [
       'Everything in Free',
       'Community support agent',
-      'Custom Spaces Library (planned)',
+                    'Custom Spaces developer preview',
       'Theme authoring studio (planned)',
       'Community affiliation badges',
       'GitHub write actions (planned)',

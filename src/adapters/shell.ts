@@ -181,6 +181,21 @@ export async function createSpace(input: {
   topic?: string;
   position: number;
 }) {
+  if (input.type === 'custom') {
+    const { data: spaceId, error: createError } = await supabase.rpc('create_custom_space', {
+      p_server: input.serverId,
+      p_category: input.categoryId,
+      p_name: input.name,
+      p_topic: input.topic ?? '',
+      p_position: input.position,
+    });
+    if (createError) throw createError;
+
+    const { data, error } = await supabase.from('spaces').select('*').eq('id', spaceId).single();
+    if (error) throw error;
+    return mapSpace(data as SpaceRow);
+  }
+
   const { data, error } = await supabase
     .from('spaces')
     .insert({
