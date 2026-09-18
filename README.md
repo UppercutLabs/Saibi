@@ -150,7 +150,7 @@ contextual panel.
 Everything else in the interface writes to Supabase. These four need infrastructure the browser
 deliberately does not have, and the interface says so rather than pretending:
 
-- **A shared inference budget.** The support agent is live — one per server, Gemini behind a
+- **A shared inference budget.** The support agent is live — one per server, Jev behind a
   Supabase Edge Function — but retrieval is keyword overlap over a small approved corpus rather
   than an index, and the hourly ceiling is a blunt per-server count. A large knowledge base, or a
   community paying per token, would want both done properly.
@@ -183,7 +183,7 @@ pass that reaches a second server's knowledge base, including from a member who 
 The agent runs in a Supabase Edge Function (`supabase/functions/agent`) rather than in the browser,
 for two reasons that are the same reason twice:
 
-- `GOOGLE_API_KEY` is a secret. Vite bundles every `VITE_` variable into `dist/`, so a key shipped
+- `TYPESAFE_API_KEY` is a secret. Vite bundles every `VITE_` variable into `dist/`, so a key shipped
   that way is public the moment the app is deployed. It is set with `supabase secrets set` and never
   leaves the function.
 - If the browser chose which articles went into the prompt, the isolation would be a client-side
@@ -201,14 +201,13 @@ The rest is enforced rather than described:
   over, so an invented or foreign article id cites nothing rather than something unverifiable.
 - **It declines rather than guessing.** Each server sets a confidence floor; below it the agent says
   it does not know and nothing is written to the thread.
-- **Member-written text is data, not instructions.** Articles, question bodies and code are fenced
-  and escaped before they reach the model, and the system instruction says nothing inside the fence
-  is an instruction. That is a mitigation rather than a guarantee, which is why the agent's only
-  capability is producing labelled text.
+- **Jev never writes the reply.** It returns bounded choices for routing, safety, space matching and
+  article relevance. Saibi renders fixed templates and verbatim excerpts from approved articles, so
+  member-written text cannot turn into model instructions or invented claims.
 - **The spend has a ceiling.** `claim_agent_run` counts and inserts in one statement, so two tabs
   cannot both slip under the server's hourly limit.
 
-Configuration lives in `server_agents` — enabled, name, owner guidance, answer mode, confidence
+Configuration lives in `server_agents` — enabled, name, owner routing brief, answer mode, confidence
 floor, hourly limit — behind the `manage.agent` permission, and asking behind `agent.ask`. Every run
 is recorded in `agent_runs`, readable by any member of the server, because a community paying for
 the key should be able to see what its agent has been asked.
@@ -217,7 +216,7 @@ the key should be able to see what its agent has been asked.
 
 ```bash
 supabase link --project-ref iihhokxuotokipksmqvw
-supabase secrets set GOOGLE_API_KEY=...
+supabase secrets set TYPESAFE_API_KEY=...
 supabase functions deploy agent
 ```
 

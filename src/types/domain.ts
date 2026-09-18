@@ -1210,9 +1210,8 @@ export interface ServerAgent {
   /** always `Sib` — platform-owned; not owner-editable */
   name: string;
   /**
-   * The owner's system prompt — the whole of the agent's character. It cannot
-   * widen what the agent may read: the isolation rules are prepended by the
-   * Edge Function and override anything written here.
+   * The owner's routing brief. Jev uses it as context for bounded decisions;
+   * visible prose comes from Saibi templates and approved source excerpts.
    */
   systemPrompt: string;
   /** whether it answers when asked, or on every new question */

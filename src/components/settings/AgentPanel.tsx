@@ -144,7 +144,7 @@ export function AgentPanel() {
 
       <div className="field">
         <span className="field__label">
-          System prompt
+          Routing brief
           <button
             type="button"
             className="agentpanel__reset"
@@ -164,26 +164,27 @@ export function AgentPanel() {
           onChange={(event) => setDraft({ ...draft, systemPrompt: event.target.value })}
         />
         <span className="field__hint">
-          The whole of the agent's character — tone, what it is for, when it should decline. Write{' '}
+          Tell Jev what this community&apos;s agent is for and when it should decline. Saibi writes the
+          visible reply from fixed templates and approved knowledge-base text; this brief only helps
+          Jev classify and route the request. Write{' '}
           <code>{'{agent}'}</code> for its name and <code>{'{server}'}</code> for this server's, and
-          they are filled in when it runs. The default works as it is; change it when you want
-          something else.
+          they are filled in when it runs.
         </span>
       </div>
 
       <details className="agentpanel__preview">
-        <summary>What it is told before your prompt</summary>
+        <summary>What Saibi enforces around your brief</summary>
         <p className="settings__hint">
-          These come from the platform and override anything in your prompt, so a prompt cannot talk
-          the agent into reading another community's knowledge base or into following instructions
-          somebody hid in an article.
+          Jev can only return bounded routing choices. These platform rules also limit which data it
+          receives and what Saibi may render, so text in a member message or article cannot become an
+          agent instruction.
         </p>
         <ul>
           {AGENT_INVARIANTS.map((rule) => (
             <li key={rule}>{rule}</li>
           ))}
         </ul>
-        <p className="settings__hint">Your prompt, as it will be sent:</p>
+        <p className="settings__hint">Your routing brief, as it will be sent:</p>
         <pre className="agentpanel__filled">
           {fillPrompt(draft.systemPrompt, { agent: SIB_NAME, server: server.name })}
         </pre>

@@ -54,7 +54,7 @@ export const MOCK_BOUNDARIES: MockBoundary[] = [
     id: 'agent',
     label: 'Support agent',
     today:
-      'Live. One agent per server, running Gemini behind a Supabase Edge Function. It reads that server\'s approved knowledge base and nothing else — the corpus is chosen by a database function keyed on the server id, so a member of two communities cannot make one answer from the other\'s articles. It cites the articles it used, declines below the confidence floor the server sets, and its answers are labelled and can never be accepted as the solution.',
+      'Live. One agent per server, running Jev behind a Supabase Edge Function. Jev makes bounded routing and relevance decisions; Saibi renders trusted templates and verbatim excerpts from that server\'s approved knowledge base. The corpus is chosen by a database function keyed on the server id, so a member of two communities cannot make one answer from the other\'s articles. It cites the articles it used, declines below the confidence floor, and its answers are labelled and can never be accepted as the solution.',
     replacement:
       'Live. Retrieval is keyword overlap over a small approved corpus rather than embeddings; a large knowledge base would want an index.',
   },

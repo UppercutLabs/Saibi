@@ -541,10 +541,11 @@ reputation.award`}</pre>
               <Col>is_agent = true</Col>.
             </p>
             <p>
-              Jev evaluates each request as Sib&apos;s fast structured router while Gemini writes the
-              visible response. The initial rollout is shadow-only: intent, answerability, safety,
-              complexity and article relevance are recorded on <Col>agent_runs</Col>, but cannot yet
-              change the reply. Router failures fail open to Gemini and never expose provider keys.
+              Sib runs on Jev alone. Jev returns bounded decisions for intent, answerability, safety,
+              complexity, space matching and article relevance; it never writes prose. Saibi renders
+              the visible response from trusted templates and verbatim excerpts from approved
+              knowledge-base articles. If no approved source supports a request, Sib hands it to a
+              person instead of guessing. Provider keys remain inside the Edge Function.
             </p>
           </section>
 

@@ -1,12 +1,13 @@
 /**
- * The agent's default system prompt.
+ * The agent's default routing brief.
  *
  * Kept in step with the column default in
  * `supabase/migrations/20260904170000_agent_system_prompt.sql`: a new server
  * gets this text in its row, and this constant is what "Reset to default"
- * restores. The Edge Function never needs it — it uses whatever the row holds.
+ * restores. The Edge Function sends it to Jev as classification context; it
+ * never becomes user-visible generated prose.
  *
- * `{agent}` and `{server}` are substituted when the prompt is sent.
+ * `{agent}` and `{server}` are substituted when the brief is sent.
  */
 export const DEFAULT_SYSTEM_PROMPT = `You are {agent}, the support agent for the {server} community on Saibi.
 
@@ -23,9 +24,9 @@ Greetings, small talk and questions about the community itself do not need a
 knowledge base article. Just answer them.`;
 
 /**
- * The part an owner cannot edit, shown beside the prompt so what the agent is
- * held to is visible rather than implied. The Edge Function prepends the real
- * thing; this is the plain-English version of it.
+ * The part an owner cannot edit, shown beside the brief so what the agent is
+ * held to is visible rather than implied. This is the plain-English version of
+ * the data and rendering boundaries enforced by the Edge Function.
  */
 export const AGENT_INVARIANTS = [
   'It reads only this server\'s knowledge base, and never another community\'s.',
@@ -34,7 +35,7 @@ export const AGENT_INVARIANTS = [
   'It cannot accept its own answer as a solution, whatever the prompt says.',
 ];
 
-/** Fills the placeholders a prompt may use. */
+/** Fills the placeholders a routing brief may use. */
 export function fillPrompt(prompt: string, values: { agent: string; server: string }): string {
   return prompt
     .replaceAll('{agent}', values.agent)
