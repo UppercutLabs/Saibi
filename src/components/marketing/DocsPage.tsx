@@ -540,6 +540,12 @@ reputation.award`}</pre>
               <Col>agent_runs</Col>. Chat replies are ordinary <Col>messages</Col> with{' '}
               <Col>is_agent = true</Col>.
             </p>
+            <p>
+              Jev evaluates each request as Sib&apos;s fast structured router while Gemini writes the
+              visible response. The initial rollout is shadow-only: intent, answerability, safety,
+              complexity and article relevance are recorded on <Col>agent_runs</Col>, but cannot yet
+              change the reply. Router failures fail open to Gemini and never expose provider keys.
+            </p>
           </section>
 
           <section id="spaces-library">

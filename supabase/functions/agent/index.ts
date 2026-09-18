@@ -40,6 +40,12 @@ import {
   type ServerContext,
   type Suggestion,
 } from './corpus.ts';
+import {
+  JEV_MODEL,
+  callJevRouter,
+  type JevRouterResult,
+  type RouterState,
+} from './router.ts';
 
 /** Placeholders an owner may use in their prompt. */
 const fillPrompt = (prompt: string, agent: string, server: string) =>
@@ -85,6 +91,54 @@ interface GeminiResult {
   suggestion: Suggestion;
   promptTokens: number;
   responseTokens: number;
+}
+
+interface RouterObservation {
+  result: JevRouterResult | null;
+  error: string | null;
+  durationMs: number;
+}
+
+async function observeJevRouter(apiKey: string | undefined, state: RouterState): Promise<RouterObservation> {
+  const started = performance.now();
+  if (!apiKey) {
+    return {
+      result: null,
+      error: 'TYPESAFE_API_KEY is not configured.',
+      durationMs: 0,
+    };
+  }
+
+  try {
+    const result = await callJevRouter({ apiKey, state });
+    return { result, error: null, durationMs: result.durationMs };
+  } catch (cause) {
+    return {
+      result: null,
+      error: cause instanceof Error ? cause.message.slice(0, 500) : 'Jev routing failed.',
+      durationMs: Math.max(0, Math.round(performance.now() - started)),
+    };
+  }
+}
+
+async function recordRouterObservation(
+  supabase: SupabaseClient,
+  runId: string,
+  observation: RouterObservation,
+) {
+  const { error } = await supabase.rpc('record_agent_router', {
+    p_run: runId,
+    p_model: observation.result?.model ?? JEV_MODEL,
+    p_decision: observation.result?.decision ?? null,
+    p_prompt_tokens: observation.result?.promptTokens ?? 0,
+    p_response_tokens: observation.result?.responseTokens ?? 0,
+    p_duration_ms: observation.durationMs,
+    p_error: observation.error,
+  });
+  if (error) {
+    // Do not turn an observability failure into a failed member-facing answer.
+    console.error('Could not record Jev router observation', { code: error.code });
+  }
 }
 
 async function callGemini(input: {
@@ -160,6 +214,7 @@ Deno.serve(async (request) => {
       500,
     );
   }
+  const typesafeApiKey = Deno.env.get('TYPESAFE_API_KEY');
 
   const authorization = request.headers.get('Authorization');
   if (!authorization) return json({ error: 'Not signed in' }, 401);
@@ -334,19 +389,54 @@ Deno.serve(async (request) => {
             '</code>',
           ].join('\n');
 
-    const { suggestion, promptTokens, responseTokens } = await callGemini({
-      apiKey,
-      system: systemInstruction({
-        agentName: agent.name,
-        serverName: server?.name ?? serverContext?.name ?? 'this community',
-        prompt: fillPrompt(
-          agent.system_prompt || FALLBACK_SYSTEM_PROMPT,
-          agent.name,
-          server?.name ?? serverContext?.name ?? 'this community',
-        ),
-      }),
-      prompt,
-    });
+    const memberRequest = kind === 'answer-question'
+      ? `${question?.title ?? ''}\n${question?.body ?? ''}`
+      : kind === 'answer-message'
+        ? context.at(-1)?.body ?? ''
+        : `${body.language ?? 'text'}\n${body.code ?? ''}`;
+    const routerState: RouterState = {
+      request_kind: kind,
+      member_request: memberRequest.slice(0, 8_000),
+      community: {
+        name: server?.name ?? serverContext?.name ?? 'this community',
+        description: (serverContext?.description ?? '').slice(0, 1_500),
+        ...(space?.name ? { space_name: space.name } : {}),
+        ...(space?.topic ? { space_topic: space.topic.slice(0, 500) } : {}),
+      },
+      candidate_articles: chosen.map((article) => ({
+        id: article.id,
+        title: article.title.slice(0, 300),
+        summary: article.summary.slice(0, 800),
+        body: article.body.slice(0, 1_600),
+      })),
+    };
+
+    // Shadow mode: Jev evaluates the request while Gemini writes the reply.
+    // Its decision is recorded for calibration but cannot change user-facing
+    // behaviour until real Saibi traffic shows the thresholds are safe.
+    const [geminiOutcome, routerObservation] = await Promise.all([
+      callGemini({
+        apiKey,
+        system: systemInstruction({
+          agentName: agent.name,
+          serverName: server?.name ?? serverContext?.name ?? 'this community',
+          prompt: fillPrompt(
+            agent.system_prompt || FALLBACK_SYSTEM_PROMPT,
+            agent.name,
+            server?.name ?? serverContext?.name ?? 'this community',
+          ),
+        }),
+        prompt,
+      }).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      ),
+      observeJevRouter(typesafeApiKey, routerState),
+    ]);
+
+    await recordRouterObservation(supabase, runId, routerObservation);
+    if (!geminiOutcome.ok) throw geminiOutcome.error;
+    const { suggestion, promptTokens, responseTokens } = geminiOutcome.value;
 
     // Checked against what was actually put in front of the model, not the
     // whole corpus: "drawn from these articles" has to mean the ones it saw.
