@@ -52,7 +52,7 @@ describe('Jev response templates', () => {
     })).toEqual({
       answered: true,
       confidence: 'high',
-      body: 'Here’s what the community’s approved knowledge base says:\n\n**Bug reports**\n\n> Post reproducible bugs in the help forum.',
+      body: 'Here’s what the community’s approved knowledge base says:\n\n**Bug reports**\n\n> Longer body.',
       article_ids: ['kb-1'],
     });
   });
@@ -96,8 +96,8 @@ describe('Jev response templates', () => {
     expect(suggestion.body).toContain('approved community notes');
   });
 
-  it('uses bounded excerpts and prefers the human-written summary', () => {
-    expect(articleExcerpt(articles[0])).toBe(articles[0].summary);
+  it('uses bounded excerpts from the query-selected approved passage', () => {
+    expect(articleExcerpt(articles[0])).toBe(articles[0].body);
     expect(articleExcerpt({ ...articles[0], summary: '', body: 'x'.repeat(800) }).length).toBeLessThanOrEqual(650);
   });
 });

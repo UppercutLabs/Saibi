@@ -26,6 +26,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 
 import {
+  buildArticleCandidate,
   meetsFloor,
   selectArticles,
   verifyCitations,
@@ -278,12 +279,7 @@ Deno.serve(async (request) => {
         ...(space?.name ? { space_name: space.name } : {}),
         ...(space?.topic ? { space_topic: space.topic.slice(0, 500) } : {}),
       },
-      candidate_articles: chosen.map((article) => ({
-        id: article.id,
-        title: article.title.slice(0, 300),
-        summary: article.summary.slice(0, 800),
-        body: article.body.slice(0, 1_600),
-      })),
+      candidate_articles: chosen.map((article) => buildArticleCandidate(article, memberRequest)),
     };
 
     // Jev only makes bounded choices. Saibi, not the model, turns those choices
@@ -293,7 +289,7 @@ Deno.serve(async (request) => {
     const suggestion = routerObservation.result
       ? buildJevSuggestion({
         decision: routerObservation.result.decision,
-        articles: chosen,
+        articles: routerState.candidate_articles,
         serverContext: effectiveContext,
         requestKind: kind,
       })

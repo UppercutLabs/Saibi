@@ -1,4 +1,4 @@
-import type { Article, ServerContext, Suggestion } from './corpus.ts';
+import type { ArticleCandidate, ServerContext, Suggestion } from './corpus.ts';
 import type { RouterDecision, RouterState } from './router.ts';
 
 const MAX_EXCERPT_CHARS = 650;
@@ -9,8 +9,8 @@ const confidenceFrom = (score: number): Suggestion['confidence'] =>
 
 const markdownInline = (value: string) => value.replace(/[\\`*_{}[\]()<>#+.!|]/g, '\\$&');
 
-export function articleExcerpt(article: Article): string {
-  const text = (article.summary.trim() || article.body.trim()).replace(/\s+/g, ' ');
+export function articleExcerpt(article: ArticleCandidate): string {
+  const text = (article.body.trim() || article.summary.trim()).replace(/\s+/g, ' ');
   if (text.length <= MAX_EXCERPT_CHARS) return text;
 
   const shortened = text.slice(0, MAX_EXCERPT_CHARS - 1);
@@ -20,7 +20,7 @@ export function articleExcerpt(article: Article): string {
 
 function sourcedSuggestion(
   decision: RouterDecision,
-  articles: Article[],
+  articles: ArticleCandidate[],
   requestKind: RouterState['request_kind'],
 ): Suggestion | null {
   const byId = new Map(articles.map((article) => [article.id, article]));
@@ -84,7 +84,7 @@ function navigationSuggestion(
 
 export function buildJevSuggestion(input: {
   decision: RouterDecision;
-  articles: Article[];
+  articles: ArticleCandidate[];
   serverContext: ServerContext;
   requestKind: RouterState['request_kind'];
 }): Suggestion {

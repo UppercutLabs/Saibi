@@ -1,4 +1,4 @@
-import type { Article, ServerContext } from './corpus.ts';
+import type { ArticleCandidate, ServerContext } from './corpus.ts';
 
 export const JEV_MODEL = 'jev-1.13.0';
 const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
@@ -25,7 +25,7 @@ export interface RouterState {
     space_topic?: string;
     spaces: ServerContext['spaces'];
   };
-  candidate_articles: Array<Pick<Article, 'id' | 'title' | 'summary' | 'body'>>;
+  candidate_articles: ArticleCandidate[];
 }
 
 export interface RouterDecision {

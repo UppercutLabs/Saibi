@@ -14,10 +14,19 @@
 export const MAX_ARTICLES = 12;
 /** And how much of each, so one long article cannot crowd out the rest. */
 export const MAX_ARTICLE_CHARS = 4000;
+/** Passage size sent to Jev for each selected article. */
+export const MAX_PASSAGE_CHARS = 1800;
 
 export const CONFIDENCE_RANK: Record<string, number> = { low: 0, medium: 1, high: 2 };
 
 export interface Article {
+  id: string;
+  title: string;
+  summary: string;
+  body: string;
+}
+
+export interface ArticleCandidate {
   id: string;
   title: string;
   summary: string;
@@ -68,6 +77,102 @@ export function selectArticles(articles: Article[], query: string): Article[] {
     .sort((a, b) => (b.score - a.score) || (a.index - b.index))
     .slice(0, MAX_ARTICLES)
     .map((entry) => entry.article);
+}
+
+const QUERY_STOP_WORDS = new Set([
+  'about', 'could', 'does', 'from', 'have', 'help', 'into', 'please', 'that',
+  'their', 'there', 'these', 'they', 'this', 'what', 'when', 'where', 'which',
+  'with', 'would', 'work', 'works', 'your',
+]);
+
+const queryTerms = (query: string) => [...new Set(
+  query
+    .toLowerCase()
+    .split(/[^a-z0-9_]+/)
+    .filter((word) => word.length > 2 && !QUERY_STOP_WORDS.has(word)),
+)];
+
+function passageChunks(body: string): string[] {
+  const sections = body
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*---+\s*\n/g)
+    .map((section) => section.trim())
+    .filter(Boolean);
+  const chunks: string[] = [];
+
+  for (const section of sections) {
+    if (section.length <= MAX_PASSAGE_CHARS) {
+      chunks.push(section);
+      continue;
+    }
+
+    const paragraphs = section.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+    let current = '';
+    for (const paragraph of paragraphs) {
+      if (paragraph.length > MAX_PASSAGE_CHARS) {
+        if (current) chunks.push(current);
+        current = '';
+        for (let start = 0; start < paragraph.length; start += MAX_PASSAGE_CHARS - 250) {
+          chunks.push(paragraph.slice(start, start + MAX_PASSAGE_CHARS));
+        }
+        continue;
+      }
+      const next = current ? `${current}\n\n${paragraph}` : paragraph;
+      if (next.length > MAX_PASSAGE_CHARS) {
+        chunks.push(current);
+        current = paragraph;
+      } else {
+        current = next;
+      }
+    }
+    if (current) chunks.push(current);
+  }
+
+  return chunks;
+}
+
+/**
+ * Finds the best passage anywhere in an approved article. This matters for
+ * imported handbooks where many logical articles live in one long row: sending
+ * only the opening characters makes later sections invisible to Jev.
+ */
+export function selectArticlePassage(article: Article, query: string): string {
+  const chunks = passageChunks(article.body);
+  if (chunks.length === 0) return article.summary.slice(0, MAX_PASSAGE_CHARS);
+
+  const terms = queryTerms(query);
+  if (terms.length === 0) return chunks[0];
+
+  const scored = chunks.map((chunk, index) => {
+    const text = chunk.toLowerCase();
+    const opening = text.slice(0, 320);
+    let score = 0;
+    let matchedTerms = 0;
+    for (const term of terms) {
+      const occurrences = text.split(term).length - 1;
+      if (occurrences > 0) {
+        matchedTerms += 1;
+        score += Math.min(occurrences, 4);
+      }
+      if (opening.includes(term)) score += 4;
+    }
+    if (matchedTerms === terms.length) score += 3;
+    return { chunk, index, score };
+  });
+
+  return scored.sort((a, b) => (b.score - a.score) || (a.index - b.index))[0].chunk;
+}
+
+/** Builds the compact, query-specific source Jev evaluates and Saibi quotes. */
+export function buildArticleCandidate(article: Article, query: string): ArticleCandidate {
+  const body = selectArticlePassage(article, query);
+  const embeddedTitle = body.match(/(?:^|\n)\*\*Title:\*\*\s*([^\n]+)/i)?.[1]?.trim();
+  return {
+    id: article.id,
+    title: (embeddedTitle || article.title).slice(0, 300),
+    summary: article.summary.slice(0, 800),
+    body,
+  };
 }
 
 /**

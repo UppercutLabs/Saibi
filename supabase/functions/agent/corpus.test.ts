@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   MAX_ARTICLES,
+  buildArticleCandidate,
   corpusBlock,
   fence,
   meetsFloor,
   parseSuggestion,
   selectArticles,
+  selectArticlePassage,
   serverBlock,
   systemInstruction,
   verifyCitations,
@@ -55,6 +57,38 @@ describe('selectArticles', () => {
     expect(once).toEqual(twice);
     // Ties keep the corpus order, which arrives newest first.
     expect(once[0]).toBe('a-0');
+  });
+});
+
+describe('long article passage selection', () => {
+  const handbook = article({
+    title: 'Saibi Knowledge',
+    summary: '# Saibi knowledge base',
+    body: [
+      '**Title:** Invites and joining',
+      'Invite codes let new members join a server.',
+      '---',
+      '**Title:** Roles, permissions and how the hierarchy works',
+      'Roles are ordered per server and a member can hold several at once.',
+      'Permissions are granular. Managing spaces, pinning and banning are separate permissions.',
+      '---',
+      '**Title:** Events',
+      'Members can RSVP to approved events.',
+    ].join('\n\n'),
+  });
+
+  it('finds a relevant section beyond the start of a long imported handbook', () => {
+    const passage = selectArticlePassage(handbook, 'How do roles and permissions work?');
+    expect(passage).toContain('Roles are ordered per server');
+    expect(passage).toContain('Permissions are granular');
+    expect(passage).not.toContain('Invite codes');
+  });
+
+  it('uses the embedded section title while preserving the source article id', () => {
+    expect(buildArticleCandidate(handbook, 'How do roles and permissions work?')).toMatchObject({
+      id: 'a-1',
+      title: 'Roles, permissions and how the hierarchy works',
+    });
   });
 });
 
