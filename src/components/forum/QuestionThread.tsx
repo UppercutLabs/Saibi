@@ -1,3 +1,4 @@
+import { FeedbackFollowUp } from './FeedbackFollowUp';
 import { useState } from 'react';
 import {
   ArrowLeftIcon,
@@ -56,6 +57,7 @@ export function QuestionThread({
   const permissions = usePermissions();
   const server = serverById(state.activeServerId);
 
+  const [accepting, setAccepting] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ID[]>([]);
   const [weights, setWeights] = useState<Record<ID, number>>({});
@@ -68,7 +70,9 @@ export function QuestionThread({
   const previewAwards: Award[] =
     selected.length > 0 ? splitReputation(question, selected, weights) : [];
 
-  const confirm = () => {
+  const confirm = async () => {
+    if(accepting)return;
+    setAccepting(true);
     const awards = [
       ...splitReputation(question, selected, weights),
       ...agentCorrectionAwards(question.answers.filter((a) => selected.includes(a.id))),
@@ -87,27 +91,18 @@ export function QuestionThread({
         .map((id) => ({ memberId: award.memberId, role: roles.find((r) => r.id === id) }));
     });
 
-    dispatch({ type: 'accept-solutions', questionId: question.id, answerIds: selected, awards });
-
-    // The split, the scores and the ledger move together server-side; the local
-    // dispatch above is only so the thread does not sit still while it lands.
-    void acceptSolutions(
-      question.id,
-      splitReputation(question, selected, weights)
+    try {
+      await acceptSolutions(question.id, splitReputation(question, selected, weights)
         .filter((award): award is Award & { answerId: ID } => Boolean(award.answerId))
-        .map((award) => ({ answerId: award.answerId, amount: award.amount })),
-    )
-      .then(reload)
-      .catch((error: unknown) => {
-        dispatch({
-          type: 'push-toast',
-          toast: {
-            title: 'The split did not save',
-            detail: error instanceof Error ? error.message : undefined,
-            tone: 'warning',
-          },
-        });
-      });
+        .map((award) => ({ answerId: award.answerId, amount: award.amount })));
+    } catch (error) {
+      dispatch({type:'push-toast',toast:{title:'The solution did not save',detail:error instanceof Error?error.message:undefined,tone:'warning'}});
+      setAccepting(false);
+      return;
+    }
+    dispatch({ type: 'accept-solutions', questionId: question.id, answerIds: selected, awards });
+    reload();
+    setAccepting(false);
 
     // A member can appear twice in `awards` (a share of the pool plus the agent
     // correction bonus). The summary reports one total per person.
@@ -145,6 +140,7 @@ export function QuestionThread({
 
   return (
     <div className="thread">
+      <FeedbackFollowUp question={question} />
       <div className="thread__bar">
         <Button variant="ghost" size="sm" icon={<ArrowLeftIcon size={14} />} onClick={onBack}>
           All questions
@@ -194,7 +190,7 @@ export function QuestionThread({
                 <Button variant="ghost" size="sm" onClick={() => { setSelecting(false); setSelected([]); }}>
                   Cancel
                 </Button>
-                <Button variant="primary" size="sm" disabled={selected.length === 0} onClick={confirm}>
+                <Button variant="primary" size="sm" disabled={selected.length === 0} loading={accepting} onClick={() => void confirm()}>
                   Confirm {selected.length > 1 ? `split across ${selected.length}` : 'solution'}
                 </Button>
               </>

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMessageTimeline } from '../../hooks/useMessageTimeline';
+import { HistoryControls } from './HistoryControls';
+import { useState } from 'react';
 import { ArrowBendUpLeftIcon, XIcon } from '@phosphor-icons/react';
 
 import { messagingAdapter } from '../../adapters';
@@ -28,18 +30,10 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
   const permissions = usePermissions(space.id);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [thinking, setThinking] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const { messages, firstUnreadId, scrollRef, onScroll, loading, olderLoading, error, hasMore, away, loadOlder, retry, jumpToLatest } = useMessageTimeline({ spaceId: space.id });
 
   const draft = state.drafts[space.id] ?? '';
   const setDraft = (value: string) => dispatch({ type: 'set-draft', spaceId: space.id, value });
-
-  const messages = state.messages
-    .filter((m) => m.spaceId === space.id)
-    .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [space.id, messages.length]);
 
   const readOnly = !permissions.can('message.send');
   const agent = state.agents[space.serverId];
@@ -80,7 +74,8 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
 
   return (
     <div className="chat">
-      <div className="chat__scroll">
+      <div className="chat__scroll" ref={scrollRef} onScroll={onScroll}>
+        <HistoryControls loading={loading} olderLoading={olderLoading} error={error} hasMore={hasMore} loadOlder={loadOlder} retry={retry} />
         {!embedded && (
           <div className="chat__intro">
             <h2>
@@ -88,15 +83,15 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
               {space.name}
             </h2>
             <p>
-              This is the beginning of {space.name}. {space.topic}
+              {space.topic || `A place to talk in ${space.name}.`}
             </p>
           </div>
         )}
 
-        {messages.length === 0 && (
+        {!loading && !error && messages.length === 0 && (
           <EmptyState
             title="Nothing here yet"
-            body="Be the first to say something. Messages in this space are visible to everyone in the server."
+            body={space.audience === 'team' ? 'Start the conversation with your team.' : 'Say hello. People with access to this space can join the conversation.'}
           />
         )}
 
@@ -111,7 +106,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
             const showDivider = !previous || !sameDay(previous.sentAt, message.sentAt);
 
             const grouped =
-              !showDivider &&
+              !showDivider && message.id!==firstUnreadId &&
               previous !== undefined &&
               previous.authorId === message.authorId &&
               !previous.agent === !message.agent &&
@@ -120,6 +115,7 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
 
             return (
               <li key={message.id}>
+                {message.id===firstUnreadId && <div className="chat__divider" role="separator" aria-label="New messages"><span>New messages</span></div>}
                 {showDivider && (
                   <div className="chat__divider">
                     <span>{formatDayDivider(message.sentAt)}</span>
@@ -149,8 +145,10 @@ export function ChatSpace({ space, embedded = false }: { space: Space; embedded?
           </p>
         )}
 
-        <div ref={bottomRef} />
+
       </div>
+
+      {away && <button className="chat__jump-latest" type="button" onClick={jumpToLatest}>Jump to latest messages ↓</button>}
 
       {replyTo && (
         <div className="chat__replying">

@@ -27,6 +27,7 @@ import { THEME_TOKEN_KEYS } from '../types/domain';
 /* -------------------------------------------------------------- chapters */
 
 interface ChapterRow {
+  audience?: 'team' | 'community';
   id: string;
   server_id: string;
   name: string;
@@ -38,6 +39,7 @@ interface ChapterRow {
 
 export function mapChapter(row: ChapterRow, ambassadorIds: ID[], memberCount: number): Chapter {
   return {
+    audience: row.audience ?? 'community',
     id: row.id,
     serverId: row.server_id,
     name: row.name,
@@ -53,6 +55,13 @@ export function mapChapter(row: ChapterRow, ambassadorIds: ID[], memberCount: nu
 /* ---------------------------------------------------------------- events */
 
 interface EventRow {
+  timezone?:string;
+  join_url?:string|null;
+  recap?:string;
+  recap_published_at?:string|null;
+  series_id?:string|null;
+  audience?: 'team' | 'community';
+  space_id?: string | null;
   id: string;
   server_id: string;
   chapter_id: string | null;
@@ -95,9 +104,16 @@ const BLUEPRINTS: CommunityEvent['blueprint'][] = [
 export function mapEvent(row: EventRow, attendees: AttendeeRow[]): CommunityEvent {
   const forEvent = attendees.filter((a) => a.event_id === row.id);
   return {
+    audience: row.audience ?? 'community',
+    spaceId: row.space_id ?? undefined,
     id: row.id,
     serverId: row.server_id,
     chapterId: row.chapter_id ?? undefined,
+    timezone:row.timezone,
+    joinUrl:row.join_url??undefined,
+    recap:row.recap,
+    recapPublishedAt:row.recap_published_at??undefined,
+    seriesId:row.series_id??undefined,
     title: row.title,
     summary: row.summary,
     blueprint: (BLUEPRINTS.includes(row.blueprint as CommunityEvent['blueprint'])
@@ -501,6 +517,13 @@ export async function loadObjects(
 /* ---------------------------------------------------------------- writes */
 
 export async function createEvent(input: {
+  id?:ID;
+  timezone?:string;
+  joinUrl?:string;
+  repeat?:'once'|'weekly'|'monthly';
+  repeatCount?:number;
+  spaceId?: ID;
+  audience?: 'team' | 'community';
   serverId: ID;
   chapterId: ID | null;
   title: string;
@@ -515,26 +538,9 @@ export async function createEvent(input: {
   /** somebody with events.approve may skip the queue */
   autoApprove: boolean;
 }): Promise<CommunityEvent> {
-  const { data, error } = await supabase
-    .from('events')
-    .insert({
-      server_id: input.serverId,
-      chapter_id: input.chapterId,
-      title: input.title,
-      summary: input.summary,
-      blueprint: input.blueprint,
-      host_id: input.proposedBy,
-      starts_at: input.startsAt,
-      duration_minutes: input.durationMinutes,
-      venue: input.venue,
-      address: input.address,
-      capacity: input.capacity,
-      proposed_by: input.proposedBy,
-      proposal_status: input.autoApprove ? 'approved' : 'awaiting-approval',
-      approved_by: input.autoApprove ? input.proposedBy : null,
-    })
-    .select('*')
-    .single();
+  const { data, error } = await supabase.rpc('save_gathering',{
+    p_id:input.id??null,p_server:input.serverId,p_document:{...input},
+  });
   if (error) throw error;
   return mapEvent(data as EventRow, []);
 }
@@ -753,9 +759,8 @@ export async function createCosmetic(input: {
 }
 
 export async function acquireCosmetic(memberId: ID, cosmeticId: ID): Promise<void> {
-  const { error } = await supabase
-    .from('member_cosmetics')
-    .insert({ user_id: memberId, cosmetic_id: cosmeticId });
+  void memberId; // The authenticated identity is checked by the operation.
+  const { error } = await supabase.rpc('acquire_free_cosmetic', { p_cosmetic: cosmeticId });
   if (error) throw error;
 }
 

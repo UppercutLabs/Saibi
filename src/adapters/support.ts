@@ -18,6 +18,9 @@ import type {
 } from '../types/domain';
 
 export interface QuestionRow {
+  feedback_status?: SupportQuestion['feedbackStatus'];
+  team_response?:string;
+  shipped_update_id?:string|null;
   id: string;
   space_id: string;
   server_id: string;
@@ -100,6 +103,9 @@ export function mapQuestion(row: QuestionRow, answers: SupportAnswer[]): Support
   return {
     id: row.id,
     spaceId: row.space_id,
+    feedbackStatus:row.feedback_status,
+    teamResponse:row.team_response,
+    shippedUpdateId:row.shipped_update_id??undefined,
     authorId: row.author_id,
     title: row.title,
     body: row.body,
@@ -290,3 +296,15 @@ export async function deleteArticle(articleId: ID): Promise<void> {
 }
 
 export type { KnowledgeArticle };
+
+export async function loadQuestion(id: ID): Promise<SupportQuestion | null> {
+  const { data: q,error } = await supabase.from('support_questions').select('*').eq('id',id).maybeSingle();
+  if (error) throw error;
+  if (!q) return null;
+  const { data: answers,error: answerError } = await supabase.from('support_answers').select('*').eq('question_id',id).order('created_at');
+  if (answerError) throw answerError;
+  const ids=(answers ?? []).map((a) => a.id);
+  const helpful=ids.length ? await supabase.from('answer_helpful').select('*').in('answer_id',ids) : { data: [],error:null };
+  if (helpful.error) throw helpful.error;
+  return mapQuestion(q, (answers ?? []).map((a) => mapAnswer(a,(helpful.data ?? []).filter((h) => h.answer_id===a.id).map((h) => h.user_id))));
+}

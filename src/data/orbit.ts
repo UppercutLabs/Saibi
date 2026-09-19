@@ -23,7 +23,6 @@ import type {
 import { people as conceptPeople, conversation } from '../components/concept/conceptData';
 import type { CommunitySnapshot } from '../adapters/communityMap';
 import {
-  ORBIT_ID,
   orbitArticles,
   orbitPassportFor,
   orbitProjects,
@@ -32,7 +31,8 @@ import {
   orbitStamps,
 } from './orbitContent';
 
-export const ORBIT_SERVER_ID = ORBIT_ID;
+import { ORBIT_SERVER_ID } from './orbitIdentity';
+export { ORBIT_SERVER_ID, isOrbitServer, isOrbitSpace } from './orbitIdentity';
 
 export const orbitServer: Server = {
   id: ORBIT_SERVER_ID,
@@ -729,14 +729,6 @@ const orbitEvents: CommunityEvent[] = [
   coverGradient: i % 2 ? ['#624055', '#b67d88'] : ['#233467', '#506fc0'],
 }));
 
-export function isOrbitServer(serverId: ID | null | undefined): boolean {
-  return serverId === ORBIT_SERVER_ID;
-}
-
-export function isOrbitSpace(spaceId: ID | null | undefined): boolean {
-  return Boolean(spaceId && orbitSpaces.some((space) => space.id === spaceId));
-}
-
 function orbitUnread(): Record<ID, UnreadState> {
   return Object.fromEntries(orbitSpaces.map((space) => [space.id, space.unread]));
 }
@@ -788,10 +780,14 @@ export function attachOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot 
         onlineCount: Math.min(memberCount, orbitServer.onlineCount),
       },
     ],
-    spaces: [...snapshot.spaces, ...orbitSpaces],
+    spaces: [...snapshot.spaces, ...orbitSpaces,...(['home','chat','updates','knowledge'] as const).map((type,index)=>({
+      id:`sp-orbit-team-${type}`,serverId:ORBIT_SERVER_ID,type,audience:'team' as const,name:['overview','team-chat','releases','team-notes'][index],topic:'Private to the Orbit team.',permissionOverrides:[],unread:{hasUnread:false,mentions:0,count:0},
+    }))],
     memberships: [...snapshot.memberships, ...fixtureMemberships, you],
     roles: [...snapshot.roles, ...orbitRoles],
-    messages: [...snapshot.messages, ...orbitMessages],
+    messages: [...snapshot.messages, ...orbitMessages,
+      {id:'msg-orbit-team-welcome',spaceId:'sp-orbit-team-chat',authorId:'m-orbit-maya',body:'The onboarding changes are ready. Let’s pick the changes that matter to members, write a short update and invite everyone to Friday’s demo.',sentAt:new Date().toISOString(),reactions:[]},
+    ],
     rooms: { ...snapshot.rooms, ...orbitRooms },
     events: [...snapshot.events, ...orbitEvents],
     chapters: [...snapshot.chapters, ...orbitChapters],

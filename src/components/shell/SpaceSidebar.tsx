@@ -1,3 +1,4 @@
+import {useInbox} from '../inbox/InboxProvider';
 import {
   CalendarBlankIcon,
   CaretDownIcon,
@@ -10,6 +11,7 @@ import {
   MicrophoneSlashIcon,
   PhoneDisconnectIcon,
   PlusIcon,
+  PuzzlePieceIcon,
   RocketLaunchIcon,
   SparkleIcon,
 } from '@phosphor-icons/react';
@@ -21,7 +23,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { isRestricted } from '../../state/spaceAccess';
 import { useStore } from '../../state/store';
 import { activeSpaceId, visibleSpaces } from '../../state/selectors';
-import type { PrimaryAction, Space } from '../../types/domain';
+import type { Audience, PrimaryAction, Space } from '../../types/domain';
 import { useContextMenu } from '../menu/ContextMenu';
 import { spaceMenu } from '../menu/menus';
 import { Avatar } from '../ui/Avatar';
@@ -40,15 +42,27 @@ const PRIMARY_ACTION_ICON: Record<PrimaryAction['icon'], ReactNode> = {
 export function SpaceSidebar() {
   const { state, dispatch } = useStore();
   const permissions = usePermissions();
+  const {attention:inboxAttention}=useInbox();
 
   const server = serverById(state.activeServerId);
   const currentSpaceId = activeSpaceId(state);
   // Only what this member may see. A space they cannot view is not listed here
   // and its rows are refused by the database, so the two agree.
-  const spaces = visibleSpaces(state, server.id);
+  const allVisible = visibleSpaces(state, server.id);
+  const audience = allVisible.find((space) => space.id === currentSpaceId)?.audience ?? 'community';
+  const spaces = allVisible.filter((space) => (space.audience ?? 'community') === audience);
+  const categoryIds = new Set(server.categories.flatMap(category=>category.spaceIds));
+  const ungrouped = spaces.filter(space=>!categoryIds.has(space.id));
+  const hasTeam = allVisible.some((space) => space.audience === 'team');
+  const chooseAudience = (next: Audience) => {
+    const candidates = allVisible.filter((space) => (space.audience ?? 'community') === next);
+    const remembered = state.lastSpaceByAudience[`${server.id}:${next}`];
+    const target = candidates.find((space) => space.id === remembered) ?? candidates.find((space) => space.type === 'home') ?? candidates[0];
+    if (target) dispatch({ type: 'select-space', spaceId: target.id });
+  };
 
   const joinedRoom = state.joinedRoomSpaceId ? state.rooms[state.joinedRoomSpaceId] : null;
-  const joinedSpace = spaces.find((s) => s.id === state.joinedRoomSpaceId);
+  const joinedSpace = allVisible.find((s) => s.id === state.joinedRoomSpaceId);
   const self = joinedRoom?.participants.find((p) => p.memberId === state.currentMemberId);
 
   const runPrimaryAction = () => {
@@ -105,7 +119,20 @@ export function SpaceSidebar() {
         </button>
       </header>
 
+      {hasTeam && <div className="sidebar__audiences" role="group" aria-label="Team or community">
+        {(['team', 'community'] as const).map((item) => {
+          const own = allVisible.filter((space) => (space.audience ?? 'community') === item);
+          const attention = state.currentMemberId==='demo-viewer' ? own.reduce((sum, space) => sum + (state.unread[space.id]?.mentions ?? 0), 0) : inboxAttention.filter(row=>row.server_id===server.id&&row.audience===item).reduce((sum,row)=>sum+Number(row.unread_count),0);
+          const unread = own.some((space) => state.unread[space.id]?.hasUnread);
+          return <button key={item} type="button" aria-pressed={audience === item} onClick={() => chooseAudience(item)}
+            aria-label={`${item === 'team' ? 'Team' : 'Community'}${attention ? `, ${attention} items needing attention` : unread ? ', unread activity' : ''}`}>
+            {item === 'team' ? 'Team' : 'Community'}
+            {attention > 0 ? <span className="sidebar__attention" aria-hidden="true">{attention > 9 ? '9+' : attention}</span> : unread ? <span className="sidebar__unread-dot" aria-hidden="true" /> : null}
+          </button>;
+        })}
+      </div>}
       <nav className="sidebar__nav" aria-label={`${server.name} ${server.terminology.spacePlural}`}>
+        {ungrouped.length>0&&<section className="sidebar__category"><h2 className="sidebar__category-head">{audience==='team'?'Your workplace':'Spaces'}</h2>{permissions.can('manage.spaces')&&<IconButton label="Add a space" className="sidebar__category-add" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'space-editor',spaceId:null,categoryId:null}})}><PlusIcon size={14}/></IconButton>}<ul>{ungrouped.map(space=><SpaceRow key={space.id} space={space} active={space.id===currentSpaceId}/>)}</ul></section>}
         {server.categories.map((category) => {
           const collapsed = state.collapsedCategories[category.id] ?? false;
           const categorySpaces = category.spaceIds
@@ -160,6 +187,7 @@ export function SpaceSidebar() {
             </section>
           );
         })}
+        <button type="button" className="spacerow sidebar__library" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'space-library'}})}><PuzzlePieceIcon size={16}/><span>Custom Space Library</span></button>
       </nav>
 
       {joinedRoom && joinedSpace && (
@@ -197,6 +225,8 @@ export function SpaceSidebar() {
 
 function SpaceRow({ space, active }: { space: Space; active: boolean }) {
   const { state, dispatch } = useStore();
+  const {attention:inboxAttention}=useInbox();
+  const attention=state.currentMemberId==='demo-viewer'?(state.unread[space.id]?.mentions??0):inboxAttention.filter(row=>row.space_id===space.id).reduce((sum,row)=>sum+Number(row.unread_count),0);
   const { handler } = useContextMenu();
   const permissions = usePermissions(space.id);
   const unread = state.unread[space.id];
@@ -237,10 +267,10 @@ function SpaceRow({ space, active }: { space: Space; active: boolean }) {
             closed
           </span>
         )}
-        {unread?.mentions ? (
+        {attention > 0 ? (
           <span className="spacerow__mentions">
-            {unread.mentions}
-            <span className="sr-only"> mentions</span>
+            <span aria-hidden="true">{attention > 9 ? '9+' : attention}</span>
+            <span className="sr-only">{attention} items needing attention</span>
           </span>
         ) : null}
       </button>

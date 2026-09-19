@@ -170,6 +170,8 @@ export const ROLE_STYLE_BY_ID: Record<RoleStyleId, RoleStyleDefinition> = Object
  * highest-ranked role a member holds is shown beside their name.
  */
 export interface Role {
+  /** Explicitly granted staff access; never earned through reputation. */
+  isStaff?: boolean;
   id: ID;
   serverId: ID;
   name: string;
@@ -530,6 +532,7 @@ export interface CustomSpaceInstall {
   spaceId: ID;
   status: 'unpublished' | 'published';
   manifest: CustomSpaceManifest;
+  publishedManifest?: CustomSpaceManifest;
   agentInstructions: string;
   publishedVersion: number;
   createdAt: string;
@@ -552,6 +555,9 @@ export type CommunityUpdateAudience = 'everyone' | 'members' | 'team';
 
 /** A durable founder note: the canonical product story, separate from chat. */
 export interface CommunityUpdate {
+  spaceId?: ID;
+  discussionSpaceId?: ID;
+  discussionMessageId?: ID;
   id: ID;
   serverId: ID;
   authorId?: ID;
@@ -579,7 +585,10 @@ export interface PermissionOverride {
   effect: 'allow' | 'deny';
 }
 
+export type Audience = 'team' | 'community';
+
 export interface Space {
+  audience?: Audience;
   id: ID;
   serverId: ID;
   type: SpaceType;
@@ -627,6 +636,8 @@ export interface CodeAttachment {
 }
 
 export interface CodeComment {
+  resolvedAt?: string;
+  resolvedBy?: ID;
   id: ID;
   messageId: ID;
   authorId: ID;
@@ -707,6 +718,7 @@ export interface Conversation {
   lastMessageAt: string;
   /** the signed-in member's own read receipt, which is what drives unread */
   lastReadAt: string;
+  unreadCount?: number;
 }
 
 /* --------------------------------------------------------- support & forum */
@@ -714,6 +726,9 @@ export interface Conversation {
 export type QuestionStatus = 'open' | 'answered' | 'solved';
 
 export interface SupportQuestion {
+  feedbackStatus?: 'received'|'planned'|'in-progress'|'shipped'|'not-planned';
+  teamResponse?: string;
+  shippedUpdateId?: ID;
   id: ID;
   spaceId: ID;
   authorId: ID;
@@ -754,6 +769,8 @@ export interface SupportAnswer {
 }
 
 export interface KnowledgeArticle {
+  audience?: Audience;
+  spaceId?: ID;
   id: ID;
   serverId: ID;
   title: string;
@@ -888,6 +905,7 @@ export interface Project {
 export type EventProposalStatus = 'draft' | 'awaiting-approval' | 'approved' | 'declined';
 
 export interface Chapter {
+  audience?: Audience;
   id: ID;
   serverId: ID;
   name: string;
@@ -900,6 +918,13 @@ export interface Chapter {
 }
 
 export interface CommunityEvent {
+  timezone?:string;
+  joinUrl?:string;
+  recap?:string;
+  recapPublishedAt?:string;
+  seriesId?:ID;
+  audience?: Audience;
+  spaceId?: ID;
   id: ID;
   serverId: ID;
   chapterId?: ID;

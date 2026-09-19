@@ -38,10 +38,18 @@ export interface PersistContext {
   serverIdForSpace: (spaceId: ID) => ID | undefined;
   onError: (title: string, error: unknown) => void;
   reload: () => void;
+  rollback: () => void;
 }
 
 export function persistAction(action: Action, ctx: PersistContext): void {
-  const fail = (title: string) => (error: unknown) => ctx.onError(title, error);
+  if(ctx.before.currentMemberId==='demo-viewer')return;
+  const fail = (title: string) => (error: unknown) => {
+    ctx.rollback();
+    ctx.onError(title, error);
+    // Replace optimistic values with current authoritative state on rejection.
+    // A reload preserves drafts and UI selection in the store's hydration path.
+    ctx.reload();
+  };
 
   switch (action.type) {
     case 'toggle-reaction': {

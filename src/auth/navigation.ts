@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { destinationFromUrl, destinationUrl } from '../lib/destinations';
 
 const NAVIGATION_EVENT = 'saibi:navigate';
 const INTENT_KEY = 'saibi.entry-intent';
@@ -105,4 +106,21 @@ export function callbackError(): string | null {
   return error === 'access_denied'
     ? 'GitHub sign-in was cancelled. You can try again whenever you’re ready.'
     : 'We couldn’t finish signing you in with GitHub. Please try again.';
+}
+
+const RETURN_DESTINATION_KEY='saibi.return-destination';
+export function saveReturnDestination(url:string|null):void {
+  try {
+    const destination=url ? destinationFromUrl(url) : null;
+    if(destination)sessionStorage.setItem(RETURN_DESTINATION_KEY,destinationUrl(destination));
+    else sessionStorage.removeItem(RETURN_DESTINATION_KEY);
+  } catch { /* Sign-in remains available without browser storage. */ }
+}
+export function takeReturnDestination():string|null {
+  try {
+    const value=sessionStorage.getItem(RETURN_DESTINATION_KEY);
+    sessionStorage.removeItem(RETURN_DESTINATION_KEY);
+    const destination=value?destinationFromUrl(value):null;
+    return destination?destinationUrl(destination):null;
+  } catch {return null;}
 }

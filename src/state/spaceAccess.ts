@@ -8,8 +8,9 @@
  * means.
  */
 
+import { applySpaceOverrides } from './permissions';
+
 import type {
-  ID,
   PermissionOverride,
   Role,
   Space,
@@ -23,15 +24,6 @@ import type {
  */
 type HasOverrides = Pick<Space, 'permissionOverrides'>;
 
-/** The override that applies to this role for a permission, if there is one. */
-function overrideFor(
-  overrides: PermissionOverride[],
-  permission: PermissionOverride['permission'],
-  roleId: ID,
-): PermissionOverride | undefined {
-  return overrides.find((o) => o.permission === permission && o.roleId === roleId);
-}
-
 /**
  * What a role can do in a space today.
  *
@@ -40,15 +32,9 @@ function overrideFor(
  * resolves to exactly what the server grants.
  */
 export function accessFor(space: HasOverrides, role: Role): SpaceAccess {
-  const overrides = space.permissionOverrides ?? [];
-
-  const view = overrideFor(overrides, 'space.view', role.id);
-  const canView = view ? view.effect === 'allow' : role.permissions.includes('space.view');
-  if (!canView) return 'none';
-
-  const send = overrideFor(overrides, 'message.send', role.id);
-  const canSend = send ? send.effect === 'allow' : role.permissions.includes('message.send');
-  return canSend ? 'write' : 'read';
+  const granted = applySpaceOverrides(role.permissions, space.permissionOverrides ?? [], [role], [role.id]);
+  if (!granted.has('space.view')) return 'none';
+  return granted.has('message.send') ? 'write' : 'read';
 }
 
 /**

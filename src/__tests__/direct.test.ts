@@ -140,7 +140,7 @@ describe('the reducer’s conversation cases', () => {
 
   it('a sent conversation message clears that conversation’s draft', () => {
     const drafted: AppState = { ...base, drafts: { 'c-1': 'half a thought', 'sp-1': 'kept' } };
-    const next = reducer(drafted, { type: 'send-message', message: message({ id: 'dm-2' }) });
+    const next = reducer(drafted, { type: 'send-message', message: message({ id: 'dm-2', authorId: 'me', body: 'half a thought' }) });
     expect(next.drafts['c-1']).toBe('');
     expect(next.drafts['sp-1']).toBe('kept');
   });

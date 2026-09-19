@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Saibi custom space</title></head><body><script>
+// Only the embedding host can initialise this opaque-origin frame.
+window.addEventListener('message', function bootstrap(event) {
+  if (event.source !== parent || event.data?.source !== 'saibi.host' || event.data?.type !== 'document.bootstrap' || typeof event.data.document !== 'string') return;
+  if (event.data.document.length > 2000000) return;
+  window.removeEventListener('message', bootstrap);
+  document.open();
+  document.write(event.data.document);
+  document.close();
+});
+</script></body></html>

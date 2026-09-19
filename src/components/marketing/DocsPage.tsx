@@ -550,7 +550,30 @@ reputation.award`}</pre>
           </section>
 
           <section id="spaces-library">
-            <h2>Custom Spaces developer pipeline</h2>
+            <h2>Custom Spaces &amp; the library</h2>
+            <p>Choose <strong>New space → Browse the Custom Space Library</strong> to install an
+              app reviewed by Saibi. Each installation starts unpublished, with empty records and
+              fresh settings. Finish its setup in Developer tools, preview it, then publish.</p>
+            <p>To share an app you built, open <strong>Developer tools → Submit this app to the library</strong>.
+              Publish and test it in your own server first. Each submitted version is fixed until
+              Saibi staff approve or request changes. New versions need a new review and never update
+              another server automatically. Review feedback appears under <strong>My submissions</strong>.</p>
+            <p>Only app code, record field definitions, setup field definitions and declared capabilities
+              are packaged. Records, entered settings, developer briefs, member identities, credentials
+              and integration connections are not copied. Remove hardcoded server-specific data from
+              your source before submitting; staff inspect source as well as the automated checks.</p>
+            <h3>Settings for each installation</h3>
+            <p>Declare up to twelve text or HTTPS URL fields under <strong>Developer tools →
+              Settings for this installation → Developer: declare setup fields</strong>. Definitions
+              have no default values. Each server fills in its own values; required fields must be
+              completed before publication. These values are visible to people using the space.</p>
+            <p><strong>API keys and other secrets are not supported.</strong> The current sandbox has
+              no external network access. Never put credentials in app code, records or setup fields.
+              External integrations will need a separate server-side connection owned by each server.</p>
+            <pre className="docs__code">{`// In a space.sync handler, use this installation’s values:
+const projectUrl = message.payload.configuration.project_url ?? '';
+// Show setup guidance when a value is missing; never fall back to a source server’s value.`}</pre>
+            <h3>Build with your development agent</h3>
             <p>
               Owners create a <Col>custom</Col> space from the normal New space picker. Saibi
               creates the space and its install atomically, then generates a bootstrap prompt tied
@@ -665,7 +688,7 @@ window.parent.postMessage({
 
             <p>
               <Col>space.sync</Col> includes the space, published version, granted permissions,
-              theme tokens, the viewer when <Col>viewer.read</Col> is granted, and live records
+              theme tokens, this installation’s non-secret configuration, the viewer when <Col>viewer.read</Col> is granted, and live records
               when <Col>records.read</Col> is granted. Each record includes its trusted creator and
               public actor profile so apps can render member names and avatars. Manifest v1 remains
               available as a compatibility fallback for simple cards, tables and feeds.

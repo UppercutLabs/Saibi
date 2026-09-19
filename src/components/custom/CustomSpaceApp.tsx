@@ -1,3 +1,4 @@
+import { sandboxDocument } from '../../lib/custom-sandbox';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import {
@@ -12,28 +13,6 @@ import type {
   Member,
   Space,
 } from '../../types/domain';
-
-const CSP = [
-  "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  'img-src https: data: blob:',
-  'font-src https: data:',
-  'media-src https: data: blob:',
-  "connect-src 'none'",
-  "frame-src 'none'",
-  "object-src 'none'",
-  "form-action 'none'",
-  "base-uri 'none'",
-].join('; ');
-
-function sandboxDocument(document: string): string {
-  const policy = `<meta http-equiv="Content-Security-Policy" content="${CSP}">`;
-  if (/<head(?:\s[^>]*)?>/i.test(document)) {
-    return document.replace(/<head(\s[^>]*)?>/i, (head) => `${head}${policy}`);
-  }
-  return `<!doctype html><html><head>${policy}<meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${document}</body></html>`;
-}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -84,7 +63,11 @@ export function CustomSpaceApp({
   onRecordUpserted,
   onRecordDeleted,
   onToast,
+  configuration={},
+  previewOnly=false,
 }: {
+  configuration?:Record<string,string>;
+  previewOnly?:boolean;
   space: Space;
   install: CustomSpaceInstall;
   manifest: CustomSpaceManifestV2;
@@ -132,12 +115,13 @@ export function CustomSpaceApp({
         space: { id: space.id, serverId: space.serverId, name: space.name, topic: space.topic },
         install: { status: install.status, publishedVersion: install.publishedVersion },
         permissions: app.permissions,
+        configuration,
         viewer: app.permissions.includes('viewer.read') ? publicMember(viewer) : null,
         records: app.permissions.includes('records.read') ? records.map(publicRecord) : [],
         theme,
       },
     });
-  }, [app.permissions, install.publishedVersion, install.status, post, records, space, viewer]);
+  }, [app.permissions, install.publishedVersion, install.status, post, records, space, viewer, configuration]);
 
   useEffect(() => {
     sync();
@@ -202,7 +186,8 @@ export function CustomSpaceApp({
           respond(requestId, { ok: false, error: 'Record data exceeds 100 KB.' });
           return;
         }
-        void upsertCustomSpaceMemberRecord({ spaceId: space.id, recordType, key, data })
+        const write=previewOnly ? Promise.resolve({id:`preview-${key}`,spaceId:space.id,recordType,externalKey:`member:${viewer.id}:${key}`,data,createdBy:viewer.id,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}) : upsertCustomSpaceMemberRecord({ spaceId: space.id, recordType, key, data });
+        void write
           .then((record) => {
             onRecordUpserted(record);
             respond(requestId, { ok: true, data: publicRecord(record) });
@@ -222,7 +207,7 @@ export function CustomSpaceApp({
           respond(requestId, { ok: false, error: 'The record key is invalid.' });
           return;
         }
-        void deleteCustomSpaceMemberRecord(space.id, key)
+        void (previewOnly ? Promise.resolve() : deleteCustomSpaceMemberRecord(space.id, key))
           .then(() => {
             onRecordDeleted(key);
             respond(requestId, { ok: true });
@@ -238,17 +223,23 @@ export function CustomSpaceApp({
 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [app.permissions, manifest.recordTypes, onRecordDeleted, onRecordUpserted, onToast, post, space.id, sync]);
+  }, [app.permissions, manifest.recordTypes, onRecordDeleted, onRecordUpserted, onToast, post, space.id, sync, previewOnly, viewer.id]);
 
   return (
     <iframe
       ref={frameRef}
       className="customspace__app"
       title={`${space.name} custom app`}
-      sandbox="allow-scripts"
+      sandbox="allow-scripts allow-forms"
       referrerPolicy="no-referrer"
-      srcDoc={source}
-      onLoad={sync}
+      key={source}
+      src="/custom-sandbox.html"
+      onLoad={(event) => {
+        const frame = event.currentTarget;
+        if (frame.dataset.initialized) { sync(); return; }
+        frame.dataset.initialized = 'true';
+        frame.contentWindow?.postMessage({ source: 'saibi.host', type: 'document.bootstrap', document: source }, '*');
+      }}
     />
   );
 }

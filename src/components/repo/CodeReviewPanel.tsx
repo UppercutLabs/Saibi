@@ -1,7 +1,10 @@
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { usePermissions } from '../../hooks/usePermissions';
+import { reviewPatch } from '../../lib/review-patch';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowCounterClockwiseIcon, CaretRightIcon, ChatTeardropTextIcon, GitDiffIcon, PaperPlaneRightIcon, XIcon } from '@phosphor-icons/react';
 
-import { createCodeComment } from '../../adapters/code-review';
+import { createCodeComment, resolveCodeComment } from '../../adapters/code-review';
 import { memberById } from '../../data/members';
 import { formatRelative } from '../../lib/time';
 import type { CodeComment, ID } from '../../types/domain';
@@ -11,6 +14,8 @@ import { IconButton } from '../ui/primitives';
 export type ReviewMode = 'comment' | 'diff';
 
 interface CodeReviewPanelProps {
+  filename:string;
+  messageAuthorId?:ID;
   messageId: ID;
   authorId: ID;
   selection: [number, number] | null;
@@ -29,6 +34,8 @@ const lineLabel = (start: number, end: number) => start === end ? `L${start}` : 
 
 export function CodeReviewPanel({
   messageId,
+  filename,
+  messageAuthorId,
   authorId,
   selection,
   selectedCode,
@@ -42,10 +49,14 @@ export function CodeReviewPanel({
   onClearSelection,
 }: CodeReviewPanelProps) {
   const [body, setBody] = useState('');
+  const [filter,setFilter]=useState<'open'|'resolved'|'all'|'diff'>('open');
+  const permissions=usePermissions();
+  const drawer=useRef<HTMLElement>(null);
   const [replacement, setReplacement] = useState(selectedCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
+  useDialogFocus(drawer,()=>{setReviewOpen(false);onModeChange(null);},reviewOpen);
   const [expandedProposalId, setExpandedProposalId] = useState<ID | null>(null);
   const composer = useRef<HTMLDivElement>(null);
 
@@ -53,17 +64,6 @@ export function CodeReviewPanel({
     if (!mode) return;
     requestAnimationFrame(() => composer.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   }, [mode]);
-
-  useEffect(() => {
-    if (!reviewOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setReviewOpen(false);
-      onModeChange(null);
-    };
-    document.addEventListener('keydown', close);
-    return () => document.removeEventListener('keydown', close);
-  }, [reviewOpen, onModeChange]);
 
   const chooseMode = (next: ReviewMode) => {
     setBody('');
@@ -94,6 +94,19 @@ export function CodeReviewPanel({
     } finally {
       setBusy(false);
     }
+  };
+
+  const visibleComments=comments.filter((c)=>filter==='all'||(filter==='resolved'?Boolean(c.resolvedAt):filter==='diff'?c.suggestedCode!==undefined:!c.resolvedAt));
+  const resolve=async(comment:CodeComment)=>{
+    setBusy(true);setError(null);
+    try{onCreated(await resolveCodeComment(comment,!comment.resolvedAt));}
+    catch(e){setError(e instanceof Error?e.message:'Could not update this discussion.');}
+    finally{setBusy(false);}
+  };
+  const downloadPatch=(comment:CodeComment)=>{
+    const text=reviewPatch(filename,sourceCode,sourceStartLine,comment);
+    const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+    const link=document.createElement('a');link.href=url;link.download='suggested-change.patch';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
 
   return (
@@ -136,12 +149,14 @@ export function CodeReviewPanel({
       {reviewOpen && (
         <>
           <button className="code-review__backdrop" type="button" aria-label="Close code review" onClick={() => { setReviewOpen(false); onModeChange(null); }} />
-          <aside className="code-review__drawer" role="dialog" aria-modal="true" aria-label="Code review">
+          <aside ref={drawer} tabIndex={-1} className="code-review__drawer" role="dialog" aria-modal="true" aria-label="Code review">
             <header className="code-review__drawer-head">
               <div><span>Code review</span><small>{comments.length} {comments.length === 1 ? 'thread' : 'threads'}</small></div>
               <IconButton label="Close code review" onClick={() => { setReviewOpen(false); onModeChange(null); }}><XIcon size={17} /></IconButton>
             </header>
 
+            <div className="code-review__filters" role="group" aria-label="Filter reviews">{(['open','resolved','diff','all'] as const).map((value)=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)}>{value==='diff'?'Suggestions':value}</button>)}</div>
+            {error && <p role="alert" className="code-review__error">{error}</p>}
             {selection && mode && (
               <div className="code-review__composer" ref={composer}>
                 <header>
@@ -183,7 +198,7 @@ export function CodeReviewPanel({
               <div className="code-review__drawer-empty">No reviews yet. Select lines in the snippet to start one.</div>
             ) : (
               <ol className="code-review__threads" aria-label="Code review comments">
-                {comments.map((comment) => {
+                {visibleComments.map((comment) => {
                   const author = memberById(comment.authorId);
                   const original = sourceCode.split('\n').slice(
                     comment.lineStart - sourceStartLine,
@@ -196,6 +211,9 @@ export function CodeReviewPanel({
                       <div>
                         <header><strong>{author.displayName}</strong><button type="button" onClick={() => { onSelectRange([comment.lineStart, comment.lineEnd]); setReviewOpen(false); }}>{lineLabel(comment.lineStart, comment.lineEnd)}</button><time>{formatRelative(comment.createdAt)}</time></header>
                         <p>{comment.body}</p>
+                        {comment.resolvedAt && <small>Resolved</small>}
+                        {(comment.authorId===authorId||messageAuthorId===authorId||permissions.can('moderate.messages')) && <button type="button" disabled={busy} onClick={()=>void resolve(comment)}>{comment.resolvedAt?'Reopen':'Resolve'}</button>}
+                        {comment.suggestedCode!==undefined&&<button type="button" onClick={()=>downloadPatch(comment)}>Download patch</button>}
                         {comment.suggestedCode !== undefined && (
                           <div className="code-review__proposal">
                             <button type="button" onClick={() => setExpandedProposalId(proposalOpen ? null : comment.id)}>

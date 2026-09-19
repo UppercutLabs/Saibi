@@ -58,10 +58,10 @@ describe('navigation', () => {
     expect(state.activeSpaceIdByServer['srv-hermes']).toBe('sp-help');
   });
 
-  it('clears unread for a space when it is opened', () => {
+  it('keeps unread until the conversation has actually been read', () => {
     expect(initialState.unread['sp-general'].hasUnread).toBe(true);
     const state = reducer(initialState, { type: 'select-space', spaceId: 'sp-general' });
-    expect(state.unread['sp-general']).toEqual({ hasUnread: false, mentions: 0, count: 0 });
+    expect(state.unread['sp-general']).toEqual(initialState.unread['sp-general']);
   });
 
   it('keeps a draft per space and clears only the one that was sent', () => {
@@ -293,5 +293,47 @@ describe('cosmetics', () => {
       state = reducer(state, { type: 'toggle-badge', cosmeticId: id });
     }
     expect(state.equipped.badgeIds.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('message history and live reconciliation', () => {
+  const original = { id: 'history-1', spaceId: 'sp-general', authorId: 'other', body: 'hello', sentAt: '2026-09-19T10:00:00.123456Z', reactions: [] };
+  it('keeps a draft when a remote message arrives or an earlier page loads', () => {
+    const before = { ...initialState, messages: [], drafts: { 'sp-general': 'still typing' } };
+    const received = reducer(before, { type: 'receive-message', message: original, inserted: true });
+    const paged = reducer(received, { type: 'message-page', homeId: 'sp-general', messages: [original], replace: false });
+    expect(paged.drafts['sp-general']).toBe('still typing');
+    expect(paged.messages).toHaveLength(1);
+  });
+  it('updates edits and pins without losing reactions or double-counting unread', () => {
+    const before = { ...initialState, messages: [], unread: {} };
+    const received = reducer(before, { type: 'receive-message', message: original, inserted: true });
+    const reacted = reducer(received, { type: 'set-reactions', messageId: original.id, reactions: [{ emoji: '👍', memberIds: ['other'] }] });
+    const edited = reducer(reacted, { type: 'receive-message', message: { ...original, body: 'edited', pinned: true }, inserted: false });
+    expect(edited.messages[0]).toMatchObject({ body: 'edited', pinned: true });
+    expect(edited.messages[0].reactions).toHaveLength(1);
+    expect(edited.unread['sp-general'].count).toBe(1);
+  });
+  it('purges inaccessible message and draft caches on an access refresh', () => {
+    const before = { ...initialState, messages: [{ ...original, spaceId: 'private-removed' }], drafts: { 'private-removed': 'private draft' } };
+    const next = reducer(before, { type: 'hydrate-community', snapshot: snapshot() });
+    expect(next.messages).toHaveLength(0);
+    expect(next.drafts['private-removed']).toBeUndefined();
+  });
+  it('keeps text entered while a previous message was sending', () => {
+    const before = { ...initialState, messages: [], drafts: { 'sp-general': 'my next message' } };
+    const next = reducer(before, { type: 'send-message', message: { ...original, authorId: initialState.currentMemberId, body: 'previous message' } });
+    expect(next.drafts['sp-general']).toBe('my next message');
+  });
+});
+
+describe('history refresh',()=>{
+  it('removes stale rows while preserving messages and edits received during refresh',()=>{
+    const message=(id:string,body=id)=>({id,body,spaceId:'sp-general',authorId:'m-priya',sentAt:'2026-09-19T10:00:00Z',reactions:[]});
+    const baseline=[message('removed'),message('updated'),message('older'),message('deleted-during-refresh')];
+    const current={...initialState,messages:[message('removed'),message('updated','live edit'),message('older'),message('arrived-late'),{...message('different-home'),spaceId:'elsewhere'}]};
+    const result=reducer(current,{type:'refresh-message-page',homeId:'sp-general',baseline,messages:[message('updated','server edit'),message('older'),message('deleted-during-refresh'),message('new-page')]});
+    expect(result.messages.map(m=>m.id).sort()).toEqual(['arrived-late','different-home','new-page','older','updated']);
+    expect(result.messages.find(m=>m.id==='updated')?.body).toBe('live edit');
   });
 });

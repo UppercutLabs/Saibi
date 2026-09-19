@@ -14,6 +14,7 @@ import { visibleSpaces } from '../../state/selectors';
 import { EmptyState, Modal, Skeleton } from '../ui/primitives';
 
 const KIND_ICON = {
+  message: HashIcon,
   space: HashIcon,
   member: UserIcon,
   question: LifebuoyIcon,
@@ -33,6 +34,9 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
+  const [error, setError] = useState('');
+  const [retry,setRetry] = useState(0);
+  const [filter,setFilter] = useState('all');
 
   const query = term.trim();
   // Computed outside the effect so the search runs against the visibility the
@@ -46,7 +50,7 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
   const searching = query.length >= 2;
   // Results and the loading flag are only meaningful for the current query, so
   // they are derived here rather than cleared by a second state update.
-  const visibleHits = searching ? hits : [];
+  const visibleHits = searching ? hits.filter((h) => filter === 'all' || h.kind === filter) : [];
   const showLoading = searching && loading;
 
   useEffect(() => {
@@ -56,24 +60,25 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
     // keystroke, so fast typing does not flash a loading state per character.
     const timer = setTimeout(async () => {
       setLoading(true);
-      const results = await searchAdapter.query(query, serverId, visibleSpaceIds);
-      if (cancelled) return;
-      setHits(results);
-      setActive(0);
-      setLoading(false);
+      setError('');
+      try {
+        const results = await searchAdapter.query(query, serverId, visibleSpaceIds);
+        if (!cancelled) { setHits(results); setActive(0); }
+      } catch (e) { if (!cancelled) { setHits([]); setError(e instanceof Error ? e.message : 'Search is unavailable.'); } }
+      finally { if (!cancelled) setLoading(false); }
     }, 180);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, serverId, visibleSpaceIds]);
+  }, [query, serverId, visibleSpaceIds, retry]);
 
   const choose = (hit: SearchHit) => {
     if (hit.kind === 'member') {
       dispatch({ type: 'set-overlay', overlay: { kind: 'profile', memberId: hit.id } });
       return;
     }
-    if (hit.targetSpaceId) dispatch({ type: 'select-space', spaceId: hit.targetSpaceId });
+    if (hit.targetSpaceId) dispatch({ type: 'open-destination', destination: { serverId, spaceId: hit.targetSpaceId, target: hit.kind === 'space' || hit.kind === 'repository' ? undefined : { kind: hit.kind, id: hit.id } } });
     onClose();
   };
 
@@ -84,7 +89,7 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
         autoFocus
         type="search"
         className="search__input"
-        placeholder="Spaces, people, questions, repositories, events"
+        placeholder="Messages, code, questions, people, events…"
         aria-label="Search"
         value={term}
         onChange={(event) => setTerm(event.target.value)}
@@ -102,10 +107,12 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
         }}
       />
 
+      <label className="search__filter">Show <select aria-label="Search result type" value={filter} onChange={(e) => { setFilter(e.target.value); setActive(0); }}><option value="all">Everything</option>{Object.keys(KIND_ICON).map((kind) => <option key={kind} value={kind}>{kind === 'message' ? 'Messages & code' : kind}</option>)}</select></label>
+      {error && <p role="alert">{error} <button type="button" onClick={() => setRetry((v) => v+1)}>Try again</button></p>}
       <div className="search__results">
         {showLoading && <Skeleton lines={4} />}
 
-        {!showLoading && searching && visibleHits.length === 0 && (
+        {!showLoading && !error && searching && visibleHits.length === 0 && (
           <EmptyState
             title="Nothing found"
             body={`No spaces, people, questions, repositories or events match "${term}" in this server.`}
@@ -137,8 +144,7 @@ export function CommandSearch({ onClose }: { onClose: () => void }) {
 
         {!searching && (
           <p className="panel__note" style={{ padding: 'var(--space-6) var(--space-4)' }}>
-            Type at least two characters. Search covers this server only: spaces, people, support
-            questions, knowledge base articles, repositories and events.
+            Search messages and code across saved history, plus spaces, people, questions, knowledge and events you can access in this server.
           </p>
         )}
       </div>

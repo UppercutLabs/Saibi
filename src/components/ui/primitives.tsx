@@ -1,5 +1,5 @@
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import {
-  useEffect,
   useId,
   useRef,
   type ButtonHTMLAttributes,
@@ -233,40 +233,7 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab' || !ref.current) return;
-
-      // Focus stays inside the dialog while it is open.
-      const focusable = ref.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true);
-      previous?.focus?.();
-    };
-  }, [onClose]);
+  useDialogFocus(ref,onClose);
 
   return (
     <div className="modal__scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>

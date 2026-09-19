@@ -1,11 +1,15 @@
-import { ChatCircleDotsIcon, CompassIcon, PlusIcon } from '@phosphor-icons/react';
+import {useInbox} from '../inbox/InboxProvider';
+import {markServerHistoryRead} from '../../adapters/presence';
+import { ChatCircleDotsIcon, PlusIcon } from '@phosphor-icons/react';
 
-import { leaveServer } from '../../adapters/shell';
-import { ORBIT_SERVER_ID } from '../../data/orbit';
+import { createInvite, listInvites, leaveServer } from '../../adapters/shell';
+import { inviteLink } from '../../adapters/invites';
+import { resolvePermissions } from '../../state/permissions';
+import { ORBIT_SERVER_ID } from '../../data/orbitIdentity';
 import { servers } from '../../data/servers';
 import { useTheme } from '../../hooks/useTheme';
 import { useStore } from '../../state/store';
-import { directUnreadTotal, visibleSpaces } from '../../state/selectors';
+import { directUnreadTotal, visibleSpaces, membershipOf, rolesForServer, reputationOf } from '../../state/selectors';
 import { useContextMenu } from '../menu/ContextMenu';
 import { ServerMark } from './ServerMark';
 
@@ -18,6 +22,7 @@ import { ServerMark } from './ServerMark';
 export function ServerRail() {
   const { state, dispatch, reload } = useStore();
   const { handler } = useContextMenu();
+  const {attention}=useInbox();
   // The mark has a light and a dark cut; pick the one the active theme needs.
   const theme = useTheme();
   const mark = theme.appearance === 'light' ? '/saibi-icon-light.png' : '/saibi-icon-dark.png';
@@ -53,13 +58,13 @@ export function ServerRail() {
         className="rail__utility rail__dm"
         data-active={state.scope === 'direct' || undefined}
         aria-current={state.scope === 'direct' ? 'true' : undefined}
-        aria-label={`Direct messages${directUnread > 0 ? `, ${directUnread} unread` : ''}`}
+        aria-label={`Direct messages${directUnread > 0 ? `, ${directUnread > 9 ? '9+' : directUnread} unread` : ''}`}
         onClick={() => dispatch({ type: 'set-scope', scope: 'direct' })}
       >
         <ChatCircleDotsIcon size={18} weight={state.scope === 'direct' ? 'fill' : 'regular'} />
         {directUnread > 0 && (
           <span className="rail__mentions rail__mentions--dm" aria-hidden="true">
-            {directUnread}
+            {directUnread > 9 ? '9+' : directUnread}
           </span>
         )}
         <span className="rail__tooltip" role="tooltip">
@@ -72,7 +77,13 @@ export function ServerRail() {
       <ul className="rail__list">
         {servers.map((server) => {
           const active = state.scope === 'server' && server.id === state.activeServerId;
-          const { hasUnread, mentions } = unreadFor(server.id);
+          const { hasUnread, mentions:demoMentions } = unreadFor(server.id);
+          const mentions=state.currentMemberId==='demo-viewer'?demoMentions:attention.filter(row=>row.server_id===server.id).reduce((sum,row)=>sum+Number(row.unread_count),0);
+          const mayInvite = server.id !== ORBIT_SERVER_ID && resolvePermissions({
+            memberId: state.currentMemberId, server, roles: rolesForServer(server.id),
+            membership: membershipOf(state.currentMemberId, server.id),
+            reputation: reputationOf(state, state.currentMemberId, server.id),
+          }).granted.has('manage.invites');
           return (
             <li key={server.id} className="rail__item">
               <span
@@ -86,7 +97,7 @@ export function ServerRail() {
                 data-active={active || undefined}
                 style={{ '--server-color': server.iconColor } as React.CSSProperties}
                 aria-current={active ? 'true' : undefined}
-                aria-label={`${server.name}${mentions > 0 ? `, ${mentions} mentions` : hasUnread ? ', unread' : ''}`}
+                aria-label={`${server.name}${mentions > 0 ? `, ${mentions > 9 ? '9+' : mentions} mentions` : hasUnread ? ', unread' : ''}`}
                 onClick={() => dispatch({ type: 'select-server', serverId: server.id })}
                 onContextMenu={handler(() => ({
                   title: server.name,
@@ -107,19 +118,40 @@ export function ServerRail() {
                         });
                       },
                     },
+                    {id:'mark-all-read',label:'Mark all conversations read',onSelect:()=>{
+                      void (async()=>{try{
+                        const at=state.currentMemberId==='demo-viewer'?new Date().toISOString():await markServerHistoryRead(server.id);
+                        for(const space of visibleSpaces(state,server.id))dispatch({type:'mark-read',spaceId:space.id,at});
+                      }catch{dispatch({type:'push-toast',toast:{title:'Could not mark conversations read',tone:'warning'}});}})();
+                    }},
                     { kind: 'separator', id: 'sep' },
                     {
                       id: 'copy',
                       label: 'Copy invite link',
-                      onSelect: () =>
-                        dispatch({
-                          type: 'push-toast',
-                          toast: {
-                            title: 'Invite link copied',
-                            detail: `saibi.app/${server.tag.toLowerCase()}`,
-                            tone: 'success',
-                          },
-                        }),
+                      disabled: !mayInvite,
+                      disabledReason: 'Ask a server owner or someone who can manage invites.',
+                      onSelect: () => {
+                        void (async () => {
+                          try {
+                            const existing = await listInvites(server.id);
+                            const invite = existing.find((item) => !item.revoked
+                              && (!item.expires_at || Date.parse(item.expires_at) > Date.now() + 3_600_000)
+                              && item.max_uses === null)
+                              ?? await createInvite({ serverId: server.id, createdBy: state.currentMemberId, expiresInHours: 168, maxUses: null });
+                            const link = inviteLink(invite.code);
+                            try {
+                              await navigator.clipboard.writeText(link);
+                              dispatch({ type: 'push-toast', toast: { title: 'Invite link copied', detail: 'New members can join with GitHub before launch.', tone: 'success' } });
+                            } catch {
+                              dispatch({ type: 'select-server', serverId: server.id });
+                              dispatch({ type: 'set-overlay', overlay: { kind: 'server-settings', tab: 'invites' } });
+                              dispatch({ type: 'push-toast', toast: { title: 'Your invite is ready', detail: 'Clipboard access was blocked. Copy the link from Invites.', tone: 'info' } });
+                            }
+                          } catch {
+                            dispatch({ type: 'push-toast', toast: { title: 'Could not create an invite', detail: 'Check your connection and invite permissions, then try again.', tone: 'warning' } });
+                          }
+                        })();
+                      },
                     },
                     {
                       id: 'leave',
@@ -161,7 +193,7 @@ export function ServerRail() {
               </button>
               {mentions > 0 && (
                 <span className="rail__mentions" aria-hidden="true">
-                  {mentions}
+                  {mentions > 9 ? '9+' : mentions}
                 </span>
               )}
             </li>
@@ -200,27 +232,7 @@ export function ServerRail() {
           Add a server
         </span>
       </button>
-      <button
-        type="button"
-        className="rail__utility"
-        aria-label="Discover communities"
-        onClick={() =>
-          dispatch({
-            type: 'push-toast',
-            toast: {
-              title: 'Discovery needs public servers',
-              detail:
-                'Servers are invite-only until an owner opts into a public directory. Join with a code for now.',
-              tone: 'info',
-            },
-          })
-        }
-      >
-        <CompassIcon size={18} />
-        <span className="rail__tooltip" role="tooltip">
-          Discover communities
-        </span>
-      </button>
+
     </nav>
   );
 }

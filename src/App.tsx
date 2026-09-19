@@ -7,6 +7,7 @@ import {
   saveEntryIntent,
   saveOAuthAuthorization,
   useLocation,
+  takeReturnDestination,
 } from './auth/navigation';
 import { AuthGate } from './components/auth/AuthGate';
 import { LandingPage } from './components/marketing/LandingPage';
@@ -22,8 +23,9 @@ export function App() {
   const location = useLocation();
   const { session, loading } = useAuth();
   const path = location.split('?')[0];
-  const publicPage = path === '/';
+  const publicPage = path === '/' && !entryIntentFromUrl(location);
   const conceptPage = path === '/concept';
+  const demoPage = path === '/demo';
   const docsPage = path === '/docs';
   const privacyPage = path === '/privacy';
   const oauthConsentPage = path === '/oauth/consent';
@@ -33,6 +35,7 @@ export function App() {
       !session ||
       publicPage ||
       conceptPage ||
+      demoPage ||
       docsPage ||
       privacyPage ||
       oauthConsentPage ||
@@ -46,8 +49,9 @@ export function App() {
     }
     const intent = entryIntentFromUrl(location);
     if (intent) saveEntryIntent(intent);
-    navigate('/app', true);
-  }, [session, path, location, publicPage, conceptPage, docsPage, privacyPage, oauthConsentPage]);
+    const returnTo = takeReturnDestination();
+    navigate(intent ? '/app' : returnTo ?? '/app', true);
+  }, [session, path, location, publicPage, conceptPage, demoPage, docsPage, privacyPage, oauthConsentPage]);
 
   useEffect(() => {
     document.title = privacyPage
@@ -59,17 +63,17 @@ export function App() {
       : conceptPage
         ? 'Orbit community · Saibi concept'
         : publicPage
-          ? 'Saibi | Your team and product community, connected.'
+          ? 'Saibi | Build with your team. Grow your community.'
           : session
             ? 'Saibi'
             : 'Welcome to Saibi';
     // The workspace controls its own scrolling. Public pages use the document.
     document.body.classList.toggle(
       'public-page',
-      publicPage || conceptPage || docsPage || privacyPage || oauthConsentPage || !session,
+      publicPage || conceptPage || docsPage || privacyPage || oauthConsentPage || (!session && !demoPage),
     );
     return () => document.body.classList.remove('public-page');
-  }, [publicPage, conceptPage, docsPage, privacyPage, oauthConsentPage, session]);
+  }, [publicPage, conceptPage, demoPage, docsPage, privacyPage, oauthConsentPage, session]);
 
   if (conceptPage)
     return (
@@ -77,6 +81,7 @@ export function App() {
         <CommunityConcept />
       </Suspense>
     );
+  if (demoPage) return <Suspense fallback={<div>Opening Orbit…</div>}><AuthenticatedApp demo /></Suspense>;
   if (docsPage) return <DocsPage />;
   if (privacyPage) return <PrivacyPage />;
   if (oauthConsentPage) return <OAuthConsent />;

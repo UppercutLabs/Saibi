@@ -1,3 +1,8 @@
+import {AgentConnections} from './AgentConnections';
+import { LibraryTools } from './LibraryTools';
+import { loadSetup } from '../../adapters/space-library';
+import { CUSTOM_TEMPLATES, templateManifest } from '../../lib/custom-templates';
+import { saveCustomSpaceDraft, customSpaceVersions, rollbackCustomSpace } from '../../adapters/customSpaces';
 import { useEffect, useMemo, useState } from 'react';
 import {
   CheckIcon,
@@ -36,6 +41,9 @@ export function CustomSpace({ space }: { space: Space }) {
   const { state, dispatch } = useStore();
   const server = serverById(space.serverId);
   const permissions = usePermissions(space.id);
+  const [configuration,setConfiguration]=useState<Record<string,string>>({});
+  const [versions,setVersions]=useState<{version:number;created_at:string}[]>([]);
+  const [retry,setRetry]=useState(0);
   const [install, setInstall] = useState<CustomSpaceInstall | null>(null);
   const [records, setRecords] = useState<CustomSpaceRecord[]>([]);
   const [brief, setBrief] = useState('');
@@ -53,9 +61,10 @@ export function CustomSpace({ space }: { space: Space }) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const load = (showLoading: boolean) => {
       if (showLoading) setLoading(true);
-      void getCustomSpace(space.id)
-        .then((result) => {
+      void Promise.all([getCustomSpace(space.id),loadSetup(space.id)])
+        .then(([result,setup]) => {
           if (cancelled) return;
+          setConfiguration(setup.values);
           setInstall(result.install);
           setRecords(result.records);
           setBrief(result.install.agentInstructions);
@@ -63,6 +72,9 @@ export function CustomSpace({ space }: { space: Space }) {
         })
         .catch((cause) => {
           if (!cancelled) {
+            setInstall(null);
+            setRecords([]);
+            setConfiguration({});
             setError(cause instanceof Error ? cause.message : 'Could not load this custom space.');
           }
         })
@@ -70,7 +82,8 @@ export function CustomSpace({ space }: { space: Space }) {
           if (!cancelled) setLoading(false);
         });
     };
-    const unsubscribe = subscribeCustomSpace(space.id, () => {
+    const unsubscribe = subscribeCustomSpace(space.id, (hideApp) => {
+      if (hideApp) { setLoading(true); setConfiguration({}); }
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => load(false), 120);
     });
@@ -81,7 +94,9 @@ export function CustomSpace({ space }: { space: Space }) {
       if (timer) clearTimeout(timer);
       unsubscribe();
     };
-  }, [space.id]);
+  }, [space.id,retry]);
+
+  useEffect(()=>{if(!developerToolsOpen)return;void customSpaceVersions(space.id).then(setVersions).catch(()=>setError('Could not load version history. Reopen developer tools to retry.'));},[space.id,developerToolsOpen,install?.publishedVersion]);
 
   const prompt = useMemo(
     () =>
@@ -166,12 +181,13 @@ export function CustomSpace({ space }: { space: Space }) {
   if (loading) return <div className="customspace__loading">Loading custom space…</div>;
 
   if (error && !install) {
-    return <EmptyState icon={<PuzzlePieceIcon />} title="Custom space unavailable" body={error} />;
+    return <EmptyState icon={<PuzzlePieceIcon />} title="Custom space unavailable" body={error} action={<Button onClick={()=>setRetry((n)=>n+1)}>Retry</Button>} />;
   }
 
   if (!install) return null;
 
-  const manifest = install.manifest;
+  const previewUnpublished = previewRevision === install.updatedAt;
+  const manifest = previewUnpublished || install.status!=='published' ? install.manifest : install.publishedManifest ?? install.manifest;
   const isApp = manifest.schemaVersion === 2;
   const display = manifest.schemaVersion === 1 ? manifest.display : null;
   const fields = [
@@ -183,7 +199,6 @@ export function CustomSpace({ space }: { space: Space }) {
   ];
   const canManage = permissions.can('manage.spaces');
   const isPublished = install.status === 'published';
-  const previewUnpublished = previewRevision === install.updatedAt;
   const showUnpublishedPreview = canManage && !isPublished && previewUnpublished;
   const viewer = memberById(state.currentMemberId);
   const recordDetails = (record: CustomSpaceRecord) => {
@@ -239,6 +254,16 @@ export function CustomSpace({ space }: { space: Space }) {
             </IconButton>
           </div>
 
+          <AgentConnections spaceId={space.id}/>
+          <LibraryTools space={space} install={install} onConfigurationChange={setConfiguration}/>
+          <div className="customspace__templates">
+            <h4>Start with a template</h4>
+            {CUSTOM_TEMPLATES.map(template=><Button key={template.id} size="sm" disabled={saving} onClick={async()=>{
+              setSaving(true);setError(null);
+              try{const next=await saveCustomSpaceDraft(space.id,templateManifest(template.id));setInstall(next);setPreviewRevision(next.updatedAt);}catch(e){setError(e instanceof Error?e.message:'Could not save template');}finally{setSaving(false);}
+            }}>{template.name}</Button>)}
+            <p>Templates read this space’s records and your display profile, and let members edit their own contributions. No external network access.</p>
+          </div>
           <label className="field customspace__brief">
             <span className="field__label">What should the developer agent build?</span>
             <textarea
@@ -276,7 +301,7 @@ export function CustomSpace({ space }: { space: Space }) {
             >
               {copied ? 'Copied' : 'Copy agent setup prompt'}
             </Button>
-            {!isPublished && (
+            {(canManage) && (
               <Button
                 size="sm"
                 onClick={() => {
@@ -284,10 +309,10 @@ export function CustomSpace({ space }: { space: Space }) {
                   setDeveloperToolsOpen(false);
                 }}
               >
-                {previewUnpublished ? 'Show construction screen' : 'Preview unpublished app'}
+                {previewUnpublished ? 'Exit draft preview' : 'Preview draft'}
               </Button>
             )}
-            {!isPublished ? (
+            {(!isPublished || JSON.stringify(install.manifest)!==JSON.stringify(install.publishedManifest)) ? (
               <Button
                 size="sm"
                 variant="primary"
@@ -308,6 +333,11 @@ export function CustomSpace({ space }: { space: Space }) {
             )}
           </div>
 
+          {versions.length>0&&<label className="field"><span className="field__label">Restore a published app version</span><select className="field__input" value="" disabled={saving} onChange={async e=>{
+            const version=Number(e.target.value);if(!version)return;setSaving(true);setError(null);
+            try{setInstall(await rollbackCustomSpace(space.id,version));setPreviewRevision(null);}catch(cause){setError(cause instanceof Error?cause.message:'Could not restore version');}finally{setSaving(false);}
+          }}><option value="">Choose a version…</option>{versions.filter(v=>v.version!==install.publishedVersion).map(v=><option key={v.version} value={v.version}>v{v.version} · {new Date(v.created_at).toLocaleDateString()}</option>)}</select><small>Restores the app layout and capabilities. Shared member records stay as they are. Up to 50 versions are kept.</small></label>}
+          <p>Limits: 1,000 records / 5 MB per space; 100 records per member. Draft previews use the same live records.</p>
           <details className="customspace__prompt">
             <summary>Preview generated prompt</summary>
             <pre>{prompt}</pre>
@@ -315,6 +345,7 @@ export function CustomSpace({ space }: { space: Space }) {
         </section>
       )}
 
+      {previewUnpublished&&<p role="status">Draft preview · only managers can see this version</p>}
       <section className="customspace__content" aria-label={`${space.name} custom space`}>
         {!isPublished && !showUnpublishedPreview ? (
           <div className="customspace__construction" role="status">
@@ -333,6 +364,7 @@ export function CustomSpace({ space }: { space: Space }) {
             manifest={manifest}
             records={records}
             viewer={viewer}
+            configuration={configuration}
             onRecordUpserted={(record) => {
               setRecords((current) => [
                 record,

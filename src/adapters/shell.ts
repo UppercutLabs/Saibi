@@ -180,6 +180,7 @@ export async function createSpace(input: {
   name: string;
   topic?: string;
   position: number;
+  audience?: 'team' | 'community';
 }) {
   if (input.type === 'custom') {
     const { data: spaceId, error: createError } = await supabase.rpc('create_custom_space', {
@@ -188,8 +189,10 @@ export async function createSpace(input: {
       p_name: input.name,
       p_topic: input.topic ?? '',
       p_position: input.position,
+      p_audience: input.audience ?? 'community',
     });
     if (createError) throw createError;
+
 
     const { data, error } = await supabase.from('spaces').select('*').eq('id', spaceId).single();
     if (error) throw error;
@@ -205,6 +208,7 @@ export async function createSpace(input: {
       name: input.name,
       topic: input.topic ?? '',
       position: input.position,
+      audience: input.audience ?? 'community',
     })
     .select('*')
     .single();
@@ -221,6 +225,7 @@ export async function updateSpace(
     category_id?: ID | null;
     position?: number;
     archived?: boolean;
+    audience?: 'team' | 'community';
   },
 ) {
   const { data, error } = await supabase
@@ -291,11 +296,9 @@ export async function timeoutMember(
   memberId: ID,
   until: Date | null,
 ): Promise<void> {
-  const { error } = await supabase
-    .from('memberships')
-    .update({ timeout_until: until?.toISOString() ?? null })
-    .eq('server_id', serverId)
-    .eq('user_id', memberId);
+  const { error } = await supabase.rpc('timeout_member', {
+    p_server: serverId, p_member: memberId, p_until: until?.toISOString() ?? null,
+  });
   if (error) throw error;
 }
 

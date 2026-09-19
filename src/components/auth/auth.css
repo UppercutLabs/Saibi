@@ -550,3 +550,11 @@
     padding-block: 43px;
   }
 }
+
+.welcome__invite--preview { align-items: flex-start; gap: 14px; }
+.welcome__invite--preview img, .welcome__invite-initial { flex: 0 0 48px; border-radius: 12px; }
+.welcome__invite-initial { display: grid; place-items: center; height: 48px; background: #272b46; font-weight: 700; }
+.welcome__invite--preview > div { min-width: 0; }
+.welcome__invite--preview strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.welcome__invite--preview span { font-size: 12px; opacity: .75; }
+.welcome__invite--preview p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }

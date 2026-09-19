@@ -57,7 +57,7 @@ interface Live {
  */
 export function RepositorySpace({ space }: { space: Space }) {
   const { dispatch, reload } = useStore();
-  const { githubConnected, signInWithGitHub } = useAuth();
+  const { signInWithGitHub } = useAuth();
   const permissions = usePermissions(space.id);
 
   const [appLoaded, setAppLoaded] = useState(false);
@@ -275,7 +275,7 @@ export function RepositorySpace({ space }: { space: Space }) {
       {error && (
         <p className="repospace__error">
           {error.message}
-          {needsConnect && (
+          {needsConnect && repository.visibility !== 'private' && (
             <>
               {' '}
               <button
@@ -290,17 +290,9 @@ export function RepositorySpace({ space }: { space: Space }) {
         </p>
       )}
 
-      {repository.visibility === 'private' && !appLoaded && !githubConnected && !error && (
-        <p className="repospace__error">
-          <LockSimpleIcon size={13} weight="fill" /> This repository is private. Connect GitHub to
-          load its code, issues and pull requests.{' '}
-          <button
-            type="button"
-            className="linkrepo__inline"
-            onClick={() => void signInWithGitHub(PRIVATE_REPO_SCOPES)}
-          >
-            Connect GitHub
-          </button>
+      {repository.visibility === 'private' && !appLoaded && !loading && (
+        <p className="repospace__error"><LockSimpleIcon size={13}/> Private repository access comes from this community’s GitHub App installation.
+          {permissions.can('repo.link') ? <button type="button" className="linkrepo__inline" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'server-settings',tab:'integrations'}})}>Manage GitHub installation</button> : ' Ask the team to check the installation and your access to this space.'}
         </p>
       )}
 

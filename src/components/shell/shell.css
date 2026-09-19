@@ -1166,3 +1166,31 @@
   flex: none;
   color: var(--text-muted);
 }
+
+.sidebar__audiences { display: flex; gap: 4px; padding: 12px 12px 6px; }
+.sidebar__audiences button { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px 4px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-secondary); font-weight: 650; }
+.sidebar__audiences button[aria-pressed="true"] { background: var(--surface-raised); border-color: var(--border-subtle); color: var(--text-primary); }
+.sidebar__attention { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 8px; background: #df2947; color: white; font-size: 10px; }
+.sidebar__unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-secondary); }
+.composer__audience { display: inline-flex; align-items: center; gap: 5px; margin-right: auto; }
+.teamhome__heading { padding: 6px 0 12px; }
+.teamhome__heading h2 { margin: 8px 0; font-size: clamp(24px, 4vw, 36px); letter-spacing: -.04em; }
+.teamhome__heading p { color: var(--text-secondary); }
+.demo-shell { height:100dvh; display:grid; grid-template-rows:32px minmax(0,1fr); }
+.demo-shell>.shell { height:100%; min-height:0; }
+.demo-notice { display:flex; align-items:center; justify-content:center; gap:16px; background:#20233a; color:#f4f4fa; font-size:12px; }
+.demo-notice a { color:#a7b4ff; }
+
+.sidebar__library { margin:16px 0 8px; color:var(--text-secondary); }
+
+/* Grid children must be allowed to shrink below their desktop content width. */
+.demo-shell { grid-template-columns: minmax(0, 1fr); }
+.demo-shell > .shell { min-width: 0; }
+@media (max-width: 720px) {
+  .demo-notice { padding: 4px 8px; gap: 8px; font-size: 10px; }
+  .demo-notice a { flex: none; }
+  .spacehead { display: grid; grid-template-columns: 30px 18px minmax(0, 1fr); height: auto; min-height: var(--header-height); padding: 8px 12px; gap: 6px; }
+  .spacehead__name { max-width: none; min-width: 0; }
+  .spacehead__tools { grid-column: 1 / -1; width: 100%; min-width: 0; justify-content: flex-end; }
+  .spacehead__viewas { display: none; }
+}

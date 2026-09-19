@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMessageTimeline } from '../../hooks/useMessageTimeline';
+import { HistoryControls } from '../chat/HistoryControls';
+import { useState } from 'react';
 import { ArrowBendUpLeftIcon, LockKeyIcon, XIcon } from '@phosphor-icons/react';
 
 import { sendConversationMessage } from '../../adapters/direct';
@@ -8,7 +10,6 @@ import { useStore } from '../../state/store';
 import {
   conversationMentionCandidates,
   conversationTitle,
-  messagesInConversation,
 } from '../../state/selectors';
 import type { CodeAttachment, Conversation, Message } from '../../types/domain';
 import { Composer } from '../chat/Composer';
@@ -32,51 +33,32 @@ const GROUP_WINDOW_MINUTES = 7;
 export function ConversationSpace({ conversation }: { conversation: Conversation }) {
   const { state, dispatch } = useStore();
   const [replyTo, setReplyTo] = useState<Message | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const { messages, firstUnreadId, scrollRef, onScroll, loading, olderLoading, error, hasMore, away, loadOlder, retry, jumpToLatest } = useMessageTimeline({ conversationId: conversation.id });
 
   const draft = state.drafts[conversation.id] ?? '';
   const setDraft = (value: string) =>
     dispatch({ type: 'set-draft', spaceId: conversation.id, value });
 
-  const messages = messagesInConversation(state, conversation.id);
   const title = conversationTitle(conversation, state.currentMemberId);
   const others = conversation.memberIds.filter((id) => id !== state.currentMemberId);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' });
-  }, [conversation.id, messages.length]);
-
   const send = async (body: string, code?: CodeAttachment) => {
-    try {
-      const message = await sendConversationMessage({
-        conversationId: conversation.id,
-        authorId: state.currentMemberId,
-        body,
-        replyToId: replyTo?.id,
-        code,
-      });
-      dispatch({ type: 'send-message', message });
-      setReplyTo(null);
-    } catch (error) {
-      dispatch({
-        type: 'push-toast',
-        toast: {
-          title: 'Message did not send',
-          detail: error instanceof Error ? error.message : undefined,
-          tone: 'warning',
-        },
-      });
-    }
+    const message = await sendConversationMessage({
+      conversationId: conversation.id, authorId: state.currentMemberId, body, replyToId: replyTo?.id, code,
+    });
+    dispatch({ type: 'send-message', message });
+    setReplyTo(null);
   };
 
   return (
     <div className="chat">
-      <div className="chat__scroll">
+      <div className="chat__scroll" ref={scrollRef} onScroll={onScroll}>
+        <HistoryControls loading={loading} olderLoading={olderLoading} error={error} hasMore={hasMore} loadOlder={loadOlder} retry={retry} />
         <div className="chat__intro dm__intro">
           <h2>{title}</h2>
           <p>
             {conversation.kind === 'direct'
-              ? `This is the beginning of your conversation with ${
+              ? `Your private conversation with ${
                   others.length === 1 ? memberById(others[0]).displayName : title
                 }.`
               : `A private group with ${conversation.memberIds.length} people in it.`}
@@ -88,7 +70,7 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
           </p>
         </div>
 
-        {messages.length === 0 && (
+        {!loading && !error && messages.length === 0 && (
           <EmptyState title="Nothing here yet" body="Say something to get it started." />
         )}
 
@@ -99,7 +81,7 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
             const showDivider = !previous || !sameDay(previous.sentAt, message.sentAt);
 
             const grouped =
-              !showDivider &&
+              !showDivider && message.id!==firstUnreadId &&
               previous !== undefined &&
               previous.authorId === message.authorId &&
               !message.replyToId &&
@@ -107,6 +89,7 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
 
             return (
               <li key={message.id}>
+                {message.id===firstUnreadId && <div className="chat__divider" role="separator" aria-label="New messages"><span>New messages</span></div>}
                 {showDivider && (
                   <div className="chat__divider">
                     <span>{formatDayDivider(message.sentAt)}</span>
@@ -133,8 +116,10 @@ export function ConversationSpace({ conversation }: { conversation: Conversation
             );
           })}
         </ol>
-        <div ref={bottomRef} />
+
       </div>
+
+      {away && <button className="chat__jump-latest" type="button" onClick={jumpToLatest}>Jump to latest messages ↓</button>}
 
       {replyTo && (
         <div className="chat__replying">

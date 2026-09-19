@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { BookOpenTextIcon } from '@phosphor-icons/react';
 
 import { createKnowledgeArticle } from '../../adapters/community';
+import { spaceById } from '../../data/servers';
+import { activeSpaceId } from '../../state/selectors';
 import { memberById } from '../../data/members';
 import { usePermissions } from '../../hooks/usePermissions';
 import { MarkdownBody } from '../../lib/markdown';
@@ -14,7 +16,10 @@ export function KnowledgeSpace() {
   const { state, dispatch } = useStore();
   const permissions = usePermissions();
   const canWrite = permissions.can('knowledge.promote');
-  const articles = state.articles.filter((a) => a.serverId === state.activeServerId);
+  const current = spaceById(activeSpaceId(state));
+  const articles = state.articles.filter((article) => article.serverId === state.activeServerId
+    && (article.audience ?? 'community') === (current?.audience ?? 'community')
+    && (!article.spaceId || article.spaceId === current?.id || Boolean(article.sourceQuestionId)));
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -28,6 +33,8 @@ export function KnowledgeSpace() {
     try {
       const article = await createKnowledgeArticle({
         serverId: state.activeServerId,
+        spaceId: current?.id,
+        audience: current?.audience,
         title: title.trim(),
         body,
         summary: body.trim().split('\n').find((line) => line.trim())?.slice(0, 160) ?? '',
@@ -47,8 +54,7 @@ export function KnowledgeSpace() {
   return (
     <div className="knowledge">
       <p className="knowledge__intro">
-        Markdown notes this server keeps. Only moderators and the owner can add them, and they never
-        leave this server.
+        {current?.audience === 'team' ? 'Team notes. Only assigned staff with access to this space can read them.' : 'Useful answers and resources for your community.'}
       </p>
 
       {canWrite && (

@@ -47,6 +47,7 @@ export function LiveSpace({ space }: { space: Space }) {
             <LockSimpleIcon size={26} />
           </span>
           <h2>{space.name} is closed</h2>
+          <p><strong>Room preview</strong> · Audio, video and screen sharing are not connected yet. Use a gathering’s meeting link for a real call.</p>
           <p>
             {space.topic} A room stays closed until someone with permission opens it, so nobody can
             leave it running empty.
@@ -66,7 +67,7 @@ export function LiveSpace({ space }: { space: Space }) {
                 dispatch({ type: 'join-room', spaceId: space.id });
               }}
             >
-              Open the room
+              Open room preview
             </Button>
             {!canOpen && (
               <p className="live__permissionnote">
@@ -86,11 +87,12 @@ export function LiveSpace({ space }: { space: Space }) {
 
   return (
     <div className="live">
+      <p className="live__preview" role="status"><strong>Room preview</strong> · Audio, video and screen sharing are not connected yet. Use a gathering’s meeting link for a real call.</p>
       <header className="live__head">
         <div>
           <div className="live__headline">
             <Chip tone="positive">
-              <WaveformIcon size={11} weight="fill" /> Live
+              <WaveformIcon size={11} weight="fill" /> Preview
             </Chip>
             <h2>{room.topic ?? space.name}</h2>
           </div>
@@ -183,7 +185,7 @@ export function LiveSpace({ space }: { space: Space }) {
               </IconButton>
             )}
             <IconButton
-              label="Share your screen"
+              label="Screen sharing unavailable in preview" disabled
               className="live__control"
               onClick={() =>
                 dispatch({
@@ -213,7 +215,7 @@ export function LiveSpace({ space }: { space: Space }) {
             disabled={room.participants.length >= room.capacity}
             onClick={() => dispatch({ type: 'join-room', spaceId: space.id })}
           >
-            {room.participants.length >= room.capacity ? 'Room is full' : 'Join the room'}
+            {room.participants.length >= room.capacity ? 'Room is full' : 'Join room preview'}
           </Button>
         )}
       </footer>

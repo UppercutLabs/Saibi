@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { PublishedGitHubChange, Repository } from '../types/domain';
-import { isOrbitServer } from '../data/orbit';
+import { isOrbitServer } from '../data/orbitIdentity';
 import { orbitProductChanges, orbitRepository } from '../data/orbitContent';
 
 export interface GitHubConnectionStatus {

@@ -587,3 +587,8 @@
 .answer__agentname:hover {
   opacity: 0.85;
 }
+.feedback-followup { border:1px solid var(--border); border-radius:12px; padding:16px; margin:16px 0; }
+.feedback-followup__actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.feedback-followup__editor { display:grid; gap:12px; margin-top:14px; }
+.feedback-followup__editor label { display:grid; gap:6px; font-size:13px; }
+.feedback-followup__editor :is(textarea,select) { background:var(--bg-secondary); color:var(--text-primary); border:1px solid var(--border); border-radius:8px; padding:10px; }

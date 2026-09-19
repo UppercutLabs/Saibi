@@ -23,17 +23,17 @@ export function CommunityHome({ space }: { space: Space }) {
   useEffect(() => {
     let active = true;
     void loadCommunityUpdates(space.serverId).then((items) => {
-      if (active) setUpdates(items.filter((update) => update.status === 'published'));
+      if (active) setUpdates(items.filter((update) => update.status === 'published' && update.audience !== 'team'));
     }).catch(() => undefined);
     return () => { active = false; };
   }, [space.serverId]);
 
   const latest = updates[0];
   const nextEvent = state.events
-    .filter((event) => event.serverId === space.serverId && (state.eventStatus[event.id] ?? event.proposalStatus) === 'approved')
+    .filter((event) => event.audience !== 'team' && event.serverId === space.serverId && (state.eventStatus[event.id] ?? event.proposalStatus) === 'approved')
     .filter((event) => new Date(event.startsAt).getTime() >= openedAt)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
-  const serverSpaces = visibleSpaces(state, space.serverId);
+  const serverSpaces = visibleSpaces(state, space.serverId).filter((item) => item.audience !== 'team');
   const updatesSpace = serverSpaces.find((item) => item.type === 'updates');
   const eventsSpace = serverSpaces.find((item) => item.type === 'event');
   const chatSpace = serverSpaces.find((item) => item.type === 'chat' && item.name === 'general') ?? serverSpaces.find((item) => item.type === 'chat');
@@ -55,9 +55,9 @@ export function CommunityHome({ space }: { space: Space }) {
         </div>
       </section>
 
-      <FirstWeek key={`${state.currentMemberId}:${space.serverId}`} space={space} hasUpdates={updates.length > 0} onUpdate={() => {
+      {server.ownerId !== state.currentMemberId && <FirstWeek key={`${state.currentMemberId}:${space.serverId}`} space={space} hasUpdates={updates.length > 0} onUpdate={() => {
         void loadCommunityUpdates(space.serverId).then((items) => setUpdates(items.filter((item) => item.status === 'published'))).catch(() => undefined);
-      }} />
+      }} />}
       <div className="communityhome__grid">
         <section className="homecard homecard--update">
           <header><span><MegaphoneSimpleIcon size={16} /> Latest from the team</span>{updatesSpace && <button onClick={() => open(updatesSpace)}>All updates <ArrowRightIcon size={13} /></button>}</header>

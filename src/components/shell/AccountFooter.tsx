@@ -44,6 +44,7 @@ export function AccountFooter() {
         onContextMenu={handler(() => ({
           title: accountName,
           items: [
+            {id:'files',label:'Your files and storage',onSelect:()=>dispatch({type:'set-overlay',overlay:{kind:'attachment-storage'}})},
             {
               id: 'inventory',
               label: 'Cosmetic inventory',

@@ -1,5 +1,8 @@
+import { serverById } from '../../data/servers';
+import { useInbox } from '../inbox/InboxProvider';
 import {
   BellIcon,
+  BookmarksIcon,
   EyeIcon,
   KeyboardIcon,
   LockSimpleIcon,
@@ -22,6 +25,7 @@ import { SPACE_TYPE_LABEL, SpaceIcon } from './spaceIcon';
 
 export function SpaceHeader({ space }: { space: Space }) {
   const { state, dispatch } = useStore();
+  const { count } = useInbox();
   const { handler } = useContextMenu();
   const permissions = usePermissions(space.id);
   const roles = rolesForServer(state.activeServerId);
@@ -49,7 +53,7 @@ export function SpaceHeader({ space }: { space: Space }) {
         {/* Permission preview. Real products ship this as an admin tool; here it
          * is the fastest way to see that every gated control is genuinely
          * gated rather than always on. */}
-        <label className="spacehead__viewas">
+        {serverById(space.serverId).ownerId===state.currentMemberId && <label className="spacehead__viewas">
           <EyeIcon size={14} />
           <span className="sr-only">Preview the interface as a role</span>
           <select
@@ -65,7 +69,7 @@ export function SpaceHeader({ space }: { space: Space }) {
               </option>
             ))}
           </select>
-        </label>
+        </label>}
 
         {previewRole && <Chip tone="warning">Previewing {previewRole.name}</Chip>}
 
@@ -82,8 +86,9 @@ export function SpaceHeader({ space }: { space: Space }) {
         {space.type === 'chat' && <IconButton label="Pinned messages" onClick={() => dispatch({ type: 'set-overlay', overlay: { kind: 'pinned-messages', spaceId: space.id } })}>
           <PushPinIcon size={17} />
         </IconButton>}
-        <IconButton label="Notification settings are coming with the notification inbox" disabled>
-          <BellIcon size={17} />
+        <IconButton label="Your collections and weekly catch-up" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'collections'}})}><BookmarksIcon size={17}/></IconButton>
+        <IconButton style={{position: 'relative'}} label={`Your inbox${count ? `, ${count} unread` : ''}`} onClick={() => dispatch({type:'set-overlay',overlay:{kind:'inbox'}})}>
+          <BellIcon size={17} />{count > 0 && <span className="inbox-badge" aria-hidden="true">{count > 9 ? '9+' : count}</span>}
         </IconButton>
         {!['admin', 'home', 'updates'].includes(space.type) && <IconButton
           label="Keyboard shortcuts"

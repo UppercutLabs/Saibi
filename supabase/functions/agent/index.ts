@@ -142,9 +142,8 @@ Deno.serve(async (request) => {
   const authorization = request.headers.get('Authorization');
   if (!authorization) return json({ error: 'Not signed in' }, 401);
 
-  // Everything below runs as the caller. This function deliberately never
-  // constructs a service-role client: it must not be able to read anything the
-  // member could not read for themselves.
+  // All retrieval runs as the caller, including knowledge and chat context.
+  // The separate writer can only publish a checked, claimed run and telemetry.
   // The anon/publishable key only identifies the project; the caller's
   // Authorization header is what decides what may be read.
   const supabase: SupabaseClient = createClient(
@@ -155,6 +154,12 @@ Deno.serve(async (request) => {
 
   const { data: auth } = await supabase.auth.getUser();
   if (!auth?.user) return json({ error: 'Not signed in' }, 401);
+
+  const writer = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
 
   let body: AskBody;
   try {
@@ -184,18 +189,18 @@ Deno.serve(async (request) => {
   if (!agent.enabled) return json({ error: 'This server has not turned its agent on' }, 409);
 
   const server = serverRes.data;
-  const serverContext = (Array.isArray(contextRes.data) ? contextRes.data[0] : contextRes.data) as
+  let serverContext = (Array.isArray(contextRes.data) ? contextRes.data[0] : contextRes.data) as
     | ServerContext
     | undefined;
 
   // The question, if there is one. Bound to this server, so the answer cannot
   // be written onto a thread in a different one.
-  let question: { id: string; title: string; body: string; code: unknown } | null = null;
+  let question: { id: string; title: string; body: string; code: unknown; space_id: string } | null = null;
   if (kind === 'answer-question') {
     if (!body.questionId) return json({ error: 'questionId is required' }, 400);
     const { data } = await supabase
       .from('support_questions')
-      .select('id, title, body, code')
+      .select('id, title, body, code, space_id')
       .eq('id', body.questionId)
       .eq('server_id', serverId)
       .maybeSingle();
@@ -230,7 +235,7 @@ Deno.serve(async (request) => {
   if (claimError) return json({ error: claimError.message }, 429);
 
   const finish = (fields: Record<string, unknown>) =>
-    supabase.rpc('finish_agent_run', { p_run: runId, ...fields });
+    writer.rpc('finish_agent_run', { p_run: runId, ...fields });
 
   try {
     // A chat reply needs the run of the conversation to make sense, so the tail
@@ -238,13 +243,21 @@ Deno.serve(async (request) => {
     // everything else a member wrote — and fetched alongside the corpus rather
     // than after it.
     const [corpusRes, contextMessagesRes] = await Promise.all([
-      supabase.rpc('agent_corpus', { p_server: serverId, p_limit: 60 }),
+      (space?.id ?? question?.space_id)
+        ? supabase.rpc('agent_destination_corpus', { p_space: space?.id ?? question?.space_id, p_limit: 60 })
+        : supabase.rpc('agent_corpus', { p_server: serverId, p_limit: 60 }),
       kind === 'answer-message' && space
         ? supabase.rpc('agent_space_context', { p_space: space.id, p_limit: 20 })
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (corpusRes.error) throw new Error(corpusRes.error.message);
 
+    if(contextMessagesRes.error) throw new Error(contextMessagesRes.error.message);
+    if(space?.id ?? question?.space_id) {
+      const scoped=await supabase.rpc('agent_destination_context',{p_space:space?.id ?? question?.space_id});
+      if(scoped.error)throw new Error(scoped.error.message);
+      serverContext=Array.isArray(scoped.data)?scoped.data[0]:scoped.data;
+    }
     const articles = (corpusRes.data ?? []) as Article[];
     const context = ((contextMessagesRes.data ?? []) as ContextMessage[]).slice().reverse();
 
@@ -285,7 +298,7 @@ Deno.serve(async (request) => {
     // Jev only makes bounded choices. Saibi, not the model, turns those choices
     // into a reply using fixed templates and verbatim approved source excerpts.
     const routerObservation = await observeJevRouter(typesafeApiKey, routerState);
-    await recordRouterObservation(supabase, runId, routerObservation);
+    await recordRouterObservation(writer, runId, routerObservation);
     const suggestion = routerObservation.result
       ? buildJevSuggestion({
         decision: routerObservation.result.decision,
@@ -338,18 +351,9 @@ Deno.serve(async (request) => {
         suggestion.body.trim() ||
         'Sorry — I could not come up with anything useful for that one.';
 
-      const { data: message, error: messageError } = await supabase
-        .from('messages')
-        .insert({
-          space_id: space?.id,
-          author_id: null,
-          body: reply,
-          is_agent: true,
-          agent_confidence: suggestion.confidence,
-          source_article_ids: cited,
-        })
-        .select('*')
-        .single();
+      const { data: message, error: messageError } = await writer.rpc('post_agent_output', {
+        p_run: runId, p_body: reply, p_confidence: suggestion.confidence, p_articles: cited,
+      });
       if (messageError) throw new Error(messageError.message);
 
       return json({ answered: willAnswer, confidence: suggestion.confidence, message });
@@ -370,22 +374,10 @@ Deno.serve(async (request) => {
       });
     }
 
-    // Written as the caller, under the same policy a member's answer uses. The
-    // row is flagged as agent output, which is what stops `accept_solutions`
-    // from ever letting it be marked as the fix.
-    const { data: answer, error: answerError } = await supabase
-      .from('support_answers')
-      .insert({
-        question_id: question?.id,
-        author_id: null,
-        body: suggestion.body,
-        is_agent: true,
-        agent_kind: 'support',
-        agent_confidence: suggestion.confidence,
-        source_article_ids: cited,
-      })
-      .select('*')
-      .single();
+    // The writer verifies the run and rechecks access before publishing as Sib.
+    const { data: answer, error: answerError } = await writer.rpc('post_agent_output', {
+      p_run: runId, p_body: suggestion.body, p_confidence: suggestion.confidence, p_articles: cited,
+    });
     if (answerError) throw new Error(answerError.message);
 
     return json({ answered: true, confidence: suggestion.confidence, answer });

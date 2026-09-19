@@ -1,6 +1,7 @@
+import { useClock } from '../../hooks/useClock';
 import { CalendarPlusIcon } from '@phosphor-icons/react';
 
-import { chapters, events as allEvents } from '../../data/events';
+import { chapters } from '../../data/events';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useStore } from '../../state/store';
 import type { Space } from '../../types/domain';
@@ -15,17 +16,19 @@ import './events.css';
  */
 export function EventSpace({ space }: { space: Space }) {
   const { state, dispatch } = useStore();
+  const now = useClock();
   const permissions = usePermissions(space.id);
 
-  const scoped = allEvents
-    .filter((e) => e.serverId === state.activeServerId)
+  const scoped = state.events
+    .filter((e) => e.serverId === state.activeServerId && (e.audience ?? 'community') === (space.audience ?? 'community') && (!e.spaceId || e.spaceId === space.id))
     .filter((e) => !space.chapterId || e.chapterId === space.chapterId)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   const statusOf = (id: string) => state.eventStatus[id] ?? 'approved';
   const approved = scoped.filter((e) => statusOf(e.id) === 'approved');
   const pending = scoped.filter((e) => statusOf(e.id) === 'awaiting-approval');
-  const [next, ...rest] = approved;
+  const [next, ...rest] = approved.filter((e)=>new Date(e.startsAt).getTime()+e.durationMinutes*60000>=now);
+  const past=approved.filter((e)=>new Date(e.startsAt).getTime()+e.durationMinutes*60000<now).reverse();
 
   const chapter = space.chapterId ? chapters.find((c) => c.id === space.chapterId) : undefined;
 
@@ -78,6 +81,7 @@ export function EventSpace({ space }: { space: Space }) {
         </section>
       )}
 
+      {past.length>0&&<section className="eventspace__section"><h2>Past gatherings & recaps</h2><div className="eventspace__list">{past.map((event)=><EventCard key={event.id} event={event}/>)}</div></section>}
       <div className="eventspace__propose">
         <div>
           <p className="eventspace__propose-title">Want to run something?</p>

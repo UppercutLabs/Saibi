@@ -1,7 +1,12 @@
+import { saveItem } from '../../adapters/collections';
+import { hasTeamAccess } from '../../state/permissions';
+import { serverById } from '../../data/servers';
+import { memberships,roles } from '../../data/roles';
+import { supabase } from '../../lib/supabase';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowSquareOutIcon, MegaphoneSimpleIcon, PaperPlaneTiltIcon, PlusIcon } from '@phosphor-icons/react';
 
-import { loadCommunityUpdates, publishCommunityUpdate } from '../../adapters/updates';
+import { loadCommunityUpdates } from '../../adapters/updates';
 import { members } from '../../data/members';
 import { spaces } from '../../data/servers';
 import { formatRelative } from '../../lib/time';
@@ -19,11 +24,13 @@ export function UpdatesSpace({ space }: { space: Space }) {
   const { state, dispatch } = useStore();
   const permissions = usePermissions(space.id);
   const canManage = permissions.can('manage.server');
+  const canDraft = hasTeamAccess({ memberId:state.currentMemberId,server:serverById(space.serverId),membership:memberships.find((m) => m.serverId===space.serverId && m.memberId===state.currentMemberId),roles });
+  const [editing,setEditing] = useState<CommunityUpdate | undefined>();
   const [updates, setUpdates] = useState<CommunityUpdate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [publishing, setPublishing] = useState<string | null>(null);
+
 
   const refresh = useCallback(async () => {
     try {
@@ -43,22 +50,19 @@ export function UpdatesSpace({ space }: { space: Space }) {
       .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Could not load updates.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [space.serverId]);
+  }, [space.serverId,state.dataRevision]);
 
-  const publish = async (id: string) => {
-    setPublishing(id);
-    try {
-      const saved = await publishCommunityUpdate(id);
-      setUpdates((current) => current.map((update) => update.id === id ? saved : update));
-      dispatch({ type: 'push-toast', toast: { title: 'Update published', detail: 'Members can now see it on Community Home.', tone: 'success' } });
-    } catch (cause) {
-      dispatch({ type: 'push-toast', toast: { title: 'Could not publish', detail: cause instanceof Error ? cause.message : undefined, tone: 'warning' } });
-    } finally {
-      setPublishing(null);
-    }
-  };
-
-  const visible = canManage ? updates : updates.filter((update) => update.status === 'published');
+  const visible = space.audience==='team'
+    ? updates.filter((u) => u.status==='draft' || u.audience==='team')
+    : updates.filter((u) => u.status==='published' && u.audience!=='team' && (!u.spaceId || u.spaceId===space.id));
+  useEffect(() => {
+    if (!/^[0-9a-f-]{36}$/i.test(space.serverId)) return;
+    const channel=supabase.channel(`updates:${space.id}`).on('postgres_changes',{event:'*',schema:'public',table:'community_updates',filter:`server_id=eq.${space.serverId}`},()=>void refresh()).subscribe();
+    return ()=>{void supabase.removeChannel(channel);};
+  },[space.id,space.serverId,refresh]);
+  useEffect(() => {
+    if (state.focusTarget?.kind==='update') document.getElementById(`update-${state.focusTarget.id}`)?.scrollIntoView({block:'center'});
+  },[state.focusTarget,updates]);
 
   return (
     <div className="updatespace">
@@ -68,7 +72,7 @@ export function UpdatesSpace({ space }: { space: Space }) {
           <h2>Follow the story, not just the changelog.</h2>
           <p>Releases, decisions, milestones and invitations to take part stay readable after chat moves on.</p>
         </div>
-        {canManage && <Button variant="primary" icon={<PlusIcon size={15} />} onClick={() => setEditorOpen(true)}>New update</Button>}
+        {canDraft && <Button variant="primary" icon={<PlusIcon size={15} />} onClick={() => { setEditing(undefined); setEditorOpen(true); }}>New update</Button>}
       </header>
 
       {loading ? (
@@ -80,19 +84,20 @@ export function UpdatesSpace({ space }: { space: Space }) {
           icon={<MegaphoneSimpleIcon />}
           title={canManage ? 'Tell people what is taking shape' : 'No updates yet'}
           body={canManage ? 'Publish the first founder note, release, milestone or invitation. It will lead the community home.' : 'The team’s next release or founder note will appear here.'}
-          action={canManage ? <Button variant="primary" onClick={() => setEditorOpen(true)}>Write the first update</Button> : undefined}
+          action={canManage ? <Button variant="primary" onClick={() => { setEditing(undefined); setEditorOpen(true); }}>Write the first update</Button> : undefined}
         />
       ) : (
         <div className="updatespace__feed">
           {visible.map((update, index) => {
             const author = members.find((member) => member.id === update.authorId);
             return (
-              <article className="updatecard" data-lead={index === 0 && update.status === 'published' || undefined} key={update.id}>
+              <article id={`update-${update.id}`} className="updatecard" data-lead={index === 0 && update.status === 'published' || undefined} key={update.id}>
                 <div className="updatecard__meta">
                   {author && <Avatar member={author} size={30} />}
                   <span>{author?.displayName ?? 'Community team'}</span>
                   <span>·</span>
                   <time dateTime={update.publishedAt ?? update.createdAt}>{formatRelative(update.publishedAt ?? update.createdAt)}</time>
+                  {state.currentMemberId!=='demo-viewer'&&<Button size="sm" onClick={()=>void saveItem(state.currentMemberId,'update',update.id).then(()=>dispatch({type:'push-toast',toast:{title:'Update saved',tone:'success'}})).catch(e=>dispatch({type:'push-toast',toast:{title:'Could not save',detail:e.message,tone:'warning'}}))}>Save</Button>}
                   <Chip tone={update.status === 'published' ? 'positive' : 'warning'}>{update.status}</Chip>
                   <Chip>{update.audience}</Chip>
                 </div>
@@ -104,16 +109,17 @@ export function UpdatesSpace({ space }: { space: Space }) {
                   {update.githubUrl && <a href={update.githubUrl} target="_blank" rel="noreferrer noopener"><ArrowSquareOutIcon size={15} /> Open change</a>}
                   {update.eventId && <button type="button" onClick={() => {
                     const eventSpace = spaces.find((item) => item.serverId === space.serverId && item.type === 'event');
-                    if (eventSpace) dispatch({ type: 'select-space', spaceId: eventSpace.id });
+                    if (eventSpace) dispatch({ type: 'open-destination', destination: {serverId:space.serverId,spaceId:eventSpace.id,target:{kind:'event',id:update.eventId!}} });
                   }}>Related gathering</button>}
-                  {canManage && update.status === 'draft' && <Button size="sm" variant="secondary" icon={<PaperPlaneTiltIcon size={14} />} loading={publishing === update.id} onClick={() => void publish(update.id)}>Publish</Button>}
+                  {(canManage || (canDraft && update.authorId===state.currentMemberId)) && <Button size="sm" variant="secondary" icon={<PaperPlaneTiltIcon size={14} />} onClick={() => {setEditing(update);setEditorOpen(true);}}>{update.status==='draft'?'Review draft':'Edit update'}</Button>}
+                  {update.discussionMessageId && update.discussionSpaceId && <Button size="sm" onClick={()=>dispatch({type:'open-destination',destination:{serverId:space.serverId,spaceId:update.discussionSpaceId,target:{kind:'message',id:update.discussionMessageId!}}})}>Join the conversation</Button>}
                 </div>
               </article>
             );
           })}
         </div>
       )}
-      {editorOpen && <UpdateEditor serverId={space.serverId} onClose={() => setEditorOpen(false)} onCreated={(update) => setUpdates((current) => [update, ...current])} />}
+      {editorOpen && <UpdateEditor existing={editing} serverId={space.serverId} onClose={() => setEditorOpen(false)} onCreated={(update) => setUpdates((current) => [update, ...current.filter((u)=>u.id!==update.id)])} />}
     </div>
   );
 }

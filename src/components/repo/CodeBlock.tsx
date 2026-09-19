@@ -29,6 +29,7 @@ interface CodeBlockProps {
   onCreateIssue?: (attachment: CodeAttachment) => void;
   /** enables collaborative line comments and suggestions for a persisted message */
   messageId?: ID;
+  messageAuthorId?: ID;
 }
 
 /**
@@ -37,7 +38,7 @@ interface CodeBlockProps {
  * the source file rather than starting at one, so a snippet lifted out of a
  * repository still points at the right place.
  */
-export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCreateIssue, messageId }: CodeBlockProps) {
+export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCreateIssue, messageId, messageAuthorId }: CodeBlockProps) {
   const { handler, open } = useContextMenu();
   const { state } = useStore();
   const [expanded, setExpanded] = useState(density === 'full');
@@ -47,6 +48,8 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
   const [asking, setAsking] = useState(false);
   const [selection, setSelection] = useState<[number, number] | null>(null);
   const [reviewMode, setReviewMode] = useState<ReviewMode | null>(null);
+  const [reviewError,setReviewError]=useState('');
+  const [reviewRetry,setReviewRetry]=useState(0);
   const [comments, setComments] = useState<CodeComment[]>([]);
 
   // The agent belongs to the server the block is being read in. There is no
@@ -67,14 +70,15 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
     let active = true;
     const addComment = (comment: CodeComment) => {
       if (!active) return;
-      setComments((current) => current.some((item) => item.id === comment.id) ? current : [...current, comment]);
+      setComments((current) => current.some((item) => item.id === comment.id) ? current.map((item)=>item.id===comment.id?comment:item) : [...current, comment]);
     };
+    setReviewError('');
     void loadCodeComments(messageId)
       .then((next) => { if (active) setComments(next); })
-      .catch(() => { /* The code remains readable if review data is unavailable. */ });
-    const unsubscribe = subscribeCodeComments(messageId, addComment);
+      .catch(()=>{if(active)setReviewError('Could not load code discussions.');});
+    const unsubscribe = subscribeCodeComments(messageId, addComment,()=>setReviewRetry(n=>n+1));
     return () => { active = false; unsubscribe(); };
-  }, [messageId]);
+  }, [messageId,reviewRetry]);
 
   const copy = async (text: string) => {
     try {
@@ -283,9 +287,12 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
         </div>
       )}
 
+      {reviewError&&<p role="alert">{reviewError} <button type="button" onClick={()=>setReviewRetry(n=>n+1)}>Retry</button></p>}
       {messageId && (
         <CodeReviewPanel
           messageId={messageId}
+          filename={attachment.filename}
+          messageAuthorId={messageAuthorId}
           authorId={state.currentMemberId}
           selection={selection}
           selectedCode={selectedCode}
@@ -295,7 +302,7 @@ export function CodeBlock({ attachment, density = 'inline', onDiscussLine, onCre
           mode={reviewMode}
           onModeChange={setReviewMode}
           onCreated={(comment) => {
-            setComments((current) => current.some((item) => item.id === comment.id) ? current : [...current, comment]);
+            setComments((current) => current.some((item) => item.id === comment.id) ? current.map((item)=>item.id===comment.id?comment:item) : [...current, comment]);
             setSelection(null);
           }}
           onSelectRange={(range) => {

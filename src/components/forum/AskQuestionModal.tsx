@@ -9,7 +9,7 @@ import type { ID } from '../../types/domain';
 import { Button, Modal } from '../ui/primitives';
 
 /** How much reputation the asker puts up for whoever solves it. */
-const POOLS = [20, 40, 60, 100];
+const POOLS = [0, 20, 40, 60, 100];
 
 /**
  * Asking a question.
@@ -28,7 +28,7 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [tags, setTags] = useState('');
-  const [pool, setPool] = useState(60);
+  const [pool, setPool] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,7 +81,7 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
   return (
     <Modal
       title="Ask a question"
-      description={`One question per thread in #${space?.name ?? 'the forum'}. Whoever fixes it takes the pool.`}
+      description={`Ask for help or share feedback in #${space?.name ?? 'the forum'}. Give people enough context to respond.`}
       onClose={onClose}
       width={620}
     >
@@ -129,6 +129,7 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
           <span className="field__hint">Up to five, comma separated.</span>
         </label>
 
+        <details><summary>Optional: recognise helpful answers with reputation</summary>
         <div className="field">
           <span className="field__label">
             {server.terminology.reputation} pool
@@ -150,6 +151,7 @@ export function AskQuestionModal({ spaceId, onClose }: { spaceId: ID; onClose: (
             correcting the agent earns a separate bonus on top.
           </span>
         </div>
+        </details>
 
         {!maySend && (
           <p className="addserver__warning">

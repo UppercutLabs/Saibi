@@ -1,0 +1,43 @@
+begin;
+create function pg_temp.assert_true(value boolean,label text) returns void language plpgsql as $$ begin if value is distinct from true then raise exception 'FAILED: %',label; end if; end $$;
+create function pg_temp.assert_denied(statement text,expected text) returns void language plpgsql as $$ begin begin execute statement; exception when others then if sqlerrm not ilike '%'||expected||'%' then raise exception 'Unexpected error: %',sqlerrm; end if; return; end; raise exception 'FAILED: unexpectedly allowed'; end $$;
+insert into auth.users(id,email) values('a7000000-0000-4000-8000-000000000001','agent-owner@test.invalid');
+insert into auth.oauth_clients(id,client_name) values('b7000000-0000-4000-8000-000000000001','Test coding agent');
+insert into auth.sessions(id,user_id,oauth_client_id) values('c7000000-0000-4000-8000-000000000001','a7000000-0000-4000-8000-000000000001','b7000000-0000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a7000000-0000-4000-8000-000000000001',true);
+select public.create_server('Agent grants','AG','Scoped agent work') as server_id \gset
+select public.create_custom_space(:'server_id',null,'allowed','',0,'community') as allowed_space \gset
+select public.create_custom_space(:'server_id',null,'not-allowed','',1,'community') as other_space \gset
+select public.grant_custom_space_agent('b7000000-0000-4000-8000-000000000001',:'allowed_space');
+select set_config('request.jwt.claims','{"client_id":"b7000000-0000-4000-8000-000000000001","session_id":"c7000000-0000-4000-8000-000000000001"}',true);
+select set_config('request.path','/rpc/mcp_space_call',true);
+select public.check_api_client();
+select pg_temp.assert_true(public.mcp_space_call(:'server_id',:'allowed_space','context')->>'space_id'=:'allowed_space','explicitly allowed target works');
+select pg_temp.assert_denied(format('select public.mcp_space_call(%L,%L,%L)',:'server_id',:'other_space','context'),'not authorized');
+select pg_temp.assert_denied(format('select public.mcp_space_call(%L,%L,%L)','a7000000-0000-4000-8000-000000000001',:'allowed_space','context'),'not authorized');
+select pg_temp.assert_denied(format('select public.mcp_space_call(%L,%L,%L)',:'server_id',:'allowed_space','arbitrary-sql'),'Unsupported');
+select pg_temp.assert_true((select count(*)=0 from public.profiles),'OAuth token cannot read unrelated profiles');
+select pg_temp.assert_true((select count(*)=0 from public.custom_space_installs),'OAuth token cannot read drafts through direct RLS');
+select pg_temp.assert_true((select count(*)=0 from public.servers),'OAuth token cannot subscribe to other server data');
+select pg_temp.assert_denied(format('select public.grant_custom_space_agent(%L,%L)','b7000000-0000-4000-8000-000000000001',:'other_space'),'own Saibi account');
+select public.mcp_space_call(:'server_id',:'allowed_space','upsert-record','{"record_type":"item","external_key":"first","data":{"title":"Allowed record"}}');
+select pg_temp.assert_true(jsonb_array_length(public.mcp_space_call(:'server_id',:'allowed_space','records'))=1,'gateway record write/read stays scoped');
+select set_config('request.path','/rpc/create_server',true);
+select pg_temp.assert_denied('select public.check_api_client()','only use');
+select set_config('request.path','/profiles',true);
+select pg_temp.assert_denied('select public.check_api_client()','only use');
+select set_config('request.jwt.claims','{}',true);
+select public.check_api_client();
+select public.revoke_custom_space_agent('b7000000-0000-4000-8000-000000000001',:'allowed_space');
+select set_config('request.jwt.claims','{"client_id":"b7000000-0000-4000-8000-000000000001","session_id":"c7000000-0000-4000-8000-000000000001"}',true);
+select pg_temp.assert_denied(format('select public.mcp_space_call(%L,%L,%L)',:'server_id',:'allowed_space','context'),'not authorized');
+select set_config('request.jwt.claims','{}',true);
+select public.grant_custom_space_agent('b7000000-0000-4000-8000-000000000001',:'allowed_space');
+reset role;
+delete from auth.sessions where id='c7000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claims','{"client_id":"b7000000-0000-4000-8000-000000000001","session_id":"c7000000-0000-4000-8000-000000000001"}',true);
+select pg_temp.assert_denied(format('select public.mcp_space_call(%L,%L,%L)',:'server_id',:'allowed_space','context'),'expired or revoked');
+select pg_temp.assert_true(not exists(select 1 from pg_tables t where (t.schemaname='public' or (t.schemaname='storage' and t.tablename='objects')) and not exists(select 1 from pg_policies p where p.schemaname=t.schemaname and p.tablename=t.tablename and p.policyname='first_party_api')),'every exposed table fences third-party tokens');
+rollback;

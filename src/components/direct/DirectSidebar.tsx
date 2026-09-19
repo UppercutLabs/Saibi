@@ -1,3 +1,4 @@
+import { BellIcon, BookmarksIcon } from '@phosphor-icons/react';
 import { ListIcon, PencilSimpleIcon, SignOutIcon, UsersThreeIcon } from '@phosphor-icons/react';
 
 import { leaveConversation, unreadCount } from '../../adapters/direct';
@@ -215,7 +216,7 @@ export function ConversationHeader({ conversation }: { conversation: Conversatio
           : 'Private conversation'}
       </p>
 
-      <div className="spacehead__tools">
+      <div className="spacehead__tools"><IconButton label="Your inbox" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'inbox'}})}><BellIcon size={17}/></IconButton><IconButton label="Your collections" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'collections'}})}><BookmarksIcon size={17}/></IconButton>
         <ul className="dm__faces">
           {others.slice(0, 5).map((id) => (
             <li key={id}>

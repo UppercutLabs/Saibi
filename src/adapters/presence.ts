@@ -105,11 +105,11 @@ export async function loadReads(memberId: ID): Promise<Record<ID, string>> {
   );
 }
 
-export async function markRead(memberId: ID, spaceId: ID, at = new Date()): Promise<void> {
+export async function markRead(memberId: ID, spaceId: ID, at: Date | string = new Date()): Promise<void> {
   const { error } = await supabase
     .from('space_reads')
     .upsert(
-      { user_id: memberId, space_id: spaceId, last_read_at: at.toISOString() },
+      { user_id: memberId, space_id: spaceId, last_read_at: typeof at === 'string' ? at : at.toISOString() },
       { onConflict: 'user_id,space_id' },
     );
   if (error) throw error;
@@ -190,4 +190,9 @@ export function subscribePresence(
   return () => {
     void supabase.removeChannel(channel);
   };
+}
+
+export async function markServerHistoryRead(serverId: ID):Promise<string> {
+  const {data,error}=await supabase.rpc('mark_server_history_read',{p_server:serverId});
+  if(error)throw error;return data;
 }

@@ -962,3 +962,14 @@
 .composer__smart-share { display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; color: var(--accent-text); background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 9px; font-size: 12px; }
 .composer__link-preview { margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: 9px; font-size: 11px; color: var(--text-secondary); max-height: 210px; overflow: auto; }
 .composer__link-preview summary { cursor: pointer; }
+
+.private-attachment { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; margin: 6px 0; padding: 12px; background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 10px; vertical-align: middle; }
+.private-attachment > span { min-width: 0; }
+.private-attachment strong { display: block; overflow-wrap: anywhere; font-size: 13px; }
+.private-attachment small { display: block; font-size: 11px; color: var(--text-muted); }
+.private-attachment button { display: inline-flex; gap: 6px; align-items: center; color: var(--accent); font-size: 12px; }
+
+.chat__history-controls { display: grid; justify-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; padding: 10px; }
+.chat__history-controls:empty { display: none; }
+.chat__history-controls button, .chat__jump-latest { border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); color: var(--text-primary); padding: 8px 14px; cursor: pointer; }
+.chat__jump-latest { align-self: center; margin: 6px; font-size: 13px; }

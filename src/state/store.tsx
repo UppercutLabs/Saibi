@@ -1,3 +1,6 @@
+import { destinationFromUrl, destinationUrl, readNavigation, saveNavigation, readNavigationHistory, rememberSpace } from '../lib/destinations';
+import { navigate, useLocation } from '../auth/navigation';
+import { spaces as availableSpaces } from '../data/servers';
 import {
   createContext,
   useCallback,
@@ -13,11 +16,12 @@ import {
 
 import {
   loadCommunity,
+  loadDemoCommunity,
   subscribeCommunityStructure,
   subscribeMessages,
 } from '../adapters/community';
-import { loadDirect, markConversationRead, subscribeConversations } from '../adapters/direct';
-import { markRead, subscribePresence } from '../adapters/presence';
+import { loadDirect, subscribeConversations } from '../adapters/direct';
+import { loadReactions, subscribePresence } from '../adapters/presence';
 import { useAuth } from '../auth/AuthContext';
 import { replaceCosmetics } from '../data/cosmetics';
 import { replaceChapters, replaceEvents, replaceProjects } from '../data/events';
@@ -48,8 +52,10 @@ interface StoreValue {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+export function StoreProvider({ children, demo=false }: { children: ReactNode; demo?:boolean }) {
   const { user } = useAuth();
+  const location = useLocation();
+  const restoredNavigation = useRef(false);
   const [state, rawDispatch] = useReducer(reducer, { ...initialState, communityHydrated: false });
   const [nonce, setNonce] = useState(0);
   const [directNonce, setDirectNonce] = useState(0);
@@ -68,8 +74,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const dispatch = useCallback<Dispatch<Action>>((action) => {
     rawDispatch(action);
+    const before = stateRef.current;
+    const d = action.type === 'open-destination' ? action.destination
+      : action.type === 'select-space' ? { serverId: before.activeServerId, spaceId: action.spaceId }
+      : action.type === 'select-server' ? { serverId: action.serverId, spaceId: before.activeSpaceIdByServer[action.serverId] }
+      : action.type === 'select-conversation' ? { conversationId: action.conversationId } : null;
+    if(d&&'spaceId' in d&&d.spaceId&&d.serverId){const space=spaceById(d.spaceId);if(space)rememberSpace(before.currentMemberId,d.serverId,d.spaceId,space.audience??'community');}
+    if (d) { saveNavigation(before.currentMemberId,d); navigate(demo ? destinationUrl(d).replace('/app?','/demo?') : destinationUrl(d)); }
     persistAction(action, {
-      before: stateRef.current,
+      before,
+      rollback: () => rawDispatch({type: 'rollback-optimistic',before,optimistic:reducer(before,action)}),
       serverIdForSpace: (spaceId) => spaceById(spaceId)?.serverId,
       onError: (title, error) =>
         rawDispatch({
@@ -82,10 +96,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       reload: () => setNonce((value) => value + 1),
     });
-  }, []);
+  }, [demo]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user && !demo) return;
     let cancelled = false;
     // Only the first request owns the full-screen loading gate. Later reloads
     // are background reconciliations: the current community stays usable while
@@ -93,7 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const isInitialHydrate = !stateRef.current.communityHydrated;
     if (isInitialHydrate) dispatch({ type: 'begin-hydrate' });
 
-    void loadCommunity(user)
+    void (demo ? loadDemoCommunity() : loadCommunity(user!))
       .then((snapshot) => {
         if (cancelled) return;
         // The module-level fixtures are the lookup tables the components read
@@ -117,6 +131,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const agent of Object.values(snapshot.agents ?? {})) {
           registerMentionHandle(agent.handle, agent.name);
         }
+        if (!restoredNavigation.current) {
+          const remembered = readNavigation(demo ? 'demo-viewer' : user!.id);
+          if (remembered?.serverId && remembered.spaceId && snapshot.spaces.some((s) => s.serverId === remembered.serverId && s.id === remembered.spaceId)) {
+            snapshot.activeServerId = remembered.serverId;
+            snapshot.activeSpaceIdByServer[remembered.serverId] = remembered.spaceId;
+          }
+          const memory=readNavigationHistory(snapshot.currentMemberId);
+          for(const [serverId,spaceId] of Object.entries(memory.byServer))if(snapshot.spaces.some(s=>s.id===spaceId&&s.serverId===serverId))snapshot.activeSpaceIdByServer[serverId]=spaceId;
+          rawDispatch({type:'restore-audience-navigation',locations:Object.fromEntries(Object.entries(memory.byAudience).filter(([key,id])=>snapshot.spaces.some(s=>s.id===id&&key===`${s.serverId}:${s.audience??'community'}`)))});
+          restoredNavigation.current = true;
+        }
         dispatch({ type: 'hydrate-community', snapshot });
       })
       .catch((error: unknown) => {
@@ -136,23 +161,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
       });
 
-    const unsubscribe = subscribeMessages((message) => {
-      dispatch({ type: 'send-message', message });
-    });
+    return () => { cancelled = true; };
+  }, [user, demo, nonce, dispatch]);
 
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
-  }, [user, nonce, dispatch]);
+  useEffect(() => {
+    if (!user || demo) return;
+    let cancelled = false;
+    const unsubscribe = subscribeMessages({
+      receive: (message, inserted) => {
+        rawDispatch({ type: 'receive-message', message, inserted });
+        if (message.conversationId && !stateRef.current.conversations.some((c) => c.id === message.conversationId)) reloadDirect();
+      },
+      remove: (messageId) => rawDispatch({ type: 'delete-message', messageId }),
+      reactions: (messageId) => {
+        const ids = messageId ? [messageId] : stateRef.current.messages.map((m) => m.id);
+        void loadReactions(ids).then((reactions) => {
+          if (!cancelled) for (const id of ids) rawDispatch({ type: 'set-reactions', messageId: id, reactions: reactions.get(id) ?? [] });
+        }).catch(() => {});
+      },
+      reconnect: () => { reload(); reloadDirect(); },
+    });
+    return () => { cancelled = true; unsubscribe(); };
+  }, [user, demo, reload, reloadDirect]);
 
   // Server structure changes are low-volume control-plane events. Realtime
   // tells every open client that something changed, then one debounced
   // background hydrate reconciles the related rows without blanking the UI.
   useEffect(() => {
-    if (!user || !state.communityHydrated) return;
+    if (!user || demo || !state.communityHydrated) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const unsubscribe = subscribeCommunityStructure(() => {
+    const unsubscribe = subscribeCommunityStructure(user.id, (accessChanged) => {
+      if(accessChanged){if(timer)clearTimeout(timer);rawDispatch({type:'begin-access-sync'});reload();return;}
       if (timer) clearTimeout(timer);
       timer = setTimeout(reload, 120);
     });
@@ -161,14 +200,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (timer) clearTimeout(timer);
       unsubscribe();
     };
-  }, [user, state.communityHydrated, reload]);
+  }, [user, demo, state.communityHydrated, reload]);
 
   // Private conversations load on their own track. They belong to no server, so
   // nothing about them changes when the member switches server, joins one or
   // leaves one — and a failed community hydrate should not take the inbox down
   // with it.
   useEffect(() => {
-    if (!user) return;
+    if (!user || demo) return;
     let cancelled = false;
 
     void loadDirect(user.id)
@@ -204,43 +243,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       unsubscribe();
     };
-  }, [user, directNonce, dispatch, reloadDirect]);
+  }, [user, demo, directNonce, dispatch, reloadDirect]);
 
   // Presence is per server and ephemeral, so it rides a Realtime channel rather
   // than a table: no row to clean up when a tab closes.
   const activeServerId = state.activeServerId;
   useEffect(() => {
-    if (!user || !state.communityHydrated || !activeServerId) return;
+    if (!user || demo || !state.communityHydrated || !activeServerId) return;
     return subscribePresence(activeServerId, user.id, (presence) => {
       dispatch({ type: 'set-presence', presence });
     });
-  }, [user, activeServerId, state.communityHydrated, dispatch]);
+  }, [user, demo, activeServerId, state.communityHydrated, dispatch]);
 
-  // Opening a space is what marks it read. Doing it here rather than in the
-  // sidebar means it happens however the space was reached — click, ⌘K, or a
-  // deep link.
-  const spaceId = state.activeSpaceIdByServer[activeServerId];
   useEffect(() => {
-    if (!user || !state.communityHydrated || !spaceId) return;
-    const at = new Date();
-    dispatch({ type: 'mark-read', spaceId, at: at.toISOString() });
-    void markRead(user.id, spaceId, at).catch(() => {
-      // A failed read receipt is not worth interrupting anybody over; the badge
-      // simply comes back on the next load.
-    });
-  }, [user, spaceId, state.communityHydrated, dispatch]);
+    if (!state.communityHydrated) return;
+    const d = destinationFromUrl(location);
+    if (!d) return;
+    if (d.conversationId) {
+      if (!state.directHydrated) return;
+      if (state.conversations.some((c) => c.id === d.conversationId)) rawDispatch({ type: 'open-destination', destination: d });
+    } else if (availableSpaces.some((s) => s.id === d.spaceId && s.serverId === d.serverId)) {
+      rawDispatch({ type: 'open-destination', destination: d });
+    } else {
+      rawDispatch({ type: 'push-toast', toast: { title: 'That destination is not available', detail: 'It may have been removed, or your access has changed.', tone: 'info' } });
+    }
+  }, [location, state.communityHydrated, state.directHydrated]);
 
-  // The same rule for conversations: opening one is what marks it read.
-  const conversationId = state.scope === 'direct' ? state.activeConversationId : null;
+  // Refresh permission state and summaries after a suspended tab or reconnect.
   useEffect(() => {
-    if (!user || !conversationId) return;
-    const at = new Date();
-    dispatch({ type: 'mark-conversation-read', conversationId, at: at.toISOString() });
-    void markConversationRead(conversationId, user.id, at).catch(() => {
-      // Same as a space: a lost read receipt costs one stale badge, not a
-      // message, so it is not worth interrupting anybody over.
-    });
-  }, [user, conversationId, state.messages.length, dispatch]);
+    if (!user || demo) return;
+    const refresh = () => { if (document.visibilityState === 'visible') { reload(); reloadDirect(); } };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('online', refresh);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('online', refresh); };
+  }, [user, demo, reload, reloadDirect]);
 
   const value = useMemo(
     () => ({ state, dispatch, reload, reloadDirect }),

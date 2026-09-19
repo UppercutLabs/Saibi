@@ -54,7 +54,12 @@ describe('accessFor', () => {
     expect(accessFor(readonly, role())).toBe('read');
   });
 
-  /** An @everyone rule is not this role's rule; the matrix edits one role. */
+  it('applies an everyone deny before a specific role allow', () => {
+    const locked = space([{ permission: 'space.view', roleId: null, effect: 'deny' }]);
+    expect(accessFor(locked, role())).toBe('none');
+    expect(accessFor(space(withAccess(locked, role(), 'read')), role())).toBe('read');
+  });
+
   it('ignores an override aimed at a different role', () => {
     const other = space([{ permission: 'space.view', roleId: 'r-other', effect: 'deny' }]);
     expect(accessFor(other, role())).toBe('write');

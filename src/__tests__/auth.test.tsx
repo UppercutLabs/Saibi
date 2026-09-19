@@ -7,14 +7,18 @@ import {
   readEntryIntent,
   readOAuthAuthorization,
   saveOAuthAuthorization,
+  takeReturnDestination,
+  saveReturnDestination,
 } from '../auth/navigation';
 
 const mocks = vi.hoisted(() => ({
+  previewInvite: vi.fn(),
   getSession: vi.fn(),
   signInWithOAuth: vi.fn(),
   signOut: vi.fn(),
   unsubscribe: vi.fn(),
 }));
+vi.mock('../adapters/invites', () => ({ previewInvite: mocks.previewInvite }));
 vi.mock('../lib/supabase', () => ({
   supabase: {
     auth: {
@@ -49,6 +53,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   sessionStorage.clear();
   window.history.replaceState({}, '', '/login');
+  mocks.previewInvite.mockResolvedValue({ name: 'Builder Club', description: 'Build together', icon_url: null, member_count: 12 });
   mocks.getSession.mockResolvedValue({ data: { session: null }, error: null });
   mocks.signInWithOAuth.mockResolvedValue({ error: null });
   host = document.createElement('div');
@@ -61,6 +66,14 @@ afterEach(async () => {
 });
 
 describe('GitHub login', () => {
+  it('preserves an exact destination through sign-in and consumes it once',async()=>{
+    window.history.replaceState({},'', '/app?server=server-1&space=space-1&kind=message&item=message-1');
+    await mount();await clickGithub();
+    expect(takeReturnDestination()).toBe('/app?server=server-1&space=space-1&kind=message&item=message-1');
+    expect(takeReturnDestination()).toBeNull();
+    saveReturnDestination('https://untrusted.invalid');
+    expect(takeReturnDestination()).toBeNull();
+  });
   it('preserves an MCP authorization request across GitHub sign-in', () => {
     saveOAuthAuthorization('authorization_123');
     expect(readOAuthAuthorization()).toBe('authorization_123');
@@ -82,6 +95,31 @@ describe('GitHub login', () => {
     });
     expect(host.textContent).toContain('Taking you to GitHub');
     expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(true);
+  });
+  it('shows the invited server and explains access before launch', async () => {
+    window.history.replaceState({}, '', '/invite/ABCD2345');
+    await mount();
+    expect(host.textContent).toContain('Builder Club');
+    expect(host.textContent).toContain('12 members');
+    expect(host.textContent).toContain('access before launch');
+    expect(host.textContent).toContain('create your account');
+  });
+  it('blocks expired invitations before sending a visitor to GitHub', async () => {
+    mocks.previewInvite.mockResolvedValue(null);
+    window.history.replaceState({}, '', '/invite/ABCD2345');
+    await mount();
+    expect(host.textContent).toContain('This invite is unavailable');
+    expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(true);
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+  it('offers retry after an invite preview network failure', async () => {
+    mocks.previewInvite.mockRejectedValueOnce(new Error('offline'));
+    window.history.replaceState({}, '', '/invite/ABCD2345');
+    await mount();
+    expect(host.textContent).toContain('couldn’t check this invitation');
+    await act(async () => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Try again')!.click());
+    expect(host.textContent).toContain('Builder Club');
+    expect(host.querySelector<HTMLButtonElement>('.welcome__github')?.disabled).toBe(false);
   });
   it('recovers from thrown OAuth errors without leaving the button stuck', async () => {
     mocks.signInWithOAuth.mockRejectedValueOnce(new Error('network failure'));

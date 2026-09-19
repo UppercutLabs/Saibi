@@ -1,0 +1,32 @@
+begin;
+create function pg_temp.assert_true(value boolean,label text) returns void language plpgsql as $$ begin if value is distinct from true then raise exception 'FAILED: %',label; end if; end $$;
+create function pg_temp.assert_denied(statement text,expected text) returns void language plpgsql as $$ begin begin execute statement; exception when others then if sqlerrm not ilike '%'||expected||'%' then raise exception 'Unexpected error: %',sqlerrm; end if; return; end; raise exception 'FAILED: unexpectedly allowed'; end $$;
+insert into auth.users(id,email) values('a4000000-0000-4000-8000-000000000001','custom-owner@test.invalid'),('a4000000-0000-4000-8000-000000000002','custom-member@test.invalid');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a4000000-0000-4000-8000-000000000001',true);
+select public.create_server('Custom apps','CA','Templates') as server_id \gset
+select public.create_custom_space(:'server_id',null,'feedback','',0,'community') as space_id \gset
+select public.save_custom_space_draft(:'space_id','{"schemaVersion":2,"app":{"kind":"sandboxed-app","bridgeVersion":1,"document":"<h1>Version one</h1>","permissions":["records.read","records.write.own","viewer.read"]},"recordTypes":[{"name":"item","label":"Item","fields":[{"name":"title","type":"text"}]}],"capabilities":["records.read","records.write"]}');
+select public.publish_custom_space(:'space_id');
+select public.publish_custom_space(:'space_id');
+select pg_temp.assert_true((select published_version=1 from public.custom_space_installs where space_id=:'space_id'),'publishing same manifest is idempotent');
+select public.save_custom_space_draft(:'space_id','{"schemaVersion":2,"app":{"kind":"sandboxed-app","bridgeVersion":1,"document":"<h1>Private unfinished draft</h1>","permissions":["records.read"]},"recordTypes":[{"name":"draft-only","label":"Draft","fields":[]}],"capabilities":["records.read"]}');
+reset role;
+insert into public.memberships(server_id,user_id) values(:'server_id','a4000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a4000000-0000-4000-8000-000000000002',true);
+select pg_temp.assert_true((select count(*)=0 from public.custom_space_installs where space_id=:'space_id'),'members cannot read draft storage');
+select pg_temp.assert_true(public.get_custom_space_install(:'space_id')->'manifest'->'app'->>'document'='<h1>Version one</h1>','members keep published version');
+select public.upsert_custom_space_member_record(:'space_id','item','idea','{"title":"Hello"}');
+select pg_temp.assert_denied(format('select public.upsert_custom_space_member_record(%L,%L,%L,%L::jsonb)',:'space_id','draft-only','sneak','{}'),'Unknown record type');
+select pg_temp.assert_denied(format('select public.publish_custom_space(%L)',:'space_id'),'cannot publish');
+select set_config('request.jwt.claim.sub','a4000000-0000-4000-8000-000000000001',true);
+select public.publish_custom_space(:'space_id');
+select public.rollback_custom_space(:'space_id',1);
+select pg_temp.assert_true((select published_version=3 and manifest->'app'->>'document'='<h1>Version one</h1>' from public.custom_space_installs where space_id=:'space_id'),'restore creates an auditable new version');
+select pg_temp.assert_true((select count(*)=1 from public.custom_space_records where space_id=:'space_id'),'restore preserves member data');
+select public.unpublish_custom_space(:'space_id');
+select set_config('request.jwt.claim.sub','a4000000-0000-4000-8000-000000000002',true);
+select pg_temp.assert_true((select count(*)=0 from public.custom_space_records where space_id=:'space_id'),'unpublished app records unavailable');
+select pg_temp.assert_denied(format('select public.upsert_custom_space_member_record(%L,%L,%L,%L::jsonb)',:'space_id','item','idea','{}'),'unavailable');
+rollback;

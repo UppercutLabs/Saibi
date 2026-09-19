@@ -1,3 +1,5 @@
+import { reconcileRejected } from './reconcile';
+import type { Destination, FocusTarget } from '../lib/destinations';
 import { nextId } from '../adapters';
 import type { CommunitySnapshot } from '../adapters/communityMap';
 import type { DirectSnapshot } from '../adapters/direct';
@@ -42,6 +44,10 @@ import type { Award } from './reputation';
 /* ------------------------------------------------------------------ overlay */
 
 export type Overlay =
+  | { kind: 'attachment-storage' }
+  | { kind: 'space-library'; initialMode?: 'browse' | 'review' }
+  | { kind: 'collections' }
+  | { kind: 'inbox' }
   | { kind: 'profile'; memberId: ID }
   | {
       kind: 'server-settings';
@@ -71,6 +77,8 @@ export interface Toast {
 /* -------------------------------------------------------------------- state */
 
 export interface AppState {
+  dataRevision: number;
+  focusTarget: FocusTarget | null;
   currentMemberId: ID;
   /**
    * Which half of the app is on screen. Private conversations are not a server,
@@ -81,6 +89,7 @@ export interface AppState {
   /** the server the member was last in; the app opens straight into it */
   activeServerId: ID;
   activeSpaceIdByServer: Record<ID, ID>;
+  lastSpaceByAudience: Record<string, ID>;
   collapsedCategories: Record<ID, boolean>;
   rightPanelOpen: boolean;
   mobileNavigationOpen: boolean;
@@ -171,6 +180,8 @@ const initialReputation = (): Record<ID, Record<ID, number>> => {
 };
 
 export const initialState: AppState = {
+  dataRevision: 0,
+  focusTarget: null,
   currentMemberId: CURRENT_MEMBER_ID,
   scope: 'server',
   // "Opens to the member's most recently visited server." In the prototype the
@@ -182,6 +193,7 @@ export const initialState: AppState = {
     'srv-tessel': 'sp-tes-general',
     'srv-bramble': 'sp-bra-general',
   },
+  lastSpaceByAudience: {},
   collapsedCategories: { 'cat-start': true },
   rightPanelOpen: true,
   mobileNavigationOpen: false,
@@ -249,6 +261,11 @@ export type Action =
   | { type: 'close-mobile-navigation' }
   | { type: 'set-theme'; serverId: ID; themeId: ID }
   | { type: 'send-message'; message: Message }
+  | { type: 'open-destination'; destination: Destination }
+  | { type: 'clear-focus-target' }
+  | { type: 'refresh-message-page'; homeId: ID; baseline: Message[]; messages: Message[] }
+  | { type: 'receive-message'; message: Message; inserted: boolean }
+  | { type: 'message-page'; homeId: ID; messages: Message[]; replace: boolean }
   | { type: 'set-draft'; spaceId: ID; value: string }
   | { type: 'append-draft'; spaceId: ID; value: string }
   | { type: 'toggle-reaction'; messageId: ID; emoji: string; customEmojiId?: ID }
@@ -257,6 +274,7 @@ export type Action =
   | { type: 'toggle-helpful'; questionId: ID; answerId: ID }
   | { type: 'accept-solutions'; questionId: ID; answerIds: ID[]; awards: Award[] }
   | { type: 'promote-article'; questionId: ID; answerId: ID }
+  | { type: 'settled-rsvp'; eventId: ID; state: RsvpState }
   | { type: 'set-rsvp'; eventId: ID; state: RsvpState }
   | { type: 'set-attendance'; eventId: ID; memberId: ID; stampId: ID; attended: boolean }
   | { type: 'toggle-showcase-stamp'; stampId: ID }
@@ -275,6 +293,9 @@ export type Action =
   | { type: 'push-toast'; toast: Omit<Toast, 'id'> }
   | { type: 'dismiss-toast'; id: string }
   | { type: 'set-view-as'; roleId: ID | null }
+  | { type: 'rollback-optimistic'; before:AppState; optimistic:AppState }
+  | { type: 'restore-audience-navigation'; locations:Record<string,ID> }
+  | { type: 'begin-access-sync' }
   | { type: 'begin-hydrate' }
   | { type: 'hydrate-community'; snapshot: CommunitySnapshot }
   | { type: 'hydrate-failed'; error: string }
@@ -340,27 +361,38 @@ function applyAwards(state: AppState, serverId: ID, awards: Award[]): AppState {
 
 export function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
+    case 'restore-audience-navigation': return {...state,lastSpaceByAudience:action.locations};
+    case 'clear-focus-target': return { ...state, focusTarget: null };
+    case 'open-destination': {
+      const d = action.destination;
+      return { ...state, scope: d.conversationId ? 'direct' : 'server', mobileNavigationOpen: false,
+        activeServerId: d.serverId ?? state.activeServerId,
+        activeConversationId: d.conversationId ?? state.activeConversationId,
+        activeSpaceIdByServer: d.serverId && d.spaceId ? { ...state.activeSpaceIdByServer, [d.serverId]: d.spaceId } : state.activeSpaceIdByServer,
+        focusTarget: d.target ?? null, overlay:null,
+        lastSpaceByAudience:d.spaceId&&d.serverId?{...state.lastSpaceByAudience,[`${d.serverId}:${spaceFixtures.find(s=>s.id===d.spaceId)?.audience??'community'}`]:d.spaceId}:state.lastSpaceByAudience,
+      };
+    }
     case 'select-server': {
-      const spaceId = state.activeSpaceIdByServer[action.serverId];
       return {
         ...state,
         scope: 'server',
         mobileNavigationOpen: true,
         activeServerId: action.serverId,
-        unread: spaceId ? { ...state.unread, [spaceId]: cleared } : state.unread,
       };
     }
 
     case 'select-space':
       return {
         ...state,
+        focusTarget: null,
+        lastSpaceByAudience: { ...state.lastSpaceByAudience, [`${state.activeServerId}:${spaceFixtures.find((space) => space.id === action.spaceId)?.audience ?? 'community'}`]: action.spaceId },
         scope: 'server',
         mobileNavigationOpen: false,
         activeSpaceIdByServer: {
           ...state.activeSpaceIdByServer,
           [state.activeServerId]: action.spaceId,
         },
-        unread: { ...state.unread, [action.spaceId]: cleared },
       };
 
     case 'toggle-category':
@@ -387,15 +419,45 @@ export function reducer(state: AppState, action: Action): AppState {
         activeThemeByServer: { ...state.activeThemeByServer, [action.serverId]: action.themeId },
       };
 
+    case 'refresh-message-page': {
+      const current = state.messages.filter(m => (m.spaceId ?? m.conversationId) === action.homeId);
+      const refreshed = reconcileRejected(action.messages, action.baseline, current);
+      return {...state,messages:[...state.messages.filter(m => (m.spaceId ?? m.conversationId) !== action.homeId),...refreshed]};
+    }
+
+    case 'message-page': {
+      const merged = new Map(state.messages.filter((m) => !action.replace || (m.spaceId ?? m.conversationId) !== action.homeId).map((m) => [m.id, m]));
+      for (const message of action.messages) merged.set(message.id, message);
+      return { ...state, messages: [...merged.values()] };
+    }
+
+    case 'receive-message':
     case 'send-message': {
-      const exists = state.messages.some((message) => message.id === action.message.id);
-      // A message clears the draft of whichever home it belongs to; a
-      // conversation keys its draft the same way a space does.
-      const home = action.message.spaceId ?? action.message.conversationId;
+      const message = action.message;
+      const old = state.messages.find((m) => m.id === message.id);
+      const home = message.spaceId ?? message.conversationId;
+      const received = action.type === 'receive-message';
+      const isNew = !old && (!received || action.inserted);
+      const myMessage = message.authorId === state.currentMemberId;
+      const messages = old
+        ? state.messages.map((m) => m.id === message.id ? { ...message, reactions: m.reactions, repFromIds: m.repFromIds } : m)
+        : [...state.messages, message];
+      const unread = { ...state.unread };
+      if (isNew && !myMessage && message.spaceId && message.sentAt > (state.reads[message.spaceId] ?? '')) {
+        const previous = unread[message.spaceId] ?? cleared;
+        const handle = members.find((m) => m.id === state.currentMemberId)?.handle.toLowerCase();
+        const mentioned = handle && [...message.body.matchAll(/@([\w-]+)/g)].some((token) => token[1].toLowerCase() === handle);
+        unread[message.spaceId] = { ...previous, hasUnread: true, count: previous.count + 1, mentions: previous.mentions + (mentioned ? 1 : 0) };
+      }
       return {
-        ...state,
-        messages: exists ? state.messages : [...state.messages, action.message],
-        drafts: home ? { ...state.drafts, [home]: '' } : state.drafts,
+        ...state, messages, unread,
+        conversations: state.conversations.map((c) => c.id === message.conversationId ? { ...c,
+          lastMessageAt: c.lastMessageAt > message.sentAt ? c.lastMessageAt : message.sentAt,
+          unreadCount: (c.unreadCount ?? 0) + (isNew && !myMessage && message.sentAt > c.lastReadAt ? 1 : 0),
+        } : c),
+        // Remote messages and stickers must never erase a message being typed.
+        drafts: !received && myMessage && home && state.drafts[home]?.trim() === message.body
+          ? { ...state.drafts, [home]: '' } : state.drafts,
       };
     }
 
@@ -568,6 +630,7 @@ export function reducer(state: AppState, action: Action): AppState {
         : withArticle;
     }
 
+    case 'settled-rsvp':
     case 'set-rsvp':
       return { ...state, rsvps: { ...state.rsvps, [action.eventId]: action.state } };
 
@@ -762,7 +825,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, cosmetics: [action.cosmetic, ...state.cosmetics] };
 
     case 'set-overlay':
-      return { ...state, overlay: action.overlay };
+      return { ...state, overlay: action.overlay, mobileNavigationOpen: action.overlay ? false : state.mobileNavigationOpen };
 
     case 'push-toast':
       return { ...state, toasts: [...state.toasts, { ...action.toast, id: nextId('toast') }] };
@@ -772,6 +835,12 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'set-view-as':
       return { ...state, viewAsRoleId: action.roleId };
+
+    case 'rollback-optimistic':
+      return reconcileRejected(action.before,action.optimistic,state);
+
+    case 'begin-access-sync':
+      return {...state,communityHydrated:false,communityError:null,messages:state.messages.filter(m=>m.conversationId),questions:[],articles:[],events:[],repositories:[],projects:[],chapters:[],rooms:{},agents:{},stamps:[],passport:{},focusTarget:null,overlay:null,viewAsRoleId:null,unread:{}};
 
     case 'begin-hydrate':
       return { ...state, communityHydrated: false, communityError: null };
@@ -789,7 +858,11 @@ export function reducer(state: AppState, action: Action): AppState {
       for (const [serverId, spaceId] of Object.entries(state.activeSpaceIdByServer)) {
         if (spacesByServer.get(serverId)?.has(spaceId)) activeSpaceIdByServer[serverId] = spaceId;
       }
-      const conversationMessages = state.messages.filter((message) => message.conversationId);
+      const accessibleIds = new Set(snapshot.spaces.map((space) => space.id));
+      const accessibleHomes = new Set([...accessibleIds, ...state.conversations.map((c) => c.id)]);
+      const cached = state.messages.filter((message) => message.conversationId || (message.spaceId && accessibleIds.has(message.spaceId)));
+      const mergedMessages = new Map(cached.map((m) => [m.id,m]));
+      for (const message of snapshot.messages) mergedMessages.set(message.id,message);
       // Live data replaces the fixtures outright rather than merging with them.
       // Merging domain rows is what left a live server showing Hermes' events
       // and repos. Navigation and private messages are client session state,
@@ -797,6 +870,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         communityHydrated: true,
+        dataRevision: state.dataRevision + 1,
         communityError: null,
         currentMemberId: snapshot.currentMemberId,
         activeServerId: serverIds.has(state.activeServerId)
@@ -804,7 +878,9 @@ export function reducer(state: AppState, action: Action): AppState {
           : snapshot.activeServerId || state.activeServerId,
         activeSpaceIdByServer,
         activeThemeByServer: { ...state.activeThemeByServer, ...snapshot.activeThemeByServer },
-        messages: [...snapshot.messages, ...conversationMessages],
+        messages: [...mergedMessages.values()],
+        focusTarget: state.activeSpaceIdByServer[state.activeServerId] && !accessibleIds.has(state.activeSpaceIdByServer[state.activeServerId]) ? null : state.focusTarget,
+        drafts: Object.fromEntries(Object.entries(state.drafts).filter(([id]) => accessibleHomes.has(id))),
         unread: snapshot.unread,
         reads: snapshot.reads,
         reputation: snapshot.reputation,
@@ -841,7 +917,8 @@ export function reducer(state: AppState, action: Action): AppState {
       // Conversation messages live in the same list as space messages, so the
       // previous set is dropped by home rather than wholesale: a re-hydrate of
       // one half must not delete the other.
-      const withoutConversations = state.messages.filter((message) => !message.conversationId);
+      const allowed = new Set(action.snapshot.conversations.map((c) => c.id));
+      const withoutConversations = state.messages.filter((message) => !message.conversationId || allowed.has(message.conversationId));
       const active =
         action.snapshot.conversations.find((c) => c.id === state.activeConversationId)?.id ??
         action.snapshot.conversations[0]?.id ??
@@ -849,9 +926,10 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         directHydrated: true,
+        dataRevision: state.dataRevision + 1,
         conversations: action.snapshot.conversations,
         activeConversationId: active,
-        messages: [...withoutConversations, ...action.snapshot.messages],
+        messages: [...new Map([...withoutConversations, ...action.snapshot.messages].map((m) => [m.id,m])).values()],
       };
     }
 
@@ -891,7 +969,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         conversations: state.conversations.map((c) =>
-          c.id === action.conversationId ? { ...c, lastReadAt: action.at } : c,
+          c.id === action.conversationId ? { ...c, lastReadAt: c.lastReadAt > action.at ? c.lastReadAt : action.at, unreadCount: 0 } : c,
         ),
       };
 
@@ -935,7 +1013,6 @@ export function reducer(state: AppState, action: Action): AppState {
       return {
         ...state,
         reads: { ...state.reads, [action.spaceId]: action.at },
-        unread: { ...state.unread, [action.spaceId]: cleared },
       };
 
     case 'set-presence':
@@ -970,7 +1047,7 @@ export function reducer(state: AppState, action: Action): AppState {
     }
 
     case 'add-question':
-      return { ...state, questions: [action.question, ...state.questions] };
+      return { ...state, questions: [action.question, ...state.questions.filter((q)=>q.id!==action.question.id)] };
 
     case 'remove-question':
       return { ...state, questions: state.questions.filter((q) => q.id !== action.questionId) };

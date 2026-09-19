@@ -126,7 +126,7 @@ export interface MessagingAdapter {
 export const messagingAdapter: MessagingAdapter = {
   async send(input) {
     // Orbit is client-only demo data — there is no spaces row to write against.
-    const { isOrbitSpace } = await import('../data/orbit');
+    const { isOrbitSpace } = await import('../data/orbitIdentity');
     if (isOrbitSpace(input.spaceId) || !import.meta.env.VITE_SUPABASE_URL) {
       await latency(140);
       return {
@@ -194,7 +194,7 @@ export const uploadAdapter: UploadAdapter = {
 
 export interface SearchHit {
   id: ID;
-  kind: 'space' | 'member' | 'question' | 'article' | 'repository' | 'event';
+  kind: 'space' | 'member' | 'question' | 'article' | 'repository' | 'event' | 'message';
   title: string;
   subtitle: string;
   targetSpaceId?: ID;

@@ -1,0 +1,18 @@
+begin;
+create function pg_temp.assert_true(value boolean,label text) returns void language plpgsql as $$ begin if value is distinct from true then raise exception 'FAILED: %',label; end if; end $$;
+create function pg_temp.assert_denied(statement text) returns void language plpgsql as $$ begin begin execute statement; exception when insufficient_privilege then return; end; raise exception 'Operation unexpectedly permitted: %',statement; end $$;
+insert into auth.users(id,email) values('af000000-0000-4000-8000-000000000001','ops-owner@test.invalid'),('af000000-0000-4000-8000-000000000002','ops-stranger@test.invalid');
+insert into public.servers(id,name,tag,owner_id) values('94e1254e-82fc-468f-a89e-ecb9cd127dc9','Saibi','SAIBI','af000000-0000-4000-8000-000000000001') on conflict(id) do update set owner_id=excluded.owner_id;
+insert into public.memberships(server_id,user_id) values('94e1254e-82fc-468f-a89e-ecb9cd127dc9','af000000-0000-4000-8000-000000000001');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','af000000-0000-4000-8000-000000000001',true);
+select pg_temp.assert_true(public.platform_operations_overview()->'library'->>'pending'='0','owner can load aggregate health');
+insert into public.invites(code,server_id,created_by) values('SAFEABCD','94e1254e-82fc-468f-a89e-ecb9cd127dc9',auth.uid());
+select pg_temp.assert_true(public.platform_operations_overview()->'actions' @> '[{"action":"invites.insert"}]','privileged action recorded');
+select pg_temp.assert_true(public.platform_operations_overview()::text not like '%SAFEABCD%','invite secrets not included in audit');
+select pg_temp.assert_denied('insert into public.platform_action_log(action) values(''forged'')');
+select pg_temp.assert_denied('select public.run_attachment_maintenance()');
+select set_config('request.jwt.claim.sub','af000000-0000-4000-8000-000000000002',true);
+select pg_temp.assert_denied('select public.platform_operations_overview()');
+select pg_temp.assert_denied('select * from public.platform_action_log');
+rollback;

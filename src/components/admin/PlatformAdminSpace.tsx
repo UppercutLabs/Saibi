@@ -1,3 +1,4 @@
+import { useStore } from '../../state/store';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowClockwiseIcon,
@@ -54,6 +55,7 @@ function MiniBars({ data }: { data: PlatformAdminOverview['series'] }) {
 }
 
 export function PlatformAdminSpace({ space }: { space: Space }) {
+  const {dispatch}=useStore();
   const [overview, setOverview] = useState<PlatformAdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -126,6 +128,7 @@ export function PlatformAdminSpace({ space }: { space: Space }) {
         </div>
       </header>
 
+      <Button onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'space-library',initialMode:'review'}})}>Review Custom Space submissions</Button>
       {error && <div className="platform-admin__stale" role="status">Showing the last successful snapshot. {error}</div>}
 
       <section className="platform-admin__section" aria-labelledby="platform-pulse">
@@ -208,6 +211,33 @@ export function PlatformAdminSpace({ space }: { space: Space }) {
           <Metric label="Email provider synced" value={overview.waitlist.submitted} />
           <Metric label="Waiting to sync" value={overview.waitlist.needsSync} />
         </div>
+      </section>
+
+      <section className="platform-admin__section" aria-labelledby="platform-health">
+        <div className="platform-admin__heading"><div><PulseIcon size={18} /><h2 id="platform-health">Integrations and storage</h2></div><span>Operational signals</span></div>
+        <div className="platform-admin__metrics platform-admin__metrics--three">
+          <Metric label="Connected GitHub installations" value={overview.operations.github.connected} detail={`${overview.operations.github.needsAttention} suspended or removed · ${overview.operations.github.notSynced7d} not synced in 7 days`} />
+          <Metric label="Sib tokens in 24 hours" value={overview.operations.agent.tokens24h} detail={`${overview.operations.agent.runs24h} runs · ${overview.operations.agent.errors24h} errors · includes routing tokens, not a cost estimate`} />
+          <Metric label="Private attachment MB reserved" value={Math.ceil(overview.operations.files.bytes / 1048576)} detail={`${overview.operations.files.count} files · ${overview.operations.files.orphaned} eligible for cleanup (up to 500)`} />
+          <Metric label="Library versions awaiting review" value={overview.operations.library.pending} detail={`${overview.operations.library.approved} approved versions · ${overview.operations.library.installed} installations`} />
+          <Metric label="Returning participants" value={overview.operations.relationships.returningParticipants7d} detail="Posted in a space in each of the past two 7-day periods" />
+          <Metric label="Repeat gathering attendees" value={overview.operations.relationships.repeatAttendees} detail={`${overview.operations.relationships.feedbackResponded} feedback items with a team response`} />
+        </div>
+        <p className="muted">These are recorded installation states and sync times; they do not establish webhook delivery health.</p>
+      </section>
+      <section className="platform-admin__section" aria-labelledby="platform-jobs">
+        <div className="platform-admin__heading"><div><ClockCountdownIcon size={18} /><h2 id="platform-jobs">Background jobs</h2></div></div>
+        {overview.operations.jobs.length ? <ul className="platform-admin__attention">{overview.operations.jobs.map(job=><li key={job.name}><span>{job.name.replace('saibi-','').replaceAll('-',' ')}</span><strong>{job.active ? 'Scheduled' : 'Paused'} · {job.failures24h} dispatch failures in 24h</strong></li>)}</ul> : <p>No Saibi jobs are configured in this environment.</p>}
+        <p>Last completed file cleanup: {overview.operations.files.lastCleanup ? new Date(overview.operations.files.lastCleanup).toLocaleString() : 'No completed run recorded'}. {overview.operations.files.cleanupFailures24h} endpoint failures in 24 hours.</p>
+        <p className="muted">Scheduling a request is separate from its completion. A missing or stale completion needs investigation.</p>
+      </section>
+      <section className="platform-admin__section" aria-labelledby="platform-actions">
+        <div className="platform-admin__heading"><div><GaugeIcon size={18} /><h2 id="platform-actions">Privileged actions</h2></div><span>Latest 30 · retained for 90 days</span></div>
+        <div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>Action</th><th>Actor</th><th>Server</th><th>When</th></tr></thead><tbody>
+          {overview.operations.actions.map((action,index)=><tr key={`${action.created_at}-${index}`}><td>{action.action.replaceAll('_',' ').replace('.', ' · ')}</td><td>{action.actor_id?.slice(0,8) ?? 'System'}</td><td>{action.server_id?.slice(0,8) ?? 'Platform'}</td><td>{new Date(action.created_at).toLocaleString()}</td></tr>)}
+        </tbody></table></div>
+        {!overview.operations.actions.length && <p>No privileged actions recorded yet.</p>}
+        <p className="muted">Roles, role assignments, invites, audience/access changes, ownership transfers and library decisions. No message content, invite codes or credentials are recorded.</p>
       </section>
 
       <section className="platform-admin__section" aria-labelledby="platform-communities">

@@ -10,6 +10,8 @@ import {
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../../auth/AuthContext';
+import { useInvitePreview } from '../../hooks/useInvitePreview';
+import { InvitePreview } from './InvitePreview';
 import {
   entryIntentFromUrl,
   readEntryIntent,
@@ -104,6 +106,7 @@ export function AuthGate({
   const intent =
     entryIntentFromUrl(location) ?? (location.startsWith('/auth') ? readEntryIntent() : null);
   const busy = loading || Boolean(statusMessage);
+  const invitation = useInvitePreview(intent?.code);
   const start = async () => {
     saveEntryIntent(intent);
     await signInWithGitHub();
@@ -178,19 +181,14 @@ export function AuthGate({
             {intent?.mode === 'create'
               ? 'Start with your GitHub account. We’ll help you make a home for your community.'
               : intent?.mode === 'join'
-                ? 'Sign in with GitHub, then use your invite to join the community.'
+                ? 'Your invitation gives you access before launch. Continue with GitHub to sign in or create your account, then join your people.'
                 : 'New here or back for more? Your GitHub account is all you need.'}
           </p>
-          {intent?.code && (
-            <div className="welcome__invite">
-              <CheckIcon size={17} />
-              Your invite is ready. We’ll keep it for you.
-            </div>
-          )}
+          {intent?.code && <InvitePreview invitation={invitation} />}
           <button
             className="m-button m-button--white welcome__github"
             onClick={() => void start()}
-            disabled={pending}
+            disabled={pending || invitation.loading || invitation.invalid || Boolean(invitation.error)}
             aria-busy={pending}
           >
             {pending ? (
@@ -220,7 +218,7 @@ export function AuthGate({
               <CheckIcon size={15} /> Sign in securely on GitHub
             </p>
             <p>
-              <CheckIcon size={15} /> Create a community or join your people
+              <CheckIcon size={15} /> {intent?.code ? `Join ${invitation.preview?.name ?? 'the invited community'}` : 'Create a community or join your people'}
             </p>
           </div>
           <p className="welcome__account-note">

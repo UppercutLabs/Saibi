@@ -56,6 +56,7 @@ const PRESET_COLORS = [
 
 function draftFrom(role: Role): RoleDraft {
   return {
+    isStaff: role.isStaff ?? false,
     name: role.name,
     color: role.color,
     colorSecondary: role.colorSecondary ?? null,
@@ -306,6 +307,7 @@ export function RolesPanel() {
 
 function patchToRole(patch: Partial<RoleDraft>): Partial<Role> {
   const out: Partial<Role> = {};
+  if (patch.isStaff !== undefined) out.isStaff = patch.isStaff;
   if (patch.name !== undefined) out.name = patch.name;
   if (patch.color !== undefined) out.color = patch.color;
   if (patch.colorSecondary !== undefined) out.colorSecondary = patch.colorSecondary;
@@ -528,6 +530,15 @@ function RoleEditor({
             </span>
           </label>
 
+          {isOwner && !role.isDefault && (
+            <label className="field field--row">
+              <input type="checkbox" checked={role.isStaff ?? false} disabled={!editable}
+                onChange={(event) => onPatch({ isStaff: event.target.checked, ...(event.target.checked ? { reputationThreshold: null } : {}) })} />
+              <span><span className="field__label">Give this role Team access</span>
+                <span className="field__hint">Members you assign this role can enter private Team spaces. Only the owner can enable this; reputation never grants Team access.</span></span>
+            </label>
+          )}
+
           {isOwner && (
             <label className="field field--row">
               <input
@@ -552,8 +563,9 @@ function RoleEditor({
               type="number"
               min={0}
               placeholder="never"
+              key={`${role.id}-${role.isStaff}`}
               defaultValue={role.reputationThreshold ?? ''}
-              disabled={!editable}
+              disabled={!editable || role.isStaff}
               onBlur={(event) => {
                 const raw = event.target.value.trim();
                 const value = raw === '' ? null : Number(raw);

@@ -268,3 +268,5 @@
 .livepanel__icons [data-off] {
   color: var(--danger);
 }
+
+.live__preview { margin: 12px 24px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; color: var(--text-muted); font-size: 13px; line-height: 1.5; }

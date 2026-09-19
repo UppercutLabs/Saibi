@@ -24,7 +24,7 @@ import { ServerMark } from '../shell/ServerMark';
 import { Avatar } from '../ui/Avatar';
 import { EditProfile } from './EditProfile';
 import { CommunityAffiliation } from './CommunityAffiliation';
-import { Chip, Modal, ReputationBadge, RoleBadge } from '../ui/primitives';
+import { Button, Chip, Modal, ReputationBadge, RoleBadge } from '../ui/primitives';
 import './profile.css';
 
 const ACHIEVEMENT_ICON: Record<AchievementIcon, ReactNode> = {
@@ -44,7 +44,7 @@ const ACHIEVEMENT_ICON: Record<AchievementIcon, ReactNode> = {
  * because a thing you did somewhere still happened.
  */
 export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () => void }) {
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
   const member = memberById(memberId);
   const isSelf = memberId === state.currentMemberId;
   const standing = useMemberStanding(memberId);
@@ -107,6 +107,8 @@ export function ProfileModal({ memberId, onClose }: { memberId: ID; onClose: () 
           <p className="profile__bio">{member.bio}</p>
         </>
       )}
+
+      {isSelf && <Button size="sm" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'attachment-storage'}})}>Your files and storage</Button>}
 
       <div className="profile__grid">
         <section className="profile__section">

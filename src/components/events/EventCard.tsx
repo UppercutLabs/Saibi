@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import { setRsvp as saveRsvp } from '../../adapters/community-objects';
+import { downloadCalendar } from '../../lib/calendar';
+import { EventRecap } from './EventRecap';
 import {
   ArrowsClockwiseIcon,
   CalendarBlankIcon,
@@ -40,7 +44,9 @@ export function EventCard({
   variant?: 'lead' | 'default';
   compact?: boolean;
 }) {
-  const { state, dispatch } = useStore();
+  const { state, dispatch, reload } = useStore();
+  const [rsvpBusy,setRsvpBusy]=useState(false);
+  const [rsvpError,setRsvpError]=useState('');
   const permissions = usePermissions();
 
   const rsvp = state.rsvps[event.id] ?? 'not-going';
@@ -65,15 +71,15 @@ export function EventCard({
       permissions.can('events.checkIn') ||
       permissions.can('events.approve'));
 
-  const setRsvp = (next: RsvpState) => {
-    dispatch({ type: 'set-rsvp', eventId: event.id, state: next });
-    dispatch({
-      type: 'push-toast',
-      toast:
-        next === 'going'
-          ? { title: `You are going to ${event.title}`, detail: event.venue, tone: 'success' }
-          : { title: `Cancelled your place at ${event.title}`, tone: 'info' },
-    });
+  const setRsvp = async (next: RsvpState) => {
+    if(rsvpBusy)return;setRsvpBusy(true);setRsvpError('');
+    try {
+      const settled=/^[0-9a-f-]{36}$/i.test(event.id)?await saveRsvp(event.id,next):next==='going'&&full?'waitlisted':next;
+      dispatch({type:'settled-rsvp',eventId:event.id,state:settled});
+      dispatch({type:'push-toast',toast:{title:settled==='going'?`You're going to ${event.title}`:settled==='waitlisted'?'You’re on the waitlist':'Your place is cancelled',tone:'success'}});
+      if(/^[0-9a-f-]{36}$/i.test(event.id))reload();
+    }catch(e){setRsvpError(e instanceof Error?e.message:'Your RSVP did not save. Try again.');}
+    finally{setRsvpBusy(false);}
   };
 
   return (
@@ -180,7 +186,7 @@ export function EventCard({
             )}
           </div>
 
-          <div className="event__actions">
+          <div className="event__actions" aria-busy={rsvpBusy}>
             {mayRunDoor && (
               <Button
                 variant="ghost"
@@ -234,15 +240,14 @@ export function EventCard({
               )
             ) : approved ? (
               rsvp === 'going' ? (
-                <Button variant="secondary" size="sm" onClick={() => setRsvp('not-going')}>
+                <Button variant="secondary" size="sm" disabled={rsvpBusy} onClick={() => void setRsvp('not-going')}>
                   Going
                 </Button>
               ) : (
                 <Button
                   variant="primary"
                   size="sm"
-                  disabled={full}
-                  onClick={() => setRsvp(full ? 'waitlisted' : 'going')}
+                  disabled={rsvpBusy} onClick={() => void setRsvp(full ? 'waitlisted' : 'going')}
                 >
                   {full ? 'Join the waiting list' : 'Join'}
                 </Button>
@@ -251,6 +256,9 @@ export function EventCard({
           </div>
         </footer>
       </div>
+      {rsvpError&&<p role="alert">{rsvpError}</p>}
+      {approved&&<div className="event__calendar-actions"><Button size="sm" onClick={()=>downloadCalendar(event)}>Add to calendar</Button>{event.joinUrl&&/^https:\/\//.test(event.joinUrl)&&<a className="btn btn--secondary btn--sm" href={event.joinUrl} target="_blank" rel="noopener noreferrer">Join online</a>}</div>}
+      {!compact&&<EventRecap event={event} mayEdit={mayRunDoor}/>}
     </article>
   );
 }

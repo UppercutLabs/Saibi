@@ -3,7 +3,9 @@ import { GitHubChangeCard } from '../repo/GitHubChangeCard';
 import { useEffect, useRef, useState } from 'react';
 import { CodeIcon, LockSimpleIcon, PaperPlaneRightIcon, PlusCircleIcon, SmileyIcon, XIcon } from '@phosphor-icons/react';
 
-import { MAX_ATTACHMENT_BYTES, attachmentPath, isSafeAttachment, uploadPublicFile } from '../../adapters/assets';
+import { MAX_ATTACHMENT_BYTES, isSafeAttachment } from '../../adapters/assets';
+import { spaceById } from '../../data/servers';
+import { uploadMessageAttachment } from '../../adapters/attachments';
 import { serverEmoji } from '../../data/cosmetics';
 import { sibStickerMessage, sibStickers, type SibSticker } from '../../data/sib';
 import { useStore } from '../../state/store';
@@ -122,6 +124,8 @@ export function Composer({
       await onSend(body, snippet);
       setSnippet(undefined);
       setSnippetOpen(false);
+    } catch (error) {
+      dispatch({ type: 'push-toast', toast: { title: 'Message did not send', detail: error instanceof Error ? error.message : 'Your draft is still here. Try again.', tone: 'warning' } });
     } finally {
       setSending(false);
       textarea.current?.focus();
@@ -134,6 +138,8 @@ export function Composer({
     setEmojiOpen(false);
     try {
       await onSend(sibStickerMessage(sticker));
+    } catch (error) {
+      dispatch({ type: 'push-toast', toast: { title: 'Message did not send', detail: error instanceof Error ? error.message : 'Your draft is still here. Try again.', tone: 'warning' } });
     } finally {
       setSending(false);
       textarea.current?.focus();
@@ -141,13 +147,12 @@ export function Composer({
   };
 
   /**
-   * An attachment is uploaded to storage and its public URL appended to the
-   * draft, so it travels as part of the message rather than as a second kind of
-   * object the renderer would have to know about.
+   * The draft holds a private attachment reference. Sending the message binds
+   * that reference to its destination; downloads recheck access each time.
    */
   const attach = async (file: File) => {
     if (!isSafeAttachment(file)) {
-      dispatch({ type: 'push-toast', toast: { title: 'That file type cannot be shared', detail: 'HTML, SVG and JavaScript files cannot be hosted as public attachments.', tone: 'warning' } });
+      dispatch({ type: 'push-toast', toast: { title: 'That file type cannot be shared', detail: 'Use a code snippet for HTML, SVG or JavaScript source.', tone: 'warning' } });
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
@@ -164,10 +169,9 @@ export function Composer({
 
     setUploading(true);
     try {
-      const url = await uploadPublicFile(
-        attachmentPath(state.currentMemberId, file),
-        file,
-      );
+      const url = await uploadMessageAttachment(file, target.kind === 'conversation'
+        ? { conversationId: state.activeConversationId ?? undefined }
+        : { spaceId: state.activeSpaceIdByServer[state.activeServerId] });
       onChange(`${value}${value && !value.endsWith(' ') ? ' ' : ''}${url} `);
       textarea.current?.focus();
     } catch (error) {
@@ -377,6 +381,7 @@ export function Composer({
         </div>
       </div>
       <p className="composer__hint">
+        <span className="composer__audience"><LockSimpleIcon size={12} /> {target.kind === 'conversation' ? 'Private conversation' : spaceById(state.activeSpaceIdByServer[state.activeServerId])?.audience === 'team' ? 'Team only' : 'Community · space access rules apply'}</span>
         <kbd>Enter</kbd> to send, <kbd>Shift</kbd> <kbd>Enter</kbd> for a new line
       </p>
     </div>

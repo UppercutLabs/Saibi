@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CopyIcon, PlusIcon, ProhibitIcon } from '@phosphor-icons/react';
 
 import { createInvite, listInvites, revokeInvite, type InviteRow } from '../../adapters/shell';
+import { inviteLink } from '../../adapters/invites';
 import { memberById } from '../../data/members';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -81,7 +82,7 @@ export function InvitesPanel() {
 
   const copy = async (code: string) => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/invite/${code}`);
+      await navigator.clipboard.writeText(inviteLink(code));
       dispatch({
         type: 'push-toast',
         toast: { title: 'Invite link copied', detail: code, tone: 'success' },
@@ -119,9 +120,9 @@ export function InvitesPanel() {
   return (
     <div className="roleedit__body">
       <p className="settings__hint">
-        An invite code is how somebody joins. They land with the server’s default role, which is what
-        decides whether a new arrival can post at all — worth checking on the Roles tab before you
-        send one out.
+        Invite links let people join this server before launch, without the waitlist. They sign in
+        or create an account with GitHub, then confirm joining. New members receive the default role
+        from your Roles settings.
       </p>
 
       {mayManage && (
@@ -189,7 +190,7 @@ export function InvitesPanel() {
             const status = stateOf(invite);
             return (
               <li key={invite.code}>
-                <code className="invites__code">{invite.code}</code>
+                <input className="invites__code" aria-label={`Invite link ${invite.code}`} value={inviteLink(invite.code)} readOnly onFocus={(event) => event.target.select()} />
                 <Chip tone={status.tone}>{status.label}</Chip>
                 <span className="invites__meta">
                   {invite.uses}

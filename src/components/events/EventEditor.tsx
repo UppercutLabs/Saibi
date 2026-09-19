@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { activeSpaceId } from '../../state/selectors';
+import { spaceById } from '../../data/servers';
 import { createEvent, deleteEvent } from '../../adapters/community-objects';
 import { serverById } from '../../data/servers';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -48,6 +50,10 @@ export function EventEditor({ eventId, onClose }: { eventId: ID | null; onClose:
   const [duration, setDuration] = useState(existing?.durationMinutes ?? 120);
   const [venue, setVenue] = useState(existing?.venue ?? '');
   const [address, setAddress] = useState(existing?.address ?? '');
+  const [joinUrl,setJoinUrl]=useState(existing?.joinUrl??'');
+  const [repeat,setRepeat]=useState<'once'|'weekly'|'monthly'>('once');
+  const [repeatCount,setRepeatCount]=useState(4);
+  const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [capacity, setCapacity] = useState(existing?.capacity ?? 30);
   const [chapterId, setChapterId] = useState<ID | null>(existing?.chapterId ?? null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +68,11 @@ export function EventEditor({ eventId, onClose }: { eventId: ID | null; onClose:
     setError(null);
     try {
       const event = await createEvent({
+        id:existing?.id,
+        timezone,joinUrl,repeat,repeatCount,
         serverId: server.id,
+        spaceId: existing?.spaceId ?? (['event','chapter'].includes(spaceById(activeSpaceId(state))?.type ?? '') ? activeSpaceId(state) : undefined),
+        audience: existing?.audience ?? spaceById(activeSpaceId(state))?.audience ?? 'community',
         chapterId,
         title: title.trim(),
         summary: summary.trim(),
@@ -79,7 +89,7 @@ export function EventEditor({ eventId, onClose }: { eventId: ID | null; onClose:
       dispatch({
         type: 'push-toast',
         toast: {
-          title: mayApprove ? 'Event scheduled' : 'Proposal sent',
+          title: existing ? 'Gathering updated' : repeat!=='once' ? `${repeatCount} gatherings scheduled` : mayApprove ? 'Event scheduled' : 'Proposal sent',
           detail: mayApprove
             ? 'It is on the calendar and open for RSVPs.'
             : 'Somebody with approval rights will see it in the events space.',
@@ -124,6 +134,9 @@ export function EventEditor({ eventId, onClose }: { eventId: ID | null; onClose:
           void submit();
         }}
       >
+        <p className="field__hint">Times are shown in {timezone}.{existing?.seriesId ? ' Editing changes this occurrence only.' : ''}</p>
+        {!existing&&<div className="field"><label className="field__label" htmlFor="gathering-repeat">Repeat</label><select id="gathering-repeat" className="field__input" value={repeat} onChange={(e)=>setRepeat(e.target.value as typeof repeat)}><option value="once">Once</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select>{repeat!=='once'&&<label className="field__hint">Number of occurrences <input type="number" min={2} max={12} value={repeatCount} onChange={(e)=>setRepeatCount(Number(e.target.value))}/></label>}</div>}
+        <label className="field"><span className="field__label">Online meeting link (optional)</span><input className="field__input" type="url" placeholder="https://…" value={joinUrl} onChange={(e)=>setJoinUrl(e.target.value)}/></label>
         <label className="field">
           <span className="field__label">Title</span>
           <input

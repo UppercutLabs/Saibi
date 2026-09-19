@@ -15,9 +15,9 @@ import type {
 import { themes as themeFixtures } from '../data/themes';
 import { loadObjects, type ObjectsSnapshot } from './community-objects';
 import { loadPassport } from './passport';
-import { deriveUnread, loadReactions, loadReads } from './presence';
+import { loadReads } from './presence';
+import { loadUnreadSummary } from './message-history';
 import { loadSupport } from './support';
-import { attachOrbitDemo } from '../data/orbit';
 import { loadMemberAffiliations } from './affiliations';
 import {
   defaultSpaceId,
@@ -108,10 +108,9 @@ function emptySnapshot(user: User): CommunitySnapshot {
   };
 }
 
-function withOrbitDemo(snapshot: CommunitySnapshot): CommunitySnapshot {
-  // Orbit is mock data shown to everyone. Live hydrate would otherwise leave a
-  // brand-new account with an empty rail, and wipe any fixture-only community.
-  return attachOrbitDemo(snapshot);
+export async function loadDemoCommunity():Promise<CommunitySnapshot> {
+  const {attachOrbitDemo}=await import('../data/orbit');
+  return attachOrbitDemo(emptySnapshot({ id:'demo-viewer',created_at:'2026-01-01T00:00:00Z',user_metadata:{user_name:'you',full_name:'You'},app_metadata:{},aud:'authenticated' } as User));
 }
 
 /**
@@ -133,7 +132,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
 
   const mine = (myMemberships ?? []) as MembershipRow[];
   const serverIds = [...new Set(mine.map((row) => row.server_id))];
-  if (serverIds.length === 0) return withOrbitDemo(emptySnapshot(user));
+  if (serverIds.length === 0) return emptySnapshot(user);
 
   const [serversRes, catsRes, spacesRes, allMemRes] = await Promise.all([
     supabase.from('servers').select('*').in('id', serverIds),
@@ -154,12 +153,6 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
 
   const { data: profiles, error: profErr } = await supabase.from('profiles').select('*').in('id', memberIds);
   if (profErr) throw profErr;
-
-  const spaceIds = spaceRows.map((row) => row.id);
-  const messagesRes = spaceIds.length
-    ? await supabase.from('messages').select('*').in('space_id', spaceIds).order('sent_at')
-    : { data: [] as MessageRow[], error: null };
-  if (messagesRes.error) throw messagesRes.error;
 
   const articlesRes = await supabase.from('knowledge_articles').select('*').in('server_id', serverIds).order('created_at', { ascending: false });
   if (articlesRes.error) throw articlesRes.error;
@@ -214,26 +207,13 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     reputation[membership.serverId][membership.memberId] = membership.reputation;
   }
 
-  let messages = ((messagesRes.data ?? []) as MessageRow[]).map(mapMessage);
-  const messageIds = messages.map((message) => message.id);
-  if (messageIds.length) {
-    const repsRes = await supabase.from('message_reps').select('message_id, from_user_id').in('message_id', messageIds);
-    if (repsRes.error && !isMissingTable(repsRes.error)) throw repsRes.error;
-    const byMessage = new Map<string, ID[]>();
-    for (const row of (repsRes.data ?? []) as { message_id: string; from_user_id: string }[]) {
-      byMessage.set(row.message_id, [...(byMessage.get(row.message_id) ?? []), row.from_user_id]);
-    }
-    messages = messages.map((message) => ({
-      ...message,
-      repFromIds: byMessage.get(message.id) ?? [],
-    }));
-  }
+  const messages: Message[] = [];
 
   // Reactions, read state, the support loop and the community objects. Each is
   // tolerated as missing so the client keeps working between a deploy and the
   // migration that backs it.
-  const [reactionMap, reads, questions, objects] = await Promise.all([
-    loadReactions(messageIds).catch(tolerate(new Map())),
+  const [unread, reads, questions, objects] = await Promise.all([
+    loadUnreadSummary(),
     loadReads(user.id).catch(tolerate<Record<ID, string>>({})),
     loadSupport(serverIds).catch(tolerate<SupportQuestion[]>([])),
     loadObjects(serverIds, user.id, defaultThemeTokens()).catch(
@@ -251,27 +231,6 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     ),
   ]);
 
-  messages = messages.map((message) => ({
-    ...message,
-    reactions: reactionMap.get(message.id) ?? [],
-  }));
-
-  const me = members.find((member) => member.id === user.id);
-  const unread = deriveUnread({
-    spaceIds: spaces.map((space) => space.id),
-    // Conversation messages share the array but belong to no space, so unread
-    // for a space is derived from space messages only.
-    // Space messages with a real author. An agent message is nobody's unread:
-    // it was written because somebody in the space asked for it.
-    messages: messages.filter(
-      (message): message is typeof message & { spaceId: ID; authorId: ID } =>
-        message.spaceId !== null && message.authorId !== null,
-    ),
-    reads,
-    memberId: user.id,
-    handle: me?.handle ?? 'member',
-  });
-
   // Stamps ride the same hydrate as everything else, but they are the one set
   // that reaches outside the member's own servers: a passport shows what was
   // earned anywhere.
@@ -288,7 +247,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
     ? []
     : ((ledgerRes.data ?? []) as LedgerRow[]).map(mapLedgerEntry);
 
-  return withOrbitDemo({
+  return {
     currentMemberId: user.id,
     members,
     servers,
@@ -322,7 +281,7 @@ export async function loadCommunity(user: User): Promise<CommunitySnapshot> {
       bannerId: (me2(profiles, user.id)?.equipped_banner_id as ID | null) ?? null,
       badgeIds: (me2(profiles, user.id)?.equipped_badge_ids as ID[] | null) ?? [],
     },
-  });
+  };
 }
 
 /** The signed-in member's raw profile row, for the columns `mapMember` drops. */
@@ -386,21 +345,25 @@ export async function sendLiveMessage(input: {
   return mapMessage(data as MessageRow);
 }
 
-export function subscribeMessages(onMessage: (message: Message) => void): () => void {
-  const channel = supabase
-    .channel('saibi-messages')
-    .on(
-      'postgres_changes',
-      { event: 'INSERT', schema: 'public', table: 'messages' },
-      (payload) => {
-        onMessage(mapMessage(payload.new as MessageRow));
-      },
-    )
-    .subscribe();
-
-  return () => {
-    void supabase.removeChannel(channel);
-  };
+export function subscribeMessages(callbacks: {
+  receive: (message: Message, inserted: boolean) => void;
+  remove: (id: ID) => void;
+  reactions: (id: ID | null) => void;
+  reconnect: () => void;
+}): () => void {
+  let connected = false;
+  const channel = supabase.channel('saibi-messages')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload) => {
+      if (payload.eventType === 'DELETE') callbacks.remove(payload.old.id as ID);
+      else callbacks.receive(mapMessage(payload.new as MessageRow), payload.eventType === 'INSERT');
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reactions' }, (payload) => {
+      // DELETE under RLS may carry only a key; refetch visible reactions.
+      callbacks.reactions(('message_id' in payload.new ? payload.new.message_id : 'message_id' in payload.old ? payload.old.message_id : null) as ID | null);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reps' }, () => callbacks.reconnect())
+    .subscribe((status) => { if (status === 'SUBSCRIBED') { if (connected) callbacks.reconnect(); connected = true; } });
+  return () => { void supabase.removeChannel(channel); };
 }
 
 /**
@@ -411,17 +374,27 @@ export function subscribeMessages(onMessage: (message: Message) => void): () => 
  * reconciliation. If structure traffic ever becomes high-volume, this seam can
  * move to database Broadcast without changing the store or any component.
  */
-export function subscribeCommunityStructure(onChange: () => void): () => void {
+export function subscribeCommunityStructure(memberId: ID, onChange: (accessChanged?:boolean) => void): () => void {
+  const changed=()=>onChange(false);
   const channel = supabase
     .channel('saibi-community-structure')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'servers' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_sync_state', filter: `user_id=eq.${memberId}` }, () => onChange(true))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'roles' }, changed)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'member_roles' }, changed)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'servers' }, changed)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'server_categories' },
-      onChange,
+      changed,
     )
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'spaces' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'spaces' }, changed)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships' }, changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'events'},changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'event_attendees'},changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'support_questions'},changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'support_answers'},changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'knowledge_articles'},changed)
+    .on('postgres_changes',{event:'*',schema:'public',table:'repositories'},changed)
     .subscribe();
 
   return () => {
@@ -461,6 +434,8 @@ export async function updateProfile(
 }
 
 export async function createKnowledgeArticle(input: {
+  spaceId?: ID;
+  audience?: 'team' | 'community';
   serverId: ID;
   title: string;
   body: string;
@@ -471,6 +446,8 @@ export async function createKnowledgeArticle(input: {
     .from('knowledge_articles')
     .insert({
       server_id: input.serverId,
+      space_id: input.spaceId ?? null,
+      audience: input.audience ?? 'community',
       title: input.title,
       body: input.body,
       summary: input.summary,
@@ -484,6 +461,10 @@ export async function createKnowledgeArticle(input: {
 }
 
 interface ArticleRow {
+  audience?: 'team' | 'community';
+  space_id?: string | null;
+  tags?: string[];
+  source_question_id?: string | null;
   id: string;
   server_id: string;
   title: string;
@@ -495,12 +476,15 @@ interface ArticleRow {
 
 export function mapArticle(row: ArticleRow): import('../types/domain').KnowledgeArticle {
   return {
+    audience: row.audience ?? 'community',
+    spaceId: row.space_id ?? undefined,
+    sourceQuestionId: row.source_question_id ?? undefined,
     id: row.id,
     serverId: row.server_id,
     title: row.title,
     summary: row.summary || row.body.split('\n')[0].slice(0, 160),
     body: row.body,
-    tags: [],
+    tags: row.tags ?? [],
     promotedById: row.promoted_by || row.server_id,
     promotedAt: row.created_at,
   };
@@ -509,6 +493,7 @@ export function mapArticle(row: ArticleRow): import('../types/domain').Knowledge
 /* ------------------------------------------------------------------- roles */
 
 export interface RoleDraft {
+  isStaff?: boolean;
   name: string;
   color: string | null;
   colorSecondary: string | null;
@@ -523,6 +508,7 @@ export interface RoleDraft {
 
 function roleToRow(patch: Partial<RoleDraft>) {
   const row: Record<string, unknown> = {};
+  if (patch.isStaff !== undefined) row.is_staff = patch.isStaff;
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.color !== undefined) row.color = patch.color;
   if (patch.colorSecondary !== undefined) row.color_secondary = patch.colorSecondary;
@@ -649,6 +635,6 @@ export async function deleteMessage(messageId: ID): Promise<void> {
 }
 
 export async function setMessagePinned(messageId: ID, pinned: boolean): Promise<void> {
-  const { error } = await supabase.from('messages').update({ pinned }).eq('id', messageId);
+  const { error } = await supabase.rpc('pin_message', { p_message: messageId, p_pinned: pinned });
   if (error) throw error;
 }

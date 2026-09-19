@@ -16,9 +16,12 @@ import { createInvite, createServer, redeemInvite } from '../../adapters/shell';
 import { updateProfile } from '../../adapters/community';
 import { memberById, patchMember } from '../../data/members';
 import { servers } from '../../data/servers';
-import { isOrbitServer } from '../../data/orbit';
+import { isOrbitServer } from '../../data/orbitIdentity';
 import { useStore } from '../../state/store';
 import { WelcomeLayout } from './AuthGate';
+import { InvitePreview } from './InvitePreview';
+import { useInvitePreview } from '../../hooks/useInvitePreview';
+import { inviteLink } from '../../adapters/invites';
 
 function messageOf(cause: unknown, fallback: string): string {
   if (cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string')
@@ -50,6 +53,7 @@ export function Onboarding({
   const [copied, setCopied] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const invitation = useInvitePreview(step === 'join' && /^[A-Z2-9]{8}$/.test(normalizeInvite(code)) ? code : undefined);
 
   useEffect(() => {
     heading.current?.focus();
@@ -85,7 +89,7 @@ export function Onboarding({
         const id = await redeemInvite(cleanCode);
         setResult({
           id,
-          name: servers.find((server) => server.id === id)?.name ?? 'Your community',
+          name: invitation.preview?.name ?? servers.find((server) => server.id === id)?.name ?? 'Your community',
           created: false,
         });
       }
@@ -117,7 +121,7 @@ export function Onboarding({
           expiresInHours: 168,
           maxUses: null,
         });
-        link = `${window.location.origin}/invite/${row.code}`;
+        link = inviteLink(row.code);
         setInvite(link);
       }
       try {
@@ -275,7 +279,7 @@ export function Onboarding({
             <p className="welcome__lede">
               {step === 'create'
                 ? 'Start with a name. You can add your branding, spaces and finishing touches inside.'
-                : 'Paste your invitation and we’ll get you to the right place.'}
+                : initialIntent?.code ? 'Your invitation is saved. Confirm your name and join the community.' : 'Paste your invitation and we’ll get you to the right place.'}
             </p>
             <form
               className="onboarding__form"
@@ -328,6 +332,7 @@ export function Onboarding({
                 </>
               ) : (
                 <>
+                  <InvitePreview invitation={invitation} />
                   <label>
                     Invite link or code
                     <input

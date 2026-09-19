@@ -1,11 +1,10 @@
+import { saveItem } from '../../adapters/collections';
 import {
   ArrowBendUpLeftIcon,
   AtIcon,
   BookmarkSimpleIcon,
-  BookOpenTextIcon,
   CalendarPlusIcon,
   ChatTeardropTextIcon,
-  CheckCircleIcon,
   CopyIcon,
   FlagIcon,
   GearSixIcon,
@@ -23,6 +22,10 @@ import {
 } from '@phosphor-icons/react';
 import type { Dispatch } from 'react';
 
+import { CURRENT_MEMBER_ID } from '../../data/members';
+import { markRead } from '../../adapters/presence';
+import { destinationUrl } from '../../lib/destinations';
+import { spaceById } from '../../data/servers';
 import { deleteMessage, setMessagePinned } from '../../adapters/community';
 import { linkRepositoryTo } from '../../adapters/community-objects';
 import { banMember, kickMember, timeoutMember } from '../../adapters/shell';
@@ -33,12 +36,10 @@ import type { MenuSpec } from './types';
 import { isPlatformAdminSpace } from '../../lib/platform';
 
 const copy = (text: string, dispatch: Dispatch<Action>, what: string) => {
-  void navigator.clipboard?.writeText(text);
-  dispatch({ type: 'push-toast', toast: { title: `${what} copied`, tone: 'success' } });
+  void navigator.clipboard.writeText(text).then(() => {
+    dispatch({ type: 'push-toast', toast: { title: `${what} copied`, tone: 'success' } });
+  }).catch(() => dispatch({type:'push-toast',toast:{title:'Could not copy',detail:'Your browser blocked clipboard access. Try again from a secure browser tab.',tone:'warning'}}));
 };
-
-const notWired = (dispatch: Dispatch<Action>, title: string) =>
-  dispatch({ type: 'push-toast', toast: { title, tone: 'info' } });
 
 /* ------------------------------------------------------------------ message */
 
@@ -79,8 +80,9 @@ export function messageMenu(
         id: 'copy-link',
         label: 'Copy link to message',
         icon: <LinkSimpleIcon />,
-        onSelect: () => copy(`saibi.app/m/${message.id}`, dispatch, 'Link'),
+        onSelect: () => copy(new URL(destinationUrl({serverId:message.spaceId ? spaceById(message.spaceId)?.serverId : undefined,spaceId:message.spaceId ?? undefined,conversationId:message.conversationId ?? undefined,target:{kind:'message',id:message.id}}),window.location.origin).toString(), dispatch, 'Link'),
       },
+      {id:'save',label:'Save to collection',icon:<BookmarkSimpleIcon/>,onSelect:()=>{void saveItem(CURRENT_MEMBER_ID,'message',message.id).then(()=>dispatch({type:'push-toast',toast:{title:'Saved to your collection',tone:'success'}})).catch(e=>dispatch({type:'push-toast',toast:{title:'Could not save',detail:e.message,tone:'warning'}}));}},
       ...serverOnly([
       { kind: 'separator', id: 'sep-1' } as const,
       {
@@ -105,22 +107,6 @@ export function messageMenu(
             });
           });
         },
-      },
-      {
-        id: 'solution',
-        label: 'Mark as the solution',
-        icon: <CheckCircleIcon />,
-        disabled: true,
-        disabledReason: 'Solutions are marked on a question in the support forum, not in chat.',
-        onSelect: () => {},
-      },
-      {
-        id: 'knowledge',
-        label: 'Add to the knowledge base',
-        icon: <BookOpenTextIcon />,
-        disabled: !permissions.can('knowledge.promote'),
-        disabledReason: 'Only moderators may promote content, and never automatically.',
-        onSelect: () => notWired(dispatch, 'Promotion starts from a solved question'),
       },
       {
         id: 'award',
@@ -364,13 +350,16 @@ export function spaceMenu(
         id: 'mark-read',
         label: 'Mark as read',
         icon: <BookmarkSimpleIcon />,
-        onSelect: () => dispatch({ type: 'select-space', spaceId: space.id }),
+        onSelect: () => {
+          const at=new Date().toISOString();
+          void markRead(CURRENT_MEMBER_ID,space.id,at).then(()=>dispatch({type:'mark-read',spaceId:space.id,at})).catch(()=>dispatch({type:'push-toast',toast:{title:'Could not mark this space as read',tone:'warning'}}));
+        },
       },
       {
         id: 'copy-link',
         label: 'Copy link',
         icon: <LinkSimpleIcon />,
-        onSelect: () => copy(`saibi.app/s/${space.id}`, dispatch, 'Link'),
+        onSelect: () => copy(new URL(destinationUrl({serverId:space.serverId,spaceId:space.id}),window.location.origin).toString(), dispatch, 'Link'),
       },
       { kind: 'separator', id: 'sep-1' },
       {

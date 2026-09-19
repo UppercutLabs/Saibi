@@ -1,7 +1,6 @@
 import { publishedGitHubChanges } from '../lib/publishedGitHubChange';
 import { supabase } from '../lib/supabase';
-import { isOrbitServer } from '../data/orbit';
-import { addOrbitUpdate, loadOrbitUpdates, publishOrbitUpdate } from '../data/orbitContent';
+import { isOrbitServer } from '../data/orbitIdentity';
 import type {
   CommunityUpdate,
   CommunityUpdateAudience,
@@ -13,6 +12,9 @@ import type {
 interface CommunityUpdateRow {
   id: string;
   server_id: string;
+  space_id?: string | null;
+  discussion_space_id?: string | null;
+  discussion_message_id?: string | null;
   author_id: string | null;
   title: string;
   body: string;
@@ -26,9 +28,12 @@ interface CommunityUpdateRow {
   updated_at: string;
 }
 
-const mapUpdate = (row: CommunityUpdateRow): CommunityUpdate => ({
+export const mapUpdate = (row: CommunityUpdateRow): CommunityUpdate => ({
   id: row.id,
   serverId: row.server_id,
+  spaceId: row.space_id ?? undefined,
+  discussionSpaceId: row.discussion_space_id ?? undefined,
+  discussionMessageId: row.discussion_message_id ?? undefined,
   authorId: row.author_id ?? undefined,
   title: row.title,
   body: row.body,
@@ -43,7 +48,7 @@ const mapUpdate = (row: CommunityUpdateRow): CommunityUpdate => ({
 });
 
 export async function loadCommunityUpdates(serverId: ID): Promise<CommunityUpdate[]> {
-  if (isOrbitServer(serverId)) return loadOrbitUpdates();
+  if (isOrbitServer(serverId)) return (await import('../data/orbitContent')).loadOrbitUpdates();
 
   const { data, error } = await supabase
     .from('community_updates')
@@ -56,6 +61,9 @@ export async function loadCommunityUpdates(serverId: ID): Promise<CommunityUpdat
 }
 
 export async function createCommunityUpdate(input: {
+  id?: ID;
+  reviewed?: boolean;
+  discussionSpaceId?: ID;
   serverId: ID;
   authorId: ID;
   title: string;
@@ -68,8 +76,8 @@ export async function createCommunityUpdate(input: {
 }): Promise<CommunityUpdate> {
   const now = new Date().toISOString();
   if (isOrbitServer(input.serverId)) {
-    return addOrbitUpdate({
-      id: `update-orbit-${crypto.randomUUID()}`,
+    return (await import('../data/orbitContent')).addOrbitUpdate({
+      id: input.id ?? `update-orbit-${crypto.randomUUID()}`,
       serverId: input.serverId,
       authorId: input.authorId,
       title: input.title.trim(),
@@ -85,41 +93,23 @@ export async function createCommunityUpdate(input: {
     });
   }
 
-  const { data, error } = await supabase
-    .from('community_updates')
-    .insert({
-      server_id: input.serverId,
-      author_id: input.authorId,
-      title: input.title.trim(),
-      body: input.body.trim(),
-      audience: input.audience,
-      status: input.status,
-      github_url: input.githubUrl?.trim() || null,
-      github_changes: publishedGitHubChanges(input.githubChanges),
-      event_id: input.eventId || null,
-      published_at: input.status === 'published' ? now : null,
-      updated_at: now,
-    })
-    .select('*')
-    .single();
+  const { data, error } = await supabase.rpc('save_community_update', {
+    p_id: input.id ?? null, p_server: input.serverId,
+    p_document: { title: input.title.trim(), body:input.body.trim(),audience:input.audience,
+      githubUrl:input.githubUrl?.trim() || null, githubChanges:publishedGitHubChanges(input.githubChanges),
+      eventId:input.eventId || null,discussionSpaceId:input.discussionSpaceId || null },
+    p_publish:input.status==='published',p_reviewed:input.reviewed ?? false,
+  });
   if (error) throw error;
   return mapUpdate(data as CommunityUpdateRow);
 }
 
 export async function publishCommunityUpdate(id: ID): Promise<CommunityUpdate> {
   if (id.startsWith('update-orbit-')) {
-    const update = publishOrbitUpdate(id);
+    const update = (await import('../data/orbitContent')).publishOrbitUpdate(id);
     if (!update) throw new Error('That Orbit update could not be found.');
     return update;
   }
 
-  const now = new Date().toISOString();
-  const { data, error } = await supabase
-    .from('community_updates')
-    .update({ status: 'published', published_at: now, updated_at: now })
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error) throw error;
-  return mapUpdate(data as CommunityUpdateRow);
+  throw new Error('Open the draft and review its audience before publishing.');
 }

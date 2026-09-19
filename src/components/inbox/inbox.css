@@ -1,0 +1,17 @@
+.inbox__intro { color: var(--text-muted); margin: 0 0 20px; }
+.inbox__tools { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:12px 0; }
+.inbox__tools label { display:flex; align-items:center; gap:8px; }
+.inbox__preferences { display:grid; gap:8px; padding:16px; margin:16px 0; background:var(--bg-secondary); border-radius:12px; font-size:13px; }
+.inbox__preferences select { width:100%; padding:10px; background:var(--bg-primary); color:var(--text-primary); border:1px solid var(--border); border-radius:6px; }
+.inbox__list { list-style:none; padding:0; margin:0; }
+.inbox__list li+li { border-top:1px solid var(--border); }
+.inbox__list button { display:flex; align-items:center; gap:12px; padding:18px 8px; width:100%; border:0; background:none; color:var(--text-primary); text-align:left; cursor:pointer; }
+.inbox__list button:hover { background:var(--bg-secondary); }
+.inbox__list strong,.inbox__list small { display:block; }
+.inbox__list small { color:var(--text-muted); margin-top:6px; }
+.inbox__dot { width:7px; height:7px; border-radius:50%; flex:none; }
+[data-unread]>.inbox__dot { background:var(--accent); }
+.inbox-badge { position:absolute; inset:-4px -5px auto auto; min-width:17px; padding:1px 3px; background:var(--accent); color:white; border-radius:8px; font-size:10px; line-height:15px; }
+.focused-item__tools { display:flex; justify-content:flex-end; margin-bottom:12px; }
+.search__filter { display:flex; gap:8px; align-items:center; padding:12px 0; }
+.search__filter select { padding:6px; background:var(--bg-secondary); color:var(--text-primary); border:1px solid var(--border); border-radius:6px; }

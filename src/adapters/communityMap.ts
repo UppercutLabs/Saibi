@@ -52,6 +52,7 @@ export interface CategoryRow {
 }
 
 export interface SpaceRow {
+  audience?: 'team' | 'community';
   id: string;
   server_id: string;
   category_id: string | null;
@@ -73,6 +74,7 @@ export interface MembershipRow {
 }
 
 export interface RoleRow {
+  is_staff?: boolean;
   id: string;
   server_id: string;
   name: string;
@@ -161,6 +163,7 @@ export function mapMember(row: ProfileRow, serverIds: ID[]): Member {
 export function mapSpace(row: SpaceRow): Space {
   const type = SPACE_TYPES.includes(row.type as SpaceType) ? (row.type as SpaceType) : 'chat';
   return {
+    audience: row.audience ?? 'community',
     id: row.id,
     serverId: row.server_id,
     type,
@@ -248,6 +251,7 @@ export function mapRole(row: RoleRow): Role {
   const known = new Set<string>(ALL_PERMISSIONS);
   const style = (row.style in ROLE_STYLE_BY_ID ? row.style : 'flat') as RoleStyleId;
   return {
+    isStaff: row.is_staff ?? false,
     id: row.id,
     serverId: row.server_id,
     name: row.name,

@@ -1,3 +1,8 @@
+import {AttachmentStorage} from './components/chat/AttachmentStorage';
+import { SpaceLibrary } from './components/custom/SpaceLibrary';
+import { Collections } from './components/collections/Collections';
+import { Inbox } from './components/inbox/Inbox';
+import { FocusedItem } from './components/inbox/FocusedItem';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from './auth/AuthContext';
@@ -44,17 +49,18 @@ import { Toasts } from './components/shell/Toasts';
 import { Button, EmptyState } from './components/ui/primitives';
 import { PlatformAdminSpace } from './components/admin/PlatformAdminSpace';
 import { PinnedMessagesModal } from './components/chat/PinnedMessagesModal';
+import { TeamHome } from './components/home/TeamHome';
 import { CommunityHome } from './components/home/CommunityHome';
 import { UpdatesSpace } from './components/home/UpdatesSpace';
 import { CustomSpace } from './components/custom/CustomSpace';
-import { isOrbitServer } from './data/orbit';
+import { isOrbitServer } from './data/orbitIdentity';
 import './components/shell/shell.css';
 
 export default function Workspace() {
   const { session } = useAuth();
   const { state, reload } = useStore();
 
-  if (!session) return <AuthGate />;
+  if (!session && window.location.pathname !== '/demo') return <AuthGate />;
   if (!state.communityHydrated) {
     return (
       <AuthGate
@@ -74,12 +80,13 @@ export default function Workspace() {
 
 function WorkspaceEntry() {
   const intent = entryIntentFromUrl(window.location.href) ?? readEntryIntent();
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const [onboarding, setOnboarding] = useState(
-    () => !servers.some((server) => !isOrbitServer(server.id)) || Boolean(intent),
+    () => state.currentMemberId !== 'demo-viewer' && (!servers.some((server) => !isOrbitServer(server.id)) || Boolean(intent)),
   );
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (window.location.pathname === '/demo' || params.has('space') || params.has('conversation')) return;
     const requested = params.get('github_server') ?? params.get('server');
     if (!requested || !servers.some((server) => server.id === requested)) return;
     dispatch({ type: 'select-server', serverId: requested });
@@ -87,7 +94,6 @@ function WorkspaceEntry() {
       dispatch({ type: 'set-overlay', overlay: { kind: 'server-settings', tab: 'integrations' } });
       dispatch({ type: 'push-toast', toast: { title: 'GitHub connected to your community', tone: 'success' } });
     }
-    navigate('/app', true);
   }, [dispatch]);
   if (onboarding) {
     return (
@@ -215,6 +221,11 @@ function Shell() {
         )}
       </main>
 
+      <FocusedItem />
+      {state.overlay?.kind === 'attachment-storage' && <AttachmentStorage onClose={closeOverlay} />}
+      {state.overlay?.kind === 'space-library' && <SpaceLibrary onClose={closeOverlay} initialMode={state.overlay.initialMode} />}
+      {state.overlay?.kind === 'collections' && <Collections onClose={closeOverlay} />}
+      {state.overlay?.kind === 'inbox' && <Inbox onClose={closeOverlay} />}
       {state.overlay?.kind === 'profile' && (
         <ProfileModal memberId={state.overlay.memberId} onClose={closeOverlay} />
       )}
@@ -270,7 +281,7 @@ function SpaceBody({ spaceId }: { spaceId: string }) {
 
   switch (space.type) {
     case 'home':
-      return <CommunityHome space={space} />;
+      return space.audience === 'team' ? <TeamHome space={space} /> : <CommunityHome space={space} />;
     case 'updates':
       return <UpdatesSpace space={space} />;
     case 'chat':

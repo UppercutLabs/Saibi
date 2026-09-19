@@ -46,11 +46,8 @@ export const EMPTY_DIRECT: DirectSnapshot = {
 };
 
 /**
- * Every conversation the member is in, with its messages.
+ * Conversation summaries and participants; message history loads on demand.
  *
- * Conversations are few and short compared to a server, so they load whole
- * rather than per-thread; the alternative is a spinner every time somebody
- * clicks a name in the list.
  */
 export async function loadDirect(memberId: ID): Promise<DirectSnapshot> {
   const { data: mine, error: mineError } = await supabase
@@ -62,13 +59,13 @@ export async function loadDirect(memberId: ID): Promise<DirectSnapshot> {
   const ids = (mine ?? []).map((row) => (row as ConversationMemberRow).conversation_id);
   if (ids.length === 0) return EMPTY_DIRECT;
 
-  const [conversationsRes, membersRes, messagesRes] = await Promise.all([
+  const [conversationsRes, membersRes, unreadRes] = await Promise.all([
     supabase.from('conversations').select('*').in('id', ids).order('last_message_at', { ascending: false }),
     supabase.from('conversation_members').select('*').in('conversation_id', ids),
-    supabase.from('messages').select('*').in('conversation_id', ids).order('sent_at'),
+    supabase.rpc('conversation_unread_summary'),
   ]);
 
-  for (const result of [conversationsRes, membersRes, messagesRes]) {
+  for (const result of [conversationsRes, membersRes, unreadRes]) {
     if (result.error) throw result.error;
   }
 
@@ -82,7 +79,7 @@ export async function loadDirect(memberId: ID): Promise<DirectSnapshot> {
   }
 
   const conversations = ((conversationsRes.data ?? []) as ConversationRow[]).map((row) =>
-    mapConversation(row, byConversation.get(row.id) ?? [], memberId),
+    ({ ...mapConversation(row, byConversation.get(row.id) ?? [], memberId), unreadCount: Number((unreadRes.data ?? []).find((u: { conversation_id: string }) => u.conversation_id === row.id)?.unread_count ?? 0) }),
   );
 
   const participantIds = [...new Set(memberRows.map((row) => row.user_id))];
@@ -91,7 +88,7 @@ export async function loadDirect(memberId: ID): Promise<DirectSnapshot> {
 
   return {
     conversations,
-    messages: ((messagesRes.data ?? []) as MessageRow[]).map(mapMessage),
+    messages: [],
     // No servers: a conversation partner's visible servers are not this
     // module's business, and the profile card reads them from elsewhere.
     participants: ((profiles ?? []) as ProfileRow[]).map((row) => {
@@ -167,11 +164,11 @@ export async function sendConversationMessage(input: {
 export async function markConversationRead(
   conversationId: ID,
   memberId: ID,
-  at = new Date(),
+  at: Date | string = new Date(),
 ): Promise<void> {
   const { error } = await supabase
     .from('conversation_members')
-    .update({ last_read_at: at.toISOString() })
+    .update({ last_read_at: typeof at === 'string' ? at : at.toISOString() })
     .eq('conversation_id', conversationId)
     .eq('user_id', memberId);
   if (error) throw error;
@@ -204,6 +201,7 @@ export function unreadCount(
   messages: Message[],
   memberId: ID,
 ): number {
+  if (conversation.unreadCount !== undefined) return conversation.unreadCount;
   return messages.filter(
     (message) =>
       message.conversationId === conversation.id &&

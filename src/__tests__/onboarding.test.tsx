@@ -10,6 +10,7 @@ import {
 } from '../auth/navigation';
 
 const mocks = vi.hoisted(() => ({
+  previewInvite: vi.fn(),
   createServer: vi.fn(),
   redeemInvite: vi.fn(),
   createInvite: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('../data/members', () => ({
   patchMember: mocks.patchMember,
 }));
 vi.mock('../data/servers', () => ({ servers: [] }));
+vi.mock('../adapters/invites', () => ({ previewInvite: mocks.previewInvite, inviteLink: (code: string) => `${window.location.origin}/invite/${code}` }));
 vi.mock('../adapters/shell', () => ({
   createServer: mocks.createServer,
   redeemInvite: mocks.redeemInvite,
@@ -71,6 +73,7 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
+  mocks.previewInvite.mockResolvedValue({ name: 'Invited server', description: '', member_count: 4 });
   mocks.createServer.mockResolvedValue('new-server');
   mocks.createInvite.mockResolvedValue({ code: 'ABCD2345' });
   mocks.redeemInvite.mockResolvedValue('joined-server');
@@ -134,6 +137,7 @@ describe('first community', () => {
   it('joins a deep-linked invite only after an explicit submission', async () => {
     await mount({ mode: 'join', code: 'ABCD2345' });
     expect(mocks.redeemInvite).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('Invited server');
     await submit();
     expect(mocks.redeemInvite).toHaveBeenCalledExactlyOnceWith('ABCD2345');
     expect(host.textContent).toContain('Your membership is confirmed.');

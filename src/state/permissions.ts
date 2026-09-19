@@ -75,10 +75,46 @@ export interface PermissionResult {
   overridden: PermissionKey[];
 }
 
+export function isStaffPermission(permission: PermissionKey): boolean {
+  return permission.startsWith('manage.') || permission.startsWith('moderate.')
+    || ['solution.markAny', 'events.approve', 'events.manageHosts', 'events.checkIn',
+      'live.moderate', 'repo.link', 'knowledge.promote', 'knowledge.edit',
+      'reputation.award', 'message.mentionEveryone'].includes(permission);
+}
+
+export function hasTeamAccess(ctx: Omit<PermissionContext, 'space' | 'reputation'>): boolean {
+  if (ctx.server.ownerId === ctx.memberId) return true;
+  return Boolean(ctx.membership && ctx.roles.some((role) => role.serverId === ctx.server.id
+    && role.isStaff && ctx.membership?.roleIds.includes(role.id)));
+}
+
+/** Shared override ordering for the runtime and role-access editor. */
+export function applySpaceOverrides(
+  base: Iterable<PermissionKey>,
+  overrides: Space['permissionOverrides'],
+  roles: Role[],
+  heldRoleIds: ID[],
+): Set<PermissionKey> {
+  const granted = new Set(base);
+  const ordered = [...overrides].sort((a, b) => {
+    if (a.roleId === null && b.roleId !== null) return -1;
+    if (b.roleId === null && a.roleId !== null) return 1;
+    const rank = (id: ID | null) => roles.find((role) => role.id === id)?.rank ?? 99;
+    return rank(b.roleId) - rank(a.roleId);
+  });
+  for (const override of ordered) {
+    if (override.roleId !== null && !heldRoleIds.includes(override.roleId)) continue;
+    if (override.effect === 'allow') granted.add(override.permission);
+    else granted.delete(override.permission);
+  }
+  return granted;
+}
+
 export function resolvePermissions(ctx: PermissionContext): PermissionResult {
   const { memberId, server, space, roles, membership, reputation } = ctx;
 
   const isOwner = server.ownerId === memberId;
+  if (space?.audience === 'team' && !hasTeamAccess(ctx)) return { granted: new Set(), overridden: [] };
   const heldRoleIds = effectiveRoleIds(membership, roles, reputation);
   const heldRoles = roles.filter((r) => heldRoleIds.includes(r.id));
 
@@ -88,34 +124,27 @@ export function resolvePermissions(ctx: PermissionContext): PermissionResult {
     // even when that server has not defined any roles yet.
     for (const permission of ALL_PERMISSIONS) fromServer.add(permission);
   } else {
-    for (const role of heldRoles) role.permissions.forEach((p) => fromServer.add(p));
+    for (const role of heldRoles) {
+      const explicit = membership?.roleIds.includes(role.id);
+      role.permissions.forEach((permission) => { if (explicit || !isStaffPermission(permission)) fromServer.add(permission); });
+    }
   }
 
-  const granted = new Set(fromServer);
+  const granted = space && !isOwner
+    ? applySpaceOverrides(fromServer, space.permissionOverrides, roles, heldRoleIds)
+    : new Set(fromServer);
   const overridden: PermissionKey[] = [];
 
-  if (space && space.permissionOverrides.length > 0 && !isOwner) {
-    // @everyone first, then role overrides weakest to strongest.
-    const ordered = [...space.permissionOverrides].sort((a, b) => {
-      if (a.roleId === null && b.roleId !== null) return -1;
-      if (b.roleId === null && a.roleId !== null) return 1;
-      const rankOf = (id: ID | null) => roles.find((r) => r.id === id)?.rank ?? 99;
-      return rankOf(b.roleId) - rankOf(a.roleId);
-    });
-
-    for (const override of ordered) {
-      const appliesToMember = override.roleId === null || heldRoleIds.includes(override.roleId);
-      if (!appliesToMember) continue;
-      if (override.effect === 'allow') granted.add(override.permission);
-      else granted.delete(override.permission);
-    }
-
+  if (space && !isOwner) {
     for (const override of space.permissionOverrides) {
       const differs = fromServer.has(override.permission) !== granted.has(override.permission);
       if (differs && !overridden.includes(override.permission)) overridden.push(override.permission);
     }
   }
 
+  for (const permission of granted) {
+    if (!isOwner && isStaffPermission(permission) && !fromServer.has(permission)) granted.delete(permission);
+  }
   return { granted, overridden };
 }
 

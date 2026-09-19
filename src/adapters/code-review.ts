@@ -27,6 +27,8 @@ let orbitComments: CodeComment[] = [
 const isOrbitReview = (messageId: ID) => messageId.startsWith('msg-orbit-');
 
 interface CodeCommentRow {
+  resolved_at?: string | null;
+  resolved_by?: string | null;
   id: string;
   message_id: string;
   author_id: string;
@@ -39,6 +41,8 @@ interface CodeCommentRow {
 
 const mapCodeComment = (row: CodeCommentRow): CodeComment => ({
   id: row.id,
+  resolvedAt:row.resolved_at ?? undefined,
+  resolvedBy:row.resolved_by ?? undefined,
   messageId: row.message_id,
   authorId: row.author_id,
   lineStart: row.line_start,
@@ -104,6 +108,7 @@ export async function createCodeComment(input: {
 export function subscribeCodeComments(
   messageId: ID,
   onComment: (comment: CodeComment) => void,
+  onRemove?:()=>void,
 ): () => void {
   if (isOrbitReview(messageId)) return () => undefined;
 
@@ -112,14 +117,28 @@ export function subscribeCodeComments(
     .on(
       'postgres_changes',
       {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'message_code_comments',
         filter: `message_id=eq.${messageId}`,
       },
-      (payload) => onComment(mapCodeComment(payload.new as CodeCommentRow)),
+      (payload) => {
+        if(payload.eventType==='DELETE')onRemove?.();
+        else onComment(mapCodeComment(payload.new as CodeCommentRow));
+      },
     )
     .subscribe();
 
   return () => { void supabase.removeChannel(channel); };
+}
+
+export async function resolveCodeComment(comment:CodeComment,resolved:boolean):Promise<CodeComment> {
+  if(isOrbitReview(comment.messageId)) {
+    const saved={...comment,resolvedAt:resolved?new Date().toISOString():undefined};
+    orbitComments=orbitComments.map((c)=>c.id===comment.id?saved:c);return saved;
+  }
+  const {error}=await supabase.rpc('resolve_code_comment',{p_comment:comment.id,p_resolved:resolved});
+  if(error)throw error;
+  const {data,error:readError}=await supabase.from('message_code_comments').select('*').eq('id',comment.id).single();
+  if(readError)throw readError;return mapCodeComment(data);
 }

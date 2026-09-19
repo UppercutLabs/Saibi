@@ -10,22 +10,25 @@ import {
   upsertSpace,
 } from '../../data/servers';
 import { useStore } from '../../state/store';
-import type { ID, SpaceType } from '../../types/domain';
+import { hasTeamAccess } from '../../state/permissions';
+import { activeSpaceId, membershipOf, rolesForServer } from '../../state/selectors';
+import type { Audience, ID, SpaceType } from '../../types/domain';
 import { Button, Modal } from '../ui/primitives';
 import { SpaceIcon } from '../shell/spaceIcon';
 import { isPlatformAdminSpace } from '../../lib/platform';
 
 const SPACE_TYPES: { type: SpaceType; label: string; blurb: string }[] = [
-  { type: 'chat', label: 'Chat', blurb: 'A continuous conversation.' },
-  { type: 'forum', label: 'Forum', blurb: 'One question per thread, with solutions.' },
+  { type: 'updates', label: 'Share updates', blurb: 'Product news, releases and founder notes.' },
+  { type: 'chat', label: 'Discuss', blurb: 'Chat, share code and keep a conversation going.' },
+  { type: 'forum', label: 'Get help', blurb: 'Questions, answers and useful solutions.' },
   { type: 'knowledge', label: 'Knowledge', blurb: 'Kept answers a moderator approved.' },
   { type: 'project', label: 'Project', blurb: 'Work with a status and milestones.' },
-  { type: 'event', label: 'Events', blurb: 'What is happening and who is going.' },
+  { type: 'event', label: 'Host gatherings', blurb: 'Online or in person, with RSVPs and attendance.' },
   { type: 'chapter', label: 'Chapter', blurb: 'A local group meeting in person.' },
   { type: 'repository', label: 'Repository', blurb: 'Code as a first-class object.' },
-  { type: 'audio', label: 'Audio room', blurb: 'A room that can be opened and closed.' },
-  { type: 'video', label: 'Video room', blurb: 'The same, with tiles.' },
-  { type: 'custom', label: 'Custom', blurb: 'Build a data-backed space with an agent.' },
+  { type: 'audio', label: 'Audio room preview', blurb: 'Room and moderation preview. Audio is not connected yet.' },
+  { type: 'video', label: 'Video room preview', blurb: 'Room and moderation preview. Video is not connected yet.' },
+  { type: 'custom', label: 'Build a custom space', blurb: 'An interactive tool for your team or community.' },
 ];
 
 /**
@@ -51,6 +54,10 @@ export function SpaceEditor({
   const protectedSpace = isPlatformAdminSpace(existing?.id);
   const coreSpace = existing?.type === 'home' || existing?.type === 'updates';
 
+  const teamAccess = hasTeamAccess({ memberId: state.currentMemberId, server, membership: membershipOf(state.currentMemberId, server.id), roles: rolesForServer(server.id) });
+  const [audience, setAudience] = useState<Audience>(existing?.audience ?? spaceById(activeSpaceId(state))?.audience ?? 'community');
+  const [audienceConfirmed, setAudienceConfirmed] = useState(false);
+  const audienceChanged = Boolean(existing) && (existing?.audience ?? 'community') !== audience;
   const [name, setName] = useState(existing?.name ?? '');
   const [topic, setTopic] = useState(existing?.topic ?? '');
   const [type, setType] = useState<SpaceType>(existing?.type ?? 'chat');
@@ -67,7 +74,7 @@ export function SpaceEditor({
 
   const submit = async () => {
     const clean = name.trim().replace(/^#/, '');
-    if (!clean) return;
+    if (!clean || (audienceChanged && !audienceConfirmed)) return;
     setBusy(true);
     setError(null);
     try {
@@ -77,10 +84,12 @@ export function SpaceEditor({
             topic: topic.trim(),
             type,
             category_id: category,
+            audience,
           })
         : await createSpace({
             serverId: server.id,
             categoryId: category,
+            audience,
             type,
             name: clean,
             topic: topic.trim(),
@@ -116,7 +125,7 @@ export function SpaceEditor({
       description={
         existing
           ? undefined
-          : 'Pick what kind of space it is. The layout, not just the label, follows the type.'
+          : 'What would you like people to do here?'
       }
       onClose={onClose}
       width={620}
@@ -128,6 +137,19 @@ export function SpaceEditor({
           void submit();
         }}
       >
+        {!existing&&<Button type="button" onClick={()=>dispatch({type:'set-overlay',overlay:{kind:'space-library'}})}>Browse the Custom Space Library</Button>}
+        {teamAccess && <label className="field">
+          <span className="field__label">Who is this for?</span>
+          <select className="field__input" value={audience} onChange={(event) => { setAudience(event.target.value as Audience); setAudienceConfirmed(false); }}>
+            <option value="community">Community — your members</option>
+            <option value="team">Team — assigned staff only</option>
+          </select>
+          <span className="field__hint">Role restrictions still apply within either audience. A private beta group can stay in Community.</span>
+        </label>}
+        {audienceChanged && <label className="field field--row">
+          <input type="checkbox" checked={audienceConfirmed} onChange={(event) => setAudienceConfirmed(event.target.checked)} />
+          <span>I’ve reviewed the content and attachments. {audience === 'community' ? 'Community members with access to this space will be able to read its history.' : 'Community members will lose access to this space and its history.'}</span>
+        </label>}
         <label className="field">
           <span className="field__label">Name</span>
           <input

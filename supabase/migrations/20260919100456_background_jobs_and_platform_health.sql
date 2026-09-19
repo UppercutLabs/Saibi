@@ -1,0 +1,2 @@
+-- Reserved migration recorded before the job configuration was prepared.
+-- No schema changes were applied under this version.

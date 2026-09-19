@@ -132,7 +132,7 @@ const initialUpdates: CommunityUpdate[] = [
 ];
 let orbitUpdates = [...initialUpdates];
 export const loadOrbitUpdates = () => [...orbitUpdates];
-export const addOrbitUpdate = (update: CommunityUpdate) => { orbitUpdates = [update, ...orbitUpdates]; return update; };
+export const addOrbitUpdate = (update: CommunityUpdate) => { orbitUpdates = [update, ...orbitUpdates.filter(item=>item.id!==update.id)]; return update; };
 export const publishOrbitUpdate = (id: string) => {
   const now = new Date().toISOString();
   orbitUpdates = orbitUpdates.map((item) => item.id === id ? { ...item, status: 'published', publishedAt: now, updatedAt: now } : item);

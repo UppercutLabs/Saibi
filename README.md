@@ -1,42 +1,28 @@
 # Saibi
 
-A desktop-first frontend prototype of Saibi, a community platform built around belonging rather
-than around conversations.
+Saibi is a community platform for product teams: a private Team workspace alongside a Community where people follow releases, give feedback, meet and build a shared identity.
 
-Discord is organised around channels of talk. Saibi is organised around the reasons people stay:
-the questions they answered, the code they shipped, the local group they run, the role they were
-trusted with. This build is the first working shape of that idea. GitHub login, servers, spaces and chat
-messages are live against Supabase, as are roles and permissions, invites and joining, the support
-and reputation loop, events and chapters, projects, repositories, cosmetics, themes, live-room state,
-reactions, unread and presence. What remains genuinely unbuilt is listed under *What is not built*
-below.
+GitHub-backed accounts, server invitations, messages, roles, repositories, updates, gatherings and Custom Spaces use Supabase. `/demo` opens the fictional Orbit community with sample content; real accounts use `/app`. The public landing page collects launch interest. Valid server invitations bypass that waitlist and continue through GitHub sign-in.
 
-Custom Spaces are in developer preview. Owners can add a `custom` space, save a build brief and
-copy a server/space-scoped prompt into an MCP-capable agent. The authenticated MCP endpoint runs as
-a Supabase Edge Function; Supabase OAuth reuses the member's GitHub-backed Saibi identity and every
-tool call remains subject to the same row-level security as the browser.
+The September 19 implementation adds explicit Team access, private files, a durable inbox, connected release/feedback/event workflows and a reviewed **Custom Space Library**. Library versions contain reusable code and field definitions, never a source server's records, saved settings, credentials or agent permissions. Each installation starts unpublished and needs its own setup. Development agents require explicit per-space grants.
 
-The prototype opens into **Hermes Labs**, a fictional community around Hermes, an open-source typed
-agent runtime for TypeScript and Python. It is populated with twenty members, four servers, nine
-kinds of space, four repositories, five events across two local chapters, six support threads and a
-reputation ledger, so the interface can be judged as an inhabited product rather than a layout.
-
-![The main shell](docs/screenshots/01-chat.png)
+- [Owner and member guide](docs/product/platform-guide.md): where to find the new controls and how to use them.
+- [Implementation and deployment status](docs/product/implementation-status.md): checked work, evidence and outstanding audit items. Do not infer that every feature described here is deployed.
+- [Audit](Saibi-audit.md): the original findings and approved scope.
 
 ## Running it
 
 The public homepage lives at `/`. `/login` uses the existing GitHub OAuth connection and
 `/auth` remains its callback. Signed-in members use `/app`; first arrivals are guided through
 creating a community or joining with an invite. Links such as `/invite/ABCDEFGH` preserve the
-invitation across GitHub sign-in, then require an explicit Join action. Existing members go
-straight to their workspace unless they choose a create/join action on the homepage.
+invitation across GitHub sign-in, then require an explicit Join action. Exact message and space links also survive sign-in.
 
 The landing page includes responsive navigation, keyboard-accessible product previews, and
 transparent imagegen artwork. The approved source images, generation prompts and shipped WebP
 paths are documented in [`docs/design/landing-artwork.md`](docs/design/landing-artwork.md).
 Public visitors load the marketing and auth bundle; the community application is loaded separately.
 
-Requires Node 20 or newer.
+Requires Node 22 or newer; CI uses Node 24.
 
 ```bash
 npm install
@@ -50,6 +36,8 @@ npm run build        # type-check with tsc -b, then bundle with Vite
 npm run lint         # oxlint
 npm run test         # vitest
 npm run check        # lint, test and build together
+npm run test:db      # disposable local PostgreSQL 17 + PostgREST checks
+npm run test:browser # isolated Chromium sandbox, library and demo checks
 npm run preview      # serve the production build
 npm run screenshots  # regenerate docs/screenshots against a running preview
 npm run a11y         # run the browser accessibility checks against a running preview
@@ -90,7 +78,7 @@ existing GitHub provider or its secret.
 
 ## What to try
 
-The prototype is meant to be driven, not read. The paths worth walking:
+The app is meant to be used, not just viewed. The paths worth walking:
 
 **The support and reputation loop.** Open `#help-forum` and then *Streaming responses stall after
 roughly forty chunks*. The support agent has answered first, clearly labelled and at medium
@@ -147,8 +135,7 @@ contextual panel.
 
 ## What is not built
 
-Everything else in the interface writes to Supabase. These four need infrastructure the browser
-deliberately does not have, and the interface says so rather than pretending:
+These areas remain outside the completed implementation:
 
 - **A shared inference budget.** The support agent is live — one per server, Jev behind a
   Supabase Edge Function — but retrieval is keyword overlap over a small approved corpus rather
@@ -158,10 +145,9 @@ deliberately does not have, and the interface says so rather than pretending:
   fan out over Realtime. Carrying the actual media needs a WebRTC SFU.
 - **Writing to GitHub.** Reading is live: a repository space is linked to a real GitHub repository,
   and issues, pull requests, the head commit, the readme and a handful of source files are read from
-  the GitHub API when the space opens, using the member's own OAuth token where they have one.
+  the GitHub API when the space opens, using a server-installed GitHub App for selected repositories.
   Opening an issue or commenting on a line needs a write token, which this client never holds.
-- **Payments.** Creating, acquiring and equipping a cosmetic all persist, and entitlements are global
-  to the member. No money moves.
+- **Payments.** Free cosmetic acquisition and equipment persist. Paid entitlement issuance is protected; checkout and billing lifecycle still require implementation. No money moves.
 
 Private conversations are live. A conversation is deliberately not a space: it has its own
 membership and read state, belongs to no server, and no owner or moderator can reach one — the
@@ -319,31 +305,11 @@ That is what lets a server theme recolour the entire application, code blocks in
 message, on a profile, in a project, in an event and at the head of a repository space. The canvas
 leaves "space or attachable object" undecided; this keeps the answer a data change.
 
-## Mocked boundaries
+## Product status
 
-Everything below is local state or a fixture behind a typed adapter. The same list is available in
-the app: right-click your own name in the identity bar and choose "What is mocked in this prototype". Both are generated from `MOCK_BOUNDARIES` in `src/adapters/index.ts`.
+Use [implementation-status.md](docs/product/implementation-status.md) for the current acceptance checklist. The in-app **Product status** menu distinguishes saved application state from infrastructure still required.
 
-| Boundary | Today | Needs |
-| --- | --- | --- |
-| Authentication and identity | GitHub OAuth through Supabase Auth. The signed-in member is the `profiles` row. | Already live. |
-| Servers, spaces and membership | Loaded from Supabase after login. | Already live. Roles still need a table if servers grow past owner-only. |
-| Message delivery and presence | Chat send inserts into Supabase and fans out over Realtime. Presence is still a fixed field. | A presence channel, plus edit/delete/typing/read state. |
-| Support agent | Live. One agent per server, `gemini-3.8-flash` behind a Supabase Edge Function, answering from that server's approved knowledge base and nothing else. Always labelled, cites what it used, declines below the server's confidence floor, never self-accepting. | Live. Retrieval is keyword overlap rather than embeddings, which a large knowledge base would outgrow. |
-| Repository data | Live for reading. A repository space links to a real GitHub repository; issues, pull requests, the head commit, the readme and a few source files are read from the GitHub API on open. Card counts are a cache refreshed by Sync. | A server-side cache in front of the same API, so a busy server shares one rate limit rather than one per member. Writing anything back needs a token this client will never hold. |
-| Direct messages | Live. Conversations are their own object with their own membership and read state, under no server. | Live. Typing indicators and per-conversation notification settings are the gaps. |
-| Audio and video rooms | Room state, participants and mute flags are local. No media is captured. | A WebRTC SFU plus signalling; open and close stays a permissioned server call. |
-| Reputation and role grants | Awards mutate local state and append to an in-memory ledger. | A server-authoritative ledger. Award and threshold evaluation must not be client-trusted. |
-| Knowledge base promotion | Promotion appends an article locally, always as an explicit moderator action. | A content service with revisions and an audit trail of who promoted what. |
-| Events, chapters and approval | RSVP and approval mutate local state. | An events service with capacity, waitlist promotion and an approval queue. |
-| Cosmetic purchase and inventory | Acquiring a cosmetic flips an `owned` flag. No money moves. | A payment provider plus an entitlement service; entitlements are global to the member. |
-| File and image upload | No file leaves the page; attachment affordances render but do not transfer. | Signed direct-to-storage uploads with server-side scanning before an attachment is visible. |
-| Search | Substring matching over the loaded fixtures. | A search service indexing messages, questions, articles, repositories, events and people. |
-
-Two of these carry a design constraint rather than only an implementation gap. Reputation awards and
-role thresholds are computed in the client here purely so the prototype can demonstrate them; they
-must move server-side before anything real depends on them. And knowledge base promotion must stay
-an explicit human action on the server too, not only in the interface.
+Actual audio/video transport and paid billing are not implemented. Live-room participants/mute flags are not a working call, and a saved plan or cosmetic is not a purchase. Library apps currently have no external network access and accept only non-secret text/URL setup fields. Email digests, external app connectors and automatic library upgrades are not claimed.
 
 ## Decisions taken from the canvas
 
@@ -367,8 +333,7 @@ templates rather than free CSS; and there are no message effects.
 
 ## Accessibility
 
-- Every interactive element is a real control with an accessible name, and focus is visible
-  everywhere (`:focus-visible`, 2px accent ring).
+- Browser checks verify named controls in the tested chat view, and visible keyboard focus (`:focus-visible`, 2px accent ring).
 - The context menu is reachable from the keyboard two ways: the `contextmenu` event that the Menu
   key and <kbd>Shift</kbd>+<kbd>F10</kbd> produce opens it on the focused element, and every message
   also carries a **More actions** button in the tab order that opens the same menu. Arrow keys,
@@ -397,10 +362,9 @@ highlighter's line splitting.
 
 `npm run check` runs lint, tests and the build together.
 
-There is also a browser check for the accessibility claims above, run against the production build:
+There is also a focused keyboard/accessibility browser check that starts its own local server:
 
 ```bash
-npm run build && npm run preview &
 npm run a11y
 ```
 

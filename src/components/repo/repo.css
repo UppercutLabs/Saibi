@@ -517,3 +517,6 @@
 .linkrepo__private-opt strong {
   color: var(--text-primary);
 }
+.code-review__filters { display:flex; flex-wrap:wrap; gap:6px; padding:12px 18px; }
+.code-review__filters button { padding:6px 10px; background:var(--bg-secondary); color:var(--text-muted); border:1px solid var(--border); border-radius:6px; text-transform:capitalize; cursor:pointer; }
+.code-review__filters [aria-pressed=true] { color:var(--text-primary); border-color:var(--accent); }

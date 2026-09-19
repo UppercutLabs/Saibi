@@ -11,7 +11,7 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import { forgetGitHubToken, hasGitHubToken, rememberGitHubToken } from '../adapters/github-token';
 import { supabase } from '../lib/supabase';
-import { callbackError, saveEntryIntent } from './navigation';
+import { callbackError, saveEntryIntent, saveReturnDestination } from './navigation';
 
 /**
  * Signing in asks for the least GitHub can give: identity, and read access to
@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         forgetGitHubToken();
         saveEntryIntent(null);
+        saveReturnDestination(null);
       }
       setGithubConnected(hasGitHubToken());
       setSession(nextSession);
@@ -95,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
 
     try {
+      saveReturnDestination(window.location.pathname === '/app' ? window.location.href : null);
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider: 'github',
         options: {
