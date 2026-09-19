@@ -254,13 +254,10 @@ export function subscribeCustomSpace(spaceId: ID, onChange: (hideApp?: boolean) 
   };
 }
 
-export function customSpaceMcpUrl(origin: string, serverId: ID, spaceId: ID): string {
+export function customSpaceMcpUrl(_origin: string, serverId: ID, spaceId: ID): string {
   const configured = import.meta.env.VITE_SAIBI_MCP_URL as string | undefined;
-  const endpoint =
-    configured ||
-    (origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1')
-      ? 'http://127.0.0.1:54321/functions/v1/custom-spaces-mcp'
-      : 'https://iihhokxuotokipksmqvw.supabase.co/functions/v1/custom-spaces-mcp');
+  // Use this app's configured backend, including local development/staging.
+  const endpoint = configured || `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/custom-spaces-mcp`;
   const url = new URL(endpoint);
   url.searchParams.set('server_id', serverId);
   url.searchParams.set('space_id', spaceId);

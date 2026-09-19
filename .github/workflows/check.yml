@@ -8,6 +8,10 @@ permissions:
 jobs:
   application:
     runs-on: ubuntu-latest
+    env:
+      # Unit/demo tests use local fixtures and request interception, never production credentials.
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_fixture_not_a_real_key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

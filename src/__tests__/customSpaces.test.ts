@@ -10,7 +10,7 @@ import {
 describe('custom spaces', () => {
   it('scopes the MCP endpoint to one server and space', () => {
     expect(customSpaceMcpUrl('https://saibi.pages.dev', 'server-1', 'space-2')).toBe(
-      'https://iihhokxuotokipksmqvw.supabase.co/functions/v1/custom-spaces-mcp?server_id=server-1&space_id=space-2',
+      `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/custom-spaces-mcp?server_id=server-1&space_id=space-2`,
     );
   });
 
