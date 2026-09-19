@@ -1,6 +1,6 @@
 # Audit implementation status
 
-Owner-approved September 19 audit, plus invite entry and the reviewed Custom Space Library. **The database migrations and MCP, Sib and attachment Edge Functions are deployed. Frontend/Pages rollout is being verified. The entire audit is not yet complete.** Checked items below record implemented behaviour; production evidence is listed separately. The user-facing guide is [platform-guide.md](platform-guide.md).
+Owner-approved September 19 audit, plus invite entry and the reviewed Custom Space Library. **The database migrations and MCP, Sib and attachment Edge Functions are deployed. The frontend and Pages response headers are live at getsaibi.com. The entire audit is not yet complete.** Checked items below record implemented behaviour; production evidence is listed separately. The user-facing guide is [platform-guide.md](platform-guide.md).
 
 ## Implemented
 
@@ -26,8 +26,9 @@ Owner-approved September 19 audit, plus invite entry and the reviewed Custom Spa
 - 57 migrations replay from an empty disposable PostgreSQL 17 database. Twelve SQL suites cover authorization, attachments, audiences, collections, Custom Spaces/library/agents, destinations, gatherings, history and connected workflows.
 - Concurrent single-use invitation redemption accepts exactly one caller.
 - Actual local PostgREST HTTP tests cover agent resource tampering, denied direct tables/other RPCs, ordinary browser access and revoked sessions.
-- Chromium checks cover response-header sandbox enforcement; preview writes remain temporary/reset on close; desktop/mobile library installation audience; demo navigation and drafts.
+- Chromium checks cover response-header sandbox enforcement (including Cloudflare’s extensionless URL redirect); preview writes remain temporary/reset on close; desktop/mobile library installation audience; demo navigation and drafts.
 - Deno checks pass for MCP, Sib and attachment endpoints. The local database harness approximates Supabase Auth/Storage/Realtime schemas; it is not a substitute for hosted end-to-end verification.
+- Production browser checks pass for GitHub entry, invalid invite handling, Team navigation, the library modal and mobile width. A live sandbox probe verifies usable app scripts/controls, opaque-origin isolation and blocked outbound requests. The provider’s `.html` redirect is explicitly covered.
 - Hosted preflight found 41 applied migrations, one real profile, 15 spaces and one published Custom Space. It found no message references to legacy public attachment URLs, and one unreferenced legacy attachment object requiring quarantine/retention handling.
 - Hosted isolated-account tests passed: single-use invites, Team privacy, private Storage upload/download, forged-length/direct-upload rejection, access revocation, two-client Realtime insert/edit/delete, file removal and quota release. Temporary accounts and server were removed. These tests use administrator-created test logins, not an interactive GitHub OAuth exchange.
 - A native local restore of a private public-schema/data backup preserved the existing published Custom Space and replayed the first 13 new migrations. This excludes Auth data, Storage bytes and Vault; it is not a complete disaster-recovery drill.
@@ -38,7 +39,7 @@ Owner-approved September 19 audit, plus invite entry and the reviewed Custom Spa
 
 ## Remaining before calling the entire audit complete
 
-- [ ] Finish frontend/Pages production deployment and response-header verification. Backend migration, function deployment and hosted smoke checks are complete.
+- [x] Frontend/Pages production deployment, response-header verification, backend migrations, function deployment and hosted smoke checks.
 - [ ] Interactive hosted GitHub sign-in/invite return and MCP consent with a real external development client. JWT gateway, revoked-session, two-client Realtime and Storage checks are complete.
 - [ ] Complete Auth/Storage/Vault disaster recovery and account deletion/export drill. Legacy attachment quarantine, orphan cleanup and operational retention are complete.
 - [x] Audience attention badges match inbox actions/mutes; unread divider and mark-all-conversations-read controls.
