@@ -7,8 +7,8 @@ import { sandboxDocument } from '../src/lib/custom-sandbox.ts';
 
 globalThis.DOMParser = new JSDOM().window.DOMParser;
 const server = createServer(async (request, response) => {
-  const body = request.url === '/custom-sandbox.html' ? readFileSync('public/custom-sandbox.html') : '<!doctype html><html><head></head><body><iframe title="Test app" sandbox="allow-scripts allow-forms" src="/custom-sandbox.html"></iframe></body></html>';
-  const result = await onRequest({ request: new Request(`http://127.0.0.1${request.url}`), next: async () => new Response(body, { headers: { 'Content-Type': 'text/html' } }) });
+  const body = request.url === '/custom-sandbox' ? readFileSync('public/custom-sandbox.html') : '<!doctype html><html><head></head><body><iframe title="Test app" sandbox="allow-scripts allow-forms" src="/custom-sandbox.html"></iframe></body></html>';
+  const result = await onRequest({ request: new Request(`http://127.0.0.1${request.url}`), next: async () => request.url === '/custom-sandbox.html' ? new Response(null, {status:308,headers:{Location:'/custom-sandbox'}}) : new Response(body, { headers: { 'Content-Type': 'text/html' } }) });
   response.writeHead(result.status, Object.fromEntries(result.headers));
   response.end(Buffer.from(await result.arrayBuffer()));
 });

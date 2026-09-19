@@ -17,7 +17,9 @@ const SANDBOX_POLICY = [
 export async function onRequest(context) {
   const upstream = await context.next();
   const response = new Response(upstream.body, upstream);
-  const sandbox = new URL(context.request.url).pathname === '/custom-sandbox.html';
+  // Pages redirects static .html assets to their extensionless canonical URL.
+  const pathname = new URL(context.request.url).pathname;
+  const sandbox = pathname === '/custom-sandbox.html' || pathname === '/custom-sandbox';
   response.headers.set('Content-Security-Policy', sandbox ? SANDBOX_POLICY : APP_POLICY);
   response.headers.set('X-Content-Type-Options', 'nosniff');
   response.headers.set('X-Frame-Options', sandbox ? 'SAMEORIGIN' : 'DENY');
