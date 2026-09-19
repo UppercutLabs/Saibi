@@ -33,7 +33,11 @@ try {
   </script></body></html>`);
   await page.evaluate((source) => document.querySelector('iframe').contentWindow.postMessage({ source: 'saibi.host', type: 'document.bootstrap', document: source }, '*'), document);
   await page.waitForFunction(() => window.received.some((message) => message.ready && message.isolated));
+  const formBlocked = page.waitForEvent('console', {predicate: message => message.text().includes('exfil.invalid/form') && message.text().includes('Content Security Policy')});
   await page.frameLocator('iframe').getByText('Native submit').click();
+  await formBlocked;
+  const sandboxResponse = await page.request.get(`http://127.0.0.1:${server.address().port}/custom-sandbox`);
+  if (!sandboxResponse.headers()['content-security-policy']?.includes("form-action 'none'")) throw new Error('Missing form policy');
   // A blocked native form navigation replaces the frame with an error page.
   await page.reload();
   await page.evaluate(() => { window.received = []; window.addEventListener('message', (event) => window.received.push(event.data)); });
@@ -44,6 +48,6 @@ try {
   await page.waitForTimeout(350);
   const actual = await page.evaluate(() => window.received);
   if (attempts.some((url) => !failures.some((failure) => failure.url===url && ['csp','net::ERR_BLOCKED_BY_CSP'].includes(failure.error)))) throw new Error(`Sandbox attempted outbound traffic: ${attempts.join(', ')}`);
-  for (const directive of ['connect-src', 'img-src', 'frame-src', 'form-action']) { if (!violations.some((message) => message.includes(directive))) throw new Error(`Missing ${directive} enforcement`); }
+  for (const directive of ['connect-src', 'img-src', 'frame-src']) { if (!violations.some((message) => message.includes(directive))) throw new Error(`Missing ${directive} enforcement`); }
   console.log('Custom app scripts work; parent DOM, fetch, image traffic and external frame navigation blocked.', actual);
 } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)); }
